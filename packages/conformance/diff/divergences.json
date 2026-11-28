@@ -51725,5 +51725,354 @@
     "reason": "Row (ay)'s knock-on in the history record (L12 gate run 5; PR seed 17's eleventh case, diff-notes l12gate/r5/specs/pr17k). Row (ay) (L8; owner-approved 2026-11-10, \"Approve all as recommended (Recommended)\"): a navigation puts back the pause it found, so after pause() a goTo leaves the history paused and the next write takes no snapshot until resume(); 1.35's restore clears the pause in its finally, so its next write takes one (the L8 RFC's N5, probe H5; U4). The row's own entries explain that onSnapshot call, which 1.35 makes and 2.0 does not (l8-fuzz-ay-hook-onSnapshot-missing-unannounced and its twins). The history record the fuzz model writes at the next history step then shows the same snapshot again: pr17k's step 10 record has ids [1, 2], index 1 and length 2 on 1.35, and ids [1], index 0 and length 1 on 2.0, the snapshot with id 2 being the one step 9's write took on 1.35 only; nothing excused those three fields (its listener count, data[1].changes, is row (az)'s, l8-fuzz-az-external-history-changed-changes, approved \"Approve all as recommended (Recommended)\", 2026-11-10). In a fuzz case with a navigation under a pause (`when` navigatedPaused), this covers a changed history record's ids, index and length, and only where the snapshots this row's entries already explain as missing on 2.0 account for all three exactly (`snapshotFollows`, `historyFollows` in diff/scenario.ts, read by `explain` in a second pass): counted are the explained missing onSnapshot records of this group's entries, before the history record, in a step after a goTo step that ran while a pause step's pause was set, with no destroy or twin step since; 1.35's ids without the counted snapshots' ids, each later id lowered by the counted ids below it, must be 2.0's ids; the length and the index must each differ by the number of them in 1.35's ids. An index or length off by more or less, an id the counted snapshots do not explain, the same record in a case with no paused goTo or with no explained missing snapshot, and any other field of the record (paused, ordered, changes) stay unexcused here. It adds no record exception of its own. Signed on the owner's instruction: asked how to finish seed 17, he answered \"Approve (ay) knock-on, keep going (Recommended)\" (2026-11-27), the option of a narrow entry: after a paused goTo, the history record's snapshot ids, index and length may differ only by the snapshot (ay) excuses; self-tests: any other history difference still fails. The run-5 answer \"Yes, run 5 (Recommended)\" (2026-11-22).",
     "approvedBy": "Jason Comes",
     "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createConstraintsManager-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createConstraintsManager",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createConstraintsManager", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createConstraintsManager\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createConstraintsManager. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createDerivationsManager-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createDerivationsManager",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createDerivationsManager", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createDerivationsManager\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createDerivationsManager. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createEngine-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createEngine",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createEngine", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createEngine\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createEngine. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createErrorBoundaryManager-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createErrorBoundaryManager",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createErrorBoundaryManager", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createErrorBoundaryManager\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createErrorBoundaryManager. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createPluginManager-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createPluginManager",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createPluginManager", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createPluginManager\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createPluginManager. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createResolversManager-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createResolversManager",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createResolversManager", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createResolversManager\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createResolversManager. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createRetryLaterManager-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createRetryLaterManager",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createRetryLaterManager", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createRetryLaterManager\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createRetryLaterManager. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-createSourcesManager-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals createSourcesManager",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals createSourcesManager", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"createSourcesManager\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export createSourcesManager. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-getCurrentDeps-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals getCurrentDeps",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals getCurrentDeps", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"getCurrentDeps\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export getCurrentDeps. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-isTracking-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals isTracking",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals isTracking", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"isTracking\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export isTracking. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-trackAccess-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals trackAccess",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals trackAccess", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"trackAccess\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export trackAccess. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-withTracking-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals withTracking",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals withTracking", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"withTracking\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export withTracking. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-u16-internals-withoutTracking-removed-missing",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "./internals withoutTracking",
+    "engine": "v2",
+    "step": 0,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["./internals withoutTracking", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the 13 /internals removals the owner approved on 2026-11-03 (contracts/api-changes.json: entry \"./internals\", name \"withoutTracking\", change \"removed\", engine \"next\", signed Jason Comes 2026-11-03): 2.0 has no manager objects and no global tracker, so `@directive-run/core/internals` does not export withoutTracking. The surface scenario (the L13 RFC's U16) lists /internals one record per name, so the removal is one record 1.35 has and 2.0 lacks; this entry names that record and no other. The 13 names both engines export are the same kind on both, and the six other entries' lists are identical. A missing name without a signed removal, an added name or a changed kind is not covered (self-test diff/self/l13-gate.test.ts). The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts, \"the owner's 13 signed /internals removals each cover one missing built-layer name\"). Signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-as-testing-settle-with-fake-timers",
+    "scenario": "settleWithFakeTimers while a batched resolver's handler runs (row (as) through /testing)",
+    "stream": "external",
+    "kind": "settleWithFakeTimers",
+    "engine": "v2",
+    "step": 3,
+    "op": "changed",
+    "path": "data[1]",
+    "excuses": [
+      {
+        "count": 1,
+        "path": "data[1]",
+        "from": "returned",
+        "to": "threw: [Directive] settleWithFakeTimers did not settle after 30ms. 1 resolvers still inflight: load"
+      }
+    ],
+    "reason": "Row (as) (L7) through /testing (the L13 gate): inspect() lists a running batch's requirements in flight on 2.0, and lists none on 1.35 (L7 RFC C6, probe B7). /testing's settleWithFakeTimers reads inspect().inflight and is the same code on both engines (L13a ports it line for line), so the row shows through it: in this scenario a batched resolver's handler is running (20 ms into a 60 ms handler, after its 10 ms window) when settleWithFakeTimers(system, noop, { totalTime: 30 }) is called with an advance function that does nothing. 1.35 sees nothing in flight and returns at once, although the batch has not finished; 2.0 sees the batch in flight for all three 10 ms steps and throws \"[Directive] settleWithFakeTimers did not settle after 30ms. 1 resolvers still inflight: load\". With an advance function that moves the clock, 2.0 waits for the batch and returns, and 1.35 still returns early. The test system's waitForIdle(30) differs the same way (it times out on 2.0); it needs real timers, so it is pinned by tests, not here: both engines' shared part in conformance tests/utils/l13-gate-rows-pins-oracle.test.ts, 2.0's side in core-next l13-gate-rows. Once the batch has finished both engines return (the scenario's last step, identical). This covers the one \"settleWithFakeTimers\" record in step 3, at data[1], with exactly these two values; another total, another resolver or another count is not covered (self-test diff/self/l13-gate.test.ts). Owner decision: row (as), \"Approve (Recommended)\" (2026-11-05); this is a new shape of that approved row, signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-z-worker-settle-result-at-destroy-extra",
+    "scenario": "a worker's SETTLE with a resolver in flight, then DESTROY (row z through /worker)",
+    "stream": "external",
+    "kind": "worker SETTLE_RESULT",
+    "engine": "v2",
+    "step": 4,
+    "op": "extra",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": [
+            "worker SETTLE_RESULT",
+            {
+              "requestId": "s1",
+              "success": true
+            }
+          ]
+        }
+      }
+    ],
+    "reason": "Row z (GATE-2 and GATE-3: a pending settle() resolves at stop or destroy) through /worker (the L13 gate). The worker's SETTLE handler awaits the system's settle() and posts SETTLE_RESULT with its outcome; the handler is the same code on both engines (L13c ports it line for line), so the row shows through the protocol. In this scenario the worker's system has a resolver in flight when SETTLE arrives, and DESTROY arrives 100 ms later: 2.0's settle() resolves at destroy, so the worker posts { type: \"SETTLE_RESULT\", requestId: \"s1\", success: true } in the DESTROY step. 1.35's settle() keeps waiting on the destroyed system and rejects at its 5 s timeout (the twin entry l13-z-worker-settle-result-timeout-missing). This covers that one record in step 4 and no other; a SETTLE with its own timeout, another request id or another outcome is not covered (self-test diff/self/l13-gate.test.ts). Pinned on 2.0's side by core-next l13-gate-rows \"row z through /worker\". Owner decision: row z is approved (GATE-2 and GATE-3: owner-approved 2026-11-01, \"If all are better or non user facing they are all approved\"); this is a new shape of that approved row, signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
+  },
+  {
+    "id": "l13-z-worker-settle-result-timeout-missing",
+    "scenario": "a worker's SETTLE with a resolver in flight, then DESTROY (row z through /worker)",
+    "stream": "external",
+    "kind": "worker SETTLE_RESULT",
+    "engine": "v2",
+    "step": 6,
+    "op": "missing",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": [
+            "worker SETTLE_RESULT",
+            {
+              "error": "[Directive] settle() timed out after 5000ms. 1 unmet requirements: LOAD",
+              "requestId": "s1",
+              "success": false
+            }
+          ]
+        }
+      }
+    ],
+    "reason": "Row z (GATE-2 and GATE-3: a pending settle() resolves at stop or destroy) through /worker (the L13 gate), the 1.35 half of l13-z-worker-settle-result-at-destroy-extra. With a resolver in flight at SETTLE and a DESTROY 100 ms later, 1.35's settle() keeps waiting on the destroyed system and rejects at its default 5 s timeout, so the worker posts { type: \"SETTLE_RESULT\", requestId: \"s1\", success: false, error: \"[Directive] settle() timed out after 5000ms. 1 unmet requirements: LOAD\" } while the clock moves 6 s (step 6); 2.0 answered success: true at DESTROY and posts nothing more. This covers that one record in step 6 and no other (self-test diff/self/l13-gate.test.ts). Owner decision: row z is approved (GATE-2 and GATE-3: owner-approved 2026-11-01, \"If all are better or non user facing they are all approved\"); this is a new shape of that approved row, signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-27"
   }
 ]

@@ -51,9 +51,18 @@ suite("L13 the public surface", () => {
             "./adapter-utils",
             "./worker",
             "./migration",
-            "./internals",
           ]) {
             external([subpath, surface(entries[subpath] ?? {})]);
+          }
+          // /internals: one record per name, of that name's own kind, so a
+          // name one engine lacks is one missing record that a signed entry
+          // names (the 13 removals the owner approved on 2026-11-03,
+          // contracts/api-changes.json), not a shift of every later
+          // position in one list.
+          for (const [name, kind, keys] of surface(
+            entries["./internals"] ?? {},
+          )) {
+            external([`./internals ${name}`, kind, keys]);
           }
           external(["Backoff", (core as any).Backoff]);
         },
