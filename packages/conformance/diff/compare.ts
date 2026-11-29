@@ -97,9 +97,29 @@ export interface Difference {
   /**
    * For `moved` only: -1 when the engine's record came one step earlier
    * (in step N - 1), 0 when it came earlier in the same step (L12 gate run
-   * 4); absent when it came one step later, the default.
+   * 4); absent when it came one step later, the default. With `beforeRead`
+   * (the L13 gate's run 3): -1 or below, that many steps earlier.
    */
-  by?: -1 | 0;
+  by?: number;
+  /**
+   * Set by `fileMoves` (diff/scenario.ts; the L13 gate's run 3, row (bx)'s
+   * knock-on) on a `moved` compute record the engine made one or more steps
+   * earlier (`by` -1 or below) that no `by` entry covers: the engine's record equals 1.35's as
+   * compared (the same derivation, value and dependencies), 1.35's record
+   * is its first compute of that derivation after the engine's (its next
+   * read, no later), and no other record of that derivation differs
+   * between the two. Only an entry with `beforeRead` reads it.
+   */
+  beforeRead?: true;
+  /**
+   * Set by `markAcrossChangeset` (diff/scenario.ts; the L13 gate's run 3,
+   * row (be)) on a `changed` difference of a restore's onFactsBatch in a
+   * `back` step that crosses a closed changeset: 1.35 lands inside the
+   * changeset, the engine on its start, and the facts the engine's restore
+   * leaves equal the facts it held when the changeset began. Only an entry
+   * with `acrossChangeset` reads it.
+   */
+  acrossChangeset?: true;
   /**
    * Set by `markStale` (diff/scenario.ts) on a fuzz difference of a
    * derivation's record (its compute, invalidation or notify) when, on the

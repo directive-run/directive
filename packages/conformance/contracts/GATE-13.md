@@ -1,6 +1,6 @@
 # Phase 3 gate decisions: the L13 gate
 
-Date: 2026-11-27 (run 1) and 2026-11-28 to 29 (run 2). L13 is the subpaths: `/testing`, `/adapter-utils`,
+Date: 2026-11-27 (run 1), 2026-11-28 to 29 (run 2) and 2026-11-29 (run 3). L13 is the subpaths: `/testing`, `/adapter-utils`,
 `/worker`, `/migration` and `/internals`. Jason took the L13 RFC's decisions
 (`rfc-l13-subpaths.md`) on "I approve you for to do everything"
 (2026-11-15), each as the RFC's "Option taken" says: (bz) is approved; (ca),
@@ -61,6 +61,21 @@ row covered. The owner decided it on 2026-11-28 (row (cg), above). Run 2:
 - reran all 21 PR seeds, because the new rule is on the path every seed's
   differences take, and every check ("Results").
 
+**Run 3** (of at most 3; the last without going back to the owner). A
+triage of run 2's three deep-seed hard failures (`$G/tri3/`, by replay and
+a plain script) found two shapes, both approved rows whose signed entries
+were too narrow: no 2.0 bug and no harness artifact. Run 3:
+
+- signed row (bx)'s knock-on at a longer distance, two entries ("Run 3:
+  row (bx)");
+- signed row (be)'s `back` across a closed changeset, one entry ("Run 3:
+  row (be)");
+- reran the three deep seeds and all 21 PR seeds: the three run-2 hard
+  failures are gone, deep seed 2 exits 0, and **deep seeds 1 and 24301
+  each end in a new hard failure, which are stops** ("Run 3: the deep
+  seeds"). Nothing was signed for them;
+- fixed the letters table's (ce) line.
+
 It changes no engine code: only `packages/conformance`, test files under
 `packages/core/src/**/__tests__` and `packages/core-next/src/__tests__`, and
 `.github/workflows/mutation-nightly.yml`.
@@ -94,8 +109,11 @@ It changes no engine code: only `packages/conformance`, test files under
 | z, approved 2026-11-01 | "a worker's SETTLE with a resolver in flight, then DESTROY (row z through /worker)" | `l13-z-worker-settle-result-at-destroy-extra` (step 4: 2.0 posts `SETTLE_RESULT` success: true at DESTROY) and `l13-z-worker-settle-result-timeout-missing` (step 6: 1.35 posts success: false, "settle() timed out after 5000ms. 1 unmet requirements: LOAD", after 5 s) |
 | (cg), "Approve 2.0's: report once (Recommended)" (2026-11-28) | the fuzz (group `row-cg`; pinned case in `diff/fuzz/pinned.json`) | `l13-cg-hook-onError-second-report-missing`, `l13-cg-hook-onErrorRecovery-second-report-missing` (the report 1.35 makes again) and `l13-cg-hook-onError-second-report-changed`, `l13-cg-hook-onErrorRecovery-second-report-changed` (the pairing form). See "Row (cg)" |
 
-20 entries. The first 16 are hand scenarios' entries: each names its records,
-with a count. The four (cg) entries are fuzz entries, bounded by a rule.
+| (bx)'s knock-on, "Yes, widen (bx) to its knock-on effects (Recommended)" (2026-11-22) | the fuzz (group `row-bx`) | `l13-fuzz-bx-hook-onDerivationCompute-moved-before-read` and `l13-fuzz-bx-observe-derivation-compute-moved-before-read`. See "Run 3: row (bx)" |
+| (be), "Approve all as recommended (Recommended)" (2026-11-10) | the fuzz (group `row-be`) | `l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset`. See "Run 3: row (be)" |
+
+23 entries. The first 16 are hand scenarios' entries: each names its records,
+with a count. The four (cg) entries and run 3's three are fuzz entries, each bounded by a rule.
 (bz) and (cf) have no entry: no diff scenario shows either. (bz)
 shows only in two ported tests, and (cf) only in a production build.
 
@@ -166,6 +184,160 @@ widened or edited. Narrowing them is a follow-up; until then the two (cg)
 missing entries are reached only through the pairing entries and the
 self-tests.
 
+## Run 3: row (bx)
+
+**What a user sees.** A watched distributable snapshot that includes facts
+also subscribes to them on 2.0 (row (bx)). On a fact write 2.0 reads the
+snapshot again, which computes any stale derivation it holds; 1.35 computes
+that derivation at its next read. The value and the dependencies are the
+same; only the moment differs. The L12 entries cover that compute exactly
+one step earlier, for a seed's derivation or module z's `h0`.
+
+**What the deep seeds showed** (`$G/tri3/specs/deep1-min.json`,
+`deep2-min.json`). With a derivation registered after the watch, the
+compute is two or three steps earlier (deep seed 1: `h0`, steps 4 and 6).
+Deep seed 2 shows the same for a `define` step's `z1`, two steps earlier
+and one step earlier; `z0` and `z1` are outside the L12 entries' id class
+(`snapshotDerivation`), which is why its one-step move was not covered.
+With the watch's facts empty, or with no watch, every one of these cases
+passes (`$G/tri3/replay/`, the nofacts and nowatch replays).
+
+**The entries.** Two new entries beside the L12 ones, which are unchanged
+(a self-test pins their `by: -1`, date and class). Each has the new field
+`beforeRead` and covers a compute record moved one or more steps earlier
+only where all of these hold (`diff/scenario.ts` `EarlyComputes`):
+
+1. the case has a fact-including watch (`when` watchIncludesFacts);
+2. the two records are equal as compared (`sameAsCompared`): the same
+   derivation (`same`), the same value and, on the hook, the same
+   dependencies;
+3. 1.35 makes no compute of that derivation between the two: its record is
+   its next compute, the read that found it stale, so 2.0's compute is
+   never later than 1.35's read and never moves past it;
+4. no other record of that derivation (compute, invalidation, notify)
+   differs between the two steps, apart from the same move in the twin
+   stream;
+5. the id is in the new class `watchedDerivation`: `snapshotDerivation`,
+   or `z0` or `z1`.
+
+`fileMoves` tries the L12 `by` entries first, so a one-step move they
+covered before is still theirs. **A departure from the run-3 brief, said
+plainly:** the brief described the shape as "more than one position"; deep
+seed 2 also needs a one-step move of `z1`, so the new entries take a move
+of one step too, in the strict form above, and name a wider id class. No
+existing entry's matcher changed.
+
+**Proofs** (`diff/self/l13-gate-run3.test.ts`, 23 tests). The same move
+still fails without a fact-including watch, with a different value, with
+different dependencies (the hook's record), for a different derivation id,
+for an id outside the class, moved later, moved past 1.35's read, and with
+another difference of that derivation in between. Replays on the final
+tree (`$G/r3/in-min/replay/`, `$G/r3/in-full/replay/`): `deep1-min`,
+`deep2-min`, the full `deep1` and `deep2`: 0 unexplained each.
+
+## Run 3: row (be)
+
+**What a user sees.** `goBack(2)` from one snapshot past a closed
+changeset: 1.35 subtracts 2 and lands inside the changeset; 2.0 takes the
+changeset as one step, as 1.35's own doc says, and lands on its start
+(`$G/tri3/repro-b.mjs`: 1.35 index 2 with f0 = 1, f1 = 4; 2.0 index 0 with
+f0 = 0, f1 = 0). 2.0's side is pinned in core-next
+`l8-history-rows-ba-bc-be.test.ts`, "from outside, into a changeset: one
+plain step to its end, then across it to its start". The conformance pin
+already exists by #339's mechanism: `tests/core/l8-history-pins-oracle`
+U8 "(b) goBack from outside a changeset moves one snapshot, onto its end"
+keeps the shared part and records 1.35's side (index 3) in its comment. No
+new pin was needed.
+
+**The entry.** `l10-fuzz-be-hook-onFactsBatch-changed-back` needs a
+differing second key in the restore's batch and is unchanged. The new
+entry has the new field `acrossChangeset` and covers a pair of restore
+batches in a `back` step only where all of these hold (`diff/scenario.ts`
+`markAcrossChangeset`):
+
+1. both engines navigate once in the step, from the same snapshot;
+2. a changeset closed before it, the same on both engines by its snapshot
+   ids, and the `back` starts at or past its end;
+3. 1.35 lands inside the changeset and 2.0 on its start;
+4. the facts 2.0's restore leaves equal the facts it held when the
+   changeset began (read from 2.0's own onFactsBatch, onFactSet and
+   onFactDelete records), and the restore writes no other fact.
+
+It ends the comparison there, as the L10 entry does. Only `back` is
+signed: row (be) is about `goBack`, and no case shows a `forward`.
+
+**Proofs** (the same self-test file). Still failing: a plain `back` with no
+changeset, an opened changeset that never closed, a `back` that does not
+cross the boundary (four forms), 2.0 on the start with a wrong fact value,
+a fact left as the changeset wrote it, a fact the system did not hold, a
+`goTo`, a `forward`, a batch that is not a restore's. Replays:
+`deep24301-min`, its two-key variant and the full `deep24301`: 0
+unexplained each.
+
+## Run 3: the deep seeds
+
+Report mode, 5,000 runs, 8 GB heap (`$G/r3/deep/`; the first pass of seed
+24301 is in `$G/r3/deep-pass1/`).
+
+| Seed | Exit | Seconds | Reported batched cases | Hard failure |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | 2,374 | 14 | **One, new** (plugins phase): stop 1 below |
+| 2 | 0 | 1,927 | 11 | None |
+| 24301 | 1 | 1,790 | 4 | **One, new** (plugins phase): stop 2 below |
+
+Run 2's three hard failures no longer fail. Seeds 1 and 24301 now run
+past them and reach phases run 1 never reached, where each finds one more.
+
+**The stops. Nothing was signed for either; specs and both traces are in
+`$G/r3/stops/`.**
+
+1. **Deep seed 1, plugins phase, 5 differences: a new shape, untriaged**
+   (`r3deep1.json`; no watch, no history, no batch). Three constraints on
+   one fact; resolver `r2` fails its only attempt. In the `settle` step
+   1.35 completes `r0` and `r1` (their writes, `onResolverComplete`,
+   `onRequirementMet`). 2.0 starts `r2` again, its write retracts the
+   other two requirements, and `r0` and `r1` are canceled. The 5 unexplained
+   records are 1.35's `wrote`, complete and met records that 2.0 lacks.
+   It matches no row this gate knows.
+2. **Deep seed 24301, plugins phase, 26 differences: row (be) in another
+   form** (`r3deep24301b.json`). `back 2` from a changeset's own end
+   (index 7 of a changeset over 4 to 7): 1.35 lands on the start (index 4)
+   and drops the second step; 2.0 lands one snapshot before it (index 3).
+   This is the form GATE-7's correction describes and core-next pins
+   ("from inside, a step lands on the start and the step left goes on from
+   there"), not the form signed above (1.35 inside, 2.0 on the start), so
+   the run-3 entry rightly does not take it. Covering it is one more
+   signed entry: a fourth run, the owner's call.
+
+Seed 24301's first pass stopped on an earlier case (`r3deep24301.json`:
+`back 2` from one past a changeset, 1.35 inside, 2.0 on the start). That
+is the signed form; the rule missed it because it read facts from
+onFactsBatch only and a plain `set` reports onFactSet. The rule now reads
+both (a self-test covers it), the case replays with 0 unexplained, and
+the second pass ran past it to stop 2.
+
+**Reported batched cases, one line each** (they do not fail the run):
+
+- 1/1 to 1/5 (cases 857, 1028, 1395, 2195, 2816): GATE-12's, same counts.
+- 1/6 (up to L13, case 1317, 96 differences): new, untriaged.
+- 1/7 (up to L13, case 1981, 1 difference): new, untriaged.
+- 1/8 (data forms, case 102, 1 difference): new, untriaged.
+- 1/9 (data forms, case 651, 8 differences): new, untriaged.
+- 1/10 (data forms, case 976, 1 difference): new, untriaged.
+- 1/11 (data forms, case 1150, 209 differences): new, untriaged.
+- 1/12 (data forms, case 1234, 1 difference): new, untriaged.
+- 1/13 (data forms, case 1369, the shared wait found no common end time in 12 rounds): new, untriaged.
+- 1/14 (plugins, case 133, 118 differences): new, untriaged.
+- 2/1 to 2/7: GATE-12's (2/4 is now case 1623).
+- 2/8 (plugins, case 631, 26 differences): new in run 1, untriaged.
+- 2/9 (plugins, case 1108, 1 difference): new, untriaged.
+- 2/10 (plugins, case 1522, 2 differences): new, untriaged.
+- 2/11 (createTestSystem, case 787, 2 differences): new, untriaged.
+- 24301/1, /3, /4 (cases 422, 2654, 3053) and /5 (now case 1078): GATE-12's.
+
+1/6 to 1/14 and 2/9 to 2/11 are new to this file because run 1's hard
+failures ended those seeds before the phases that hold them.
+
 ## The letters introduced at L13
 
 A self-check: every row letter first used at L13, and where it is defined.
@@ -178,7 +350,7 @@ above (cg); the strings `(ch)`, `(cp)` and `(cs)` found there are code.
 | (bz) | A test system's three flags read the live system | The L13 RFC (`rfc-l13-subpaths.md`) | Taken, 2026-11-15 |
 | (ca), (cb), (cc) | `eventHistory`, `createFakeTimers`, the worker's unknown message | The L13 RFC | Declined, 2026-11-15 |
 | (cd) | **Not an L13 row.** A retired module's resolver write never lands in a replacement module's fact | GATE-9 (#424) | 2026-11-17 |
-| (ce) | **Not an L13 row.** A constraint's `unregister` keeps the removed rule's `whenSpec` | GATE-11, U18 | — |
+| (ce) | **Not an L13 row.** A constraint's `unregister` keeps the removed rule's `whenSpec` | GATE-11, U18 | 2026-11-17 |
 | (cf) | An unknown constraint id prints nothing in production | This file; pins `l2-controls-nullish-pins-oracle-production` and core-next `l13-gate-rows` | Taken, 2026-11-27 |
 | (cg) | A failed with-results batch under "throw" is reported once | This file; `diff/divergences.json` group `row-cg` | Taken, 2026-11-28 |
 
@@ -315,6 +487,8 @@ another project's job on one core, and nothing of this gate running.
 
 **Run 2's rerun** (2026-11-29, `$G/logs/bench-selector-2.log`): **1.04** (349 ns against 337 ns; 4% slower; range 0.97 to 1.27; cpu median 1.03, cpu minimum 1.02). At the bar, not above it: not a stop. The machine was again not quiet (load average 15 to 20 on 14 cores, other projects' jobs running), which the wide range shows. **A fully quiet rerun is still owed.**
 
+**Run 3** did not rerun it: `uptime` showed load averages of 6.8, 6.1 and 5.1 on 14 cores when the gate's own runs had ended, above the "under 2" a quiet run needs. So the record stands at 1.03 (load 5.3) and 1.04 (load 15 to 20), both at or under the bar, and **a quiet rerun is still owed**.
+
 ## Seed 17
 
 **PR seed 17's L13 counterexample is the known `pr17l`.** Its shrunk spec is
@@ -371,6 +545,22 @@ is called closed.
 
 ## Results
 
+**Run 3, on the final tree** (`$G/logs/r3b/status.txt`; seeds
+`$G/seeds/pr3b-seeds.exit`, `slow3b-seeds.exit`; after this file's edit,
+`$G/logs/r3c-*.log`):
+
+| Check | Exit | Notes |
+| --- | --- | --- |
+| Diff self-tests (`diff/self`) | 0 | 611 tests: run 2's 588, none changed, and 23 new |
+| `test:checks`, `check:expects`, census, `oracle:guard` | 0 each | |
+| Conformance typecheck, root biome | 0 each | |
+| `ratchet --update` | 0 | No change |
+| `oracle:update` | 0 | Last |
+| The 21 PR seeds | 0, but 17 | d, 1 to 16, 18 to 20 exit 0 (7, 9, 11: 374, 544, 633 s). **17 exits 1** on `pr17l`: its shrunk spec equals the saved one, field for field |
+| Deep seeds 1, 2, 24301 | 1, 0, 1 | "Run 3: the deep seeds" |
+| Replays | 0 | The three run-2 specs and their shrinks: 0 unexplained. `pr17l`: 2, as known |
+| `selector-1000` | — | Not rerun (load) |
+
 **Run 2, on the final tree** (`$G/logs/r2b/status.txt`, after the
 re-lettering; the same checks exit 0 before it, `$G/logs/r2a/status.txt`):
 
@@ -409,14 +599,22 @@ re-lettering; the same checks exit 0 before it, `$G/logs/r2a/status.txt`):
 Run 1's stop, PR seed 2, is closed: the owner decided it on 2026-11-28 and
 run 2 signed row (cg).
 
-Open after run 2:
+Run 2's stop, the three deep-seed hard failures, is closed: run 3 signed
+them as rows (bx) and (be).
 
-1. **The three deep-seed hard failures** ("The deep seeds"): differences no
-   approved row covers, in cases without a batched resolver. Specs and both
-   traces are saved. Deep runs report and do not gate (A2), so the PR-seed
-   gate is met; they are unsigned and untriaged.
+Open after run 3, the last run allowed without the owner:
 
-No engine code was changed in either run.
+1. **Deep seed 1's new hard failure** ("Run 3: the deep seeds", stop 1): a
+   resolver that failed its only attempt starts again on 2.0 and its write
+   cancels two others. No row covers it. Untriaged: it may be a 2.0 bug.
+2. **Deep seed 24301's new hard failure** (stop 2): row (be), `back 2` from
+   a changeset's own end. Approved behaviour, pinned in core-next, not yet
+   signed for the fuzz.
+
+Deep runs report and do not gate (A2), so the PR-seed gate is met. A
+fourth run, to triage 1 and sign 2, is the owner's call.
+
+No engine code was changed in any run.
 
 ## For the owner
 
@@ -458,10 +656,10 @@ Known open differences. None is pinned, signed or fixed here.
 - Unbuilt, unlikely: a selector over a spread or `Proxy` copy inside that
   system's own derivation links the derivation on 2.0 (an extra recompute,
   never a stale value).
-- Triage the three deep-seed hard failures (seed 1 and 2: a derivation's
-  compute two steps earlier on 2.0 under a fact-including watch; seed 24301:
-  a `back` after a changeset restores other facts) and the new reported
-  case 2/8 (ledger `prevHash` records).
+- Triage deep seed 1's new hard failure and sign (be)'s second form
+  ("Stops"); then rerun deep seeds 1 and 24301.
+- Triage the new reported cases 1/6 to 1/14 and 2/8 to 2/11.
+- A `forward` across a changeset is unsigned: no case shows one.
 - Narrow `l7-fuzz-b-hook-onError-missing-batchFails` and its
   `onErrorRecovery` twin: they take row (cg)'s plain second report (no
   second resolver) although their reason describes quirk b's

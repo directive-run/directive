@@ -561,6 +561,29 @@ export interface Divergence {
    */
   by?: 1 | -1 | 0;
   /**
+   * Fuzz only, op `moved`, a compute record (onDerivationCompute,
+   * derivation.compute), with no `by` (the L13 gate's run 3, row (bx)'s
+   * knock-on): the entry covers only a compute the engine made one or more
+   * steps earlier than 1.35 and before 1.35's next read of that derivation
+   * (`Difference.beforeRead`, `fileMoves`): the two records are equal as
+   * compared (`sameAsCompared`: the same derivation, value and
+   * dependencies), 1.35 computes that derivation nowhere between the two
+   * (its record is its next compute, the read that found it stale), and no
+   * other record of that derivation differs between them. `fileMoves`
+   * tries the `by` entries first, so a move they cover stays theirs.
+   */
+  beforeRead?: true;
+  /**
+   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
+   * gate's run 3, row (be)): the entry covers only a restore's batch in a
+   * `back` that crosses a closed changeset (`Difference.acrossChangeset`,
+   * `markAcrossChangeset`): from at or past the changeset's end, 1.35
+   * lands inside it and the engine on its start, and the facts the
+   * engine's restore leaves equal the facts it held when the changeset
+   * began.
+   */
+  acrossChangeset?: true;
+  /**
    * Op `moved` only (L12 gate run 4): a path both records must hold equal,
    * such as a compute's id (`args[0]`, `event.id`), so a move between two
    * different records is never excused.
@@ -1601,7 +1624,14 @@ export function covers(
     (div.excuses === undefined || div.excuses.some((x) => names(x, d))) &&
     (div.repeats !== true ||
       (name === FUZZ_SCENARIO && d.op === "missing" && d.repeat === true)) &&
-    (div.op !== "moved" || (div.by ?? 1) === (d.by ?? 1)) &&
+    (div.op !== "moved" ||
+      (div.beforeRead === true
+        ? name === FUZZ_SCENARIO && d.beforeRead === true && (d.by ?? 1) <= -1
+        : d.beforeRead !== true && (div.by ?? 1) === (d.by ?? 1))) &&
+    (div.acrossChangeset !== true ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "changed" &&
+        d.acrossChangeset === true)) &&
     (div.same === undefined ||
       (d.op === "moved" &&
         valueAt(d.reference, div.same) !== undefined &&
@@ -3510,6 +3540,502 @@ export function markAfterCancel(
   return differences;
 }
 
+/** One step of a trace: its number, its op (`stepOps`) and its records' span. */
+interface StepSpan {
+  i: number;
+  op: string | undefined;
+  from: number;
+  to: number;
+}
+
+/** A closed changeset, by the snapshot ids at its `begin` and its `end`, and where its `begin` step starts. */
+interface ClosedChangeset {
+  start: number;
+  end: number;
+  beganAt: number;
+}
+
+/** What `markAcrossChangeset` reads of one trace, found once. */
+interface HistoryView {
+  spans: StepSpan[];
+  changesets: ClosedChangeset[];
+}
+
+/** The snapshot ids and index of a step's first history record (the fuzz's history listener) from `from` on. */
+function historyAt(
+  trace: readonly TraceEntry[],
+  from: number,
+  to: number,
+): { ids: number[]; index: number } | undefined {
+  for (let i = from; i < to; i++) {
+    const e = trace[i] as TraceEntry;
+    const data = e.k === "external" ? e.data : undefined;
+    if (Array.isArray(data) && data[0] === "history") {
+      const h = data[1] as { ids?: Json; index?: Json } | null;
+      if (
+        h !== null &&
+        typeof h === "object" &&
+        Array.isArray(h.ids) &&
+        h.ids.every((x) => typeof x === "number") &&
+        typeof h.index === "number"
+      ) {
+        return { ids: h.ids as number[], index: h.index };
+      }
+
+      return undefined;
+    }
+  }
+
+  return undefined;
+}
+
+function historyView(trace: readonly TraceEntry[]): HistoryView {
+  const ops = stepOps(trace as TraceEntry[]);
+  const spans: StepSpan[] = [];
+  for (const [at, e] of trace.entries()) {
+    if (e.k === "step") {
+      const last = spans[spans.length - 1];
+      if (last) {
+        last.to = at;
+      }
+      spans.push({ i: e.i, op: ops.get(e.i), from: at, to: trace.length });
+    }
+  }
+  const changesets: ClosedChangeset[] = [];
+  let open: { start: number | undefined; beganAt: number } | undefined;
+  for (const span of spans) {
+    if (span.op !== "begin" && span.op !== "end") {
+      continue;
+    }
+    const h = historyAt(trace, span.from, span.to);
+    const id = h?.ids[h.index];
+    if (span.op === "begin") {
+      open = { start: id, beganAt: span.from };
+    } else {
+      if (open?.start !== undefined && id !== undefined && id > open.start) {
+        changesets.push({ start: open.start, end: id, beganAt: open.beganAt });
+      }
+      open = undefined;
+    }
+  }
+
+  return { spans, changesets };
+}
+
+/** A restore's batch: an onFactsBatch whose every change has origin "restore". */
+function restoreChanges(
+  e: TraceEntry | undefined,
+): { key: string; type: Json; value: Json }[] | undefined {
+  if (e?.k !== "hook" || e.hook !== "onFactsBatch") {
+    return undefined;
+  }
+  const changes = e.args[0];
+  if (!Array.isArray(changes) || changes.length === 0) {
+    return undefined;
+  }
+  for (const c of changes) {
+    const r = c as Record<string, Json> | null;
+    if (
+      r === null ||
+      typeof r !== "object" ||
+      typeof r.key !== "string" ||
+      r.origin !== "restore"
+    ) {
+      return undefined;
+    }
+  }
+
+  return changes as { key: string; type: Json; value: Json }[];
+}
+
+/** The facts a trace's fact records (onFactsBatch, onFactSet, onFactDelete) leave, from its start up to (not including) record `end`, as JSON text by key. */
+function factsBefore(
+  trace: readonly TraceEntry[],
+  end: number,
+): Map<string, string> {
+  const facts = new Map<string, string>();
+  for (let i = 0; i < end; i++) {
+    const e = trace[i] as TraceEntry;
+    // A write outside a batch reports onFactSet (key, value, prev) or
+    // onFactDelete (key, prev), and no onFactsBatch (deep seed 24301's
+    // second case, the L13 gate's run 3).
+    if (e.k === "hook" && typeof e.args[0] === "string") {
+      if (e.hook === "onFactSet") {
+        facts.set(e.args[0], JSON.stringify(e.args[1]));
+      } else if (e.hook === "onFactDelete") {
+        facts.delete(e.args[0]);
+      }
+    }
+    if (e.k !== "hook" || e.hook !== "onFactsBatch") {
+      continue;
+    }
+    for (const c of (Array.isArray(e.args[0]) ? e.args[0] : []) as Record<
+      string,
+      Json
+    >[]) {
+      if (c === null || typeof c !== "object" || typeof c.key !== "string") {
+        continue;
+      }
+      if (c.type === "set") {
+        facts.set(c.key, JSON.stringify(c.value));
+      } else {
+        facts.delete(c.key);
+      }
+    }
+  }
+
+  return facts;
+}
+
+/**
+ * The `back` of one trace that restore record `at` belongs to: the step is
+ * a `back` with exactly one onHistoryNavigate and a history record after
+ * it, and the ids it went from and to.
+ */
+function backOf(
+  trace: readonly TraceEntry[],
+  view: HistoryView,
+  at: number,
+): { step: number; from: number; fromId: number; toId: number } | undefined {
+  const span = view.spans.find((s) => s.from < at && at < s.to);
+  if (span?.op !== "back") {
+    return undefined;
+  }
+  let nav: number | undefined;
+  for (let i = span.from; i < span.to; i++) {
+    const e = trace[i] as TraceEntry;
+    if (e.k === "hook" && e.hook === "onHistoryNavigate") {
+      if (nav !== undefined) {
+        return undefined;
+      }
+      nav = i;
+    }
+  }
+  if (nav === undefined) {
+    return undefined;
+  }
+  const [from, to] = (trace[nav] as { args: Json[] }).args;
+  const h = historyAt(trace, nav + 1, span.to);
+  if (
+    h === undefined ||
+    typeof from !== "number" ||
+    typeof to !== "number" ||
+    h.index !== to
+  ) {
+    return undefined;
+  }
+  const fromId = h.ids[from];
+  const toId = h.ids[to];
+
+  return fromId === undefined || toId === undefined
+    ? undefined
+    : { step: span.i, from, fromId, toId };
+}
+
+/**
+ * Mark `Difference.acrossChangeset` (the L13 gate's run 3, row (be); deep
+ * seed 24301): a `changed` difference of a restore's onFactsBatch (every
+ * change of both records has origin "restore") where
+ *
+ * 1. both records are in the same `back` step, each engine navigates once
+ *    in it, from the same index;
+ * 2. a changeset closed before it, the same on both engines by the
+ *    snapshot ids at its `begin` and `end` (the fuzz's history listener
+ *    records them), and the `back` crosses it: it starts at or past the
+ *    changeset's end, 1.35 lands inside the changeset (past its start,
+ *    before its end) and the engine lands on its start;
+ * 3. the facts the engine's restore leaves equal the facts it held when
+ *    the changeset began, read from the engine's own fact records
+ *    (onFactsBatch, onFactSet, onFactDelete):
+ *    every fact it held then has that value again, and the restore writes
+ *    no other fact. So an engine that lands on the start with a wrong fact
+ *    still fails.
+ *
+ * A `back` with no changeset, one that does not cross it, a `forward` or a
+ * `goTo` is never marked. Returns `differences`, marked in place.
+ * Self-tests: diff/self/l13-gate-run3.test.ts.
+ */
+export function markAcrossChangeset(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  let views: [HistoryView, HistoryView] | undefined;
+  const judged = new Map<string, boolean>();
+  for (const d of differences) {
+    if (
+      d.op !== "changed" ||
+      d.stream !== "hook" ||
+      d.kind !== "onFactsBatch" ||
+      d.at.reference === undefined ||
+      d.at.candidate === undefined
+    ) {
+      continue;
+    }
+    const key = `${d.at.reference}|${d.at.candidate}`;
+    let ok = judged.get(key);
+    if (ok === undefined) {
+      views ??= [historyView(reference), historyView(candidate)];
+      ok = acrossChangeset(
+        reference,
+        candidate,
+        views,
+        d.at.reference,
+        d.at.candidate,
+      );
+      judged.set(key, ok);
+    }
+    if (ok) {
+      d.acrossChangeset = true;
+    }
+  }
+
+  return differences;
+}
+
+function acrossChangeset(
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+  [ref, cand]: [HistoryView, HistoryView],
+  r: number,
+  c: number,
+): boolean {
+  const restored = restoreChanges(candidate[c]);
+  if (restoreChanges(reference[r]) === undefined || restored === undefined) {
+    return false;
+  }
+  const theirs = backOf(reference, ref, r);
+  const ours = backOf(candidate, cand, c);
+  if (
+    theirs === undefined ||
+    ours === undefined ||
+    theirs.step !== ours.step ||
+    theirs.from !== ours.from ||
+    theirs.fromId !== ours.fromId
+  ) {
+    return false;
+  }
+  for (const set of cand.changesets) {
+    if (
+      set.beganAt >= c ||
+      !ref.changesets.some(
+        (x) => x.start === set.start && x.end === set.end && x.beganAt < r,
+      ) ||
+      ours.fromId < set.end ||
+      ours.toId !== set.start ||
+      theirs.toId <= set.start ||
+      theirs.toId >= set.end
+    ) {
+      continue;
+    }
+    // The facts when the changeset began, and after the restore.
+    const began = factsBefore(candidate, set.beganAt);
+    const after = factsBefore(candidate, c + 1);
+    if (
+      began.size > 0 &&
+      [...began].every(([k, v]) => after.get(k) === v) &&
+      restored.every((x) => x.type === "set" && began.has(x.key))
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/** A compute record's derivation id: an onDerivationCompute hook's or a derivation.compute observation's. */
+function computeIdOf(e: Json | undefined): string | undefined {
+  const r = e as Record<string, Json> | null | undefined;
+  if (r === null || typeof r !== "object") {
+    return undefined;
+  }
+  const id =
+    r.k === "hook" && r.hook === "onDerivationCompute"
+      ? (r.args as Json[] | undefined)?.[0]
+      : r.k === "observe" &&
+          (r.event as Record<string, Json> | null)?.type ===
+            "derivation.compute"
+        ? (r.event as Record<string, Json>).id
+        : undefined;
+
+  return typeof id === "string" ? id : undefined;
+}
+
+/** The derivation a record names, of any id: a compute, an invalidation, another derivation observation or a notify. */
+function namedDerivationOf(e: Json | undefined): string | undefined {
+  const r = e as Record<string, Json> | null | undefined;
+  if (r === null || typeof r !== "object" || Array.isArray(r)) {
+    return undefined;
+  }
+  const event = r.event as Record<string, Json> | null | undefined;
+  const id =
+    r.k === "hook" &&
+    typeof r.hook === "string" &&
+    r.hook.startsWith("onDerivation")
+      ? (r.args as Json[] | undefined)?.[0]
+      : r.k === "observe" &&
+          typeof event?.type === "string" &&
+          event.type.startsWith("derivation.")
+        ? event.id
+        : r.k === "notify"
+          ? r.id
+          : undefined;
+
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * Row (bx)'s knock-on, a compute one or more steps earlier (the L13 gate's
+ * run 3; deep seeds 1 and 2): for a compute record 1.35 made and the engine
+ * lacks in step N, which no `by` entry files as a move, the engine's
+ * unpaired extra computes of the same stream and kind in steps N - 1 and
+ * before, nearest first, that are in the form
+ * `Difference.beforeRead` names:
+ *
+ * 1. the engine's record equals 1.35's as compared (`sameAsCompared`): the
+ *    same derivation, the same value and, on the hook, the same
+ *    dependencies;
+ * 2. 1.35 makes no compute of that derivation, in that stream, after the
+ *    last record both engines share before the engine's compute and before
+ *    its own record: 1.35's record is its next compute of it, the read that
+ *    found it stale, so the engine's compute is no later than that read and
+ *    never moves past it;
+ * 3. no other record of that derivation (a compute, an invalidation or a
+ *    notify) differs from the engine's step to 1.35's, but the same move
+ *    in the twin stream (the hook and the observation are one compute): one
+ *    extra in the engine's step and one missing in 1.35's.
+ *
+ * Whether a signed entry covers the move (its triggers, `same`, bound) is
+ * `fileMoves`'s question. Self-tests: diff/self/l13-gate-run3.test.ts.
+ */
+class EarlyComputes {
+  private readonly extras = new Map<string, Difference[]>();
+  private named: Map<string, Difference[]> | undefined;
+
+  constructor(
+    private readonly differences: readonly Difference[],
+    private readonly reference: readonly TraceEntry[],
+  ) {
+    for (const d of differences) {
+      if (d.op === "extra" && computeIdOf(d.candidate) !== undefined) {
+        const key = `${d.engine}\u0000${d.stream}\u0000${d.kind}`;
+        const list = this.extras.get(key);
+        if (list) {
+          list.push(d);
+        } else {
+          this.extras.set(key, [d]);
+        }
+      }
+    }
+  }
+
+  /** The differences that name derivation `id`, in order. */
+  private of(id: string): readonly Difference[] {
+    if (this.named === undefined) {
+      this.named = new Map();
+      for (const d of this.differences) {
+        const ids = new Set(
+          [d.reference, d.candidate, d.record, d.candidateRecord]
+            .map(namedDerivationOf)
+            .filter((x): x is string => x !== undefined),
+        );
+        for (const x of ids) {
+          const list = this.named.get(x);
+          if (list) {
+            list.push(d);
+          } else {
+            this.named.set(x, [d]);
+          }
+        }
+      }
+    }
+
+    return this.named.get(id) ?? [];
+  }
+
+  *before(
+    m: Difference,
+    taken: ReadonlySet<Difference>,
+  ): Generator<Difference> {
+    const id = computeIdOf(m.reference);
+    if (m.op !== "missing" || id === undefined) {
+      return;
+    }
+    const list =
+      this.extras.get(`${m.engine}\u0000${m.stream}\u0000${m.kind}`) ?? [];
+    // The extras are in the engine's order, so their steps never fall: the
+    // last one at or before step N - 1, by halving.
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((list[mid] as Difference).step <= m.step - 1) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    let scanned = 0;
+    for (let i = lo - 1; i >= 0; i--) {
+      const e = list[i] as Difference;
+      if (taken.has(e)) {
+        continue;
+      }
+      if (++scanned > MOVE_SCAN) {
+        return;
+      }
+      if (this.inForm(m, e, id)) {
+        yield e;
+      }
+    }
+  }
+
+  private inForm(m: Difference, e: Difference, id: string): boolean {
+    if (!sameAsCompared(m.reference, e.candidate)) {
+      return false;
+    }
+    for (let i = e.shared.reference + 1; i < (m.at.reference as number); i++) {
+      const r = this.reference[i] as TraceEntry;
+      if (r.k === m.stream && computeIdOf(r as Json) === id) {
+        return false;
+      }
+    }
+    let twinExtra = 0;
+    let twinMissing = 0;
+    for (const o of this.of(id)) {
+      if (o === m || o === e || o.engine !== m.engine) {
+        continue;
+      }
+      if (o.step < e.step || o.step > m.step) {
+        continue;
+      }
+      const twin = o.stream !== m.stream;
+      if (
+        twin &&
+        o.op === "extra" &&
+        o.step === e.step &&
+        computeIdOf(o.candidate) === id &&
+        ++twinExtra === 1
+      ) {
+        continue;
+      }
+      if (
+        twin &&
+        o.op === "missing" &&
+        o.step === m.step &&
+        computeIdOf(o.reference) === id &&
+        ++twinMissing === 1
+      ) {
+        continue;
+      }
+
+      return false;
+    }
+
+    return true;
+  }
+}
+
 /** How many unpaired extras of a step `fileMoves` tries for one missing record. */
 export const MOVE_SCAN = 32;
 
@@ -3532,11 +4058,18 @@ export function fileMoves(
   divergences: Divergence[],
   triggers?: readonly string[],
   steps?: ReadonlyMap<number, string>,
+  reference?: readonly TraceEntry[],
 ): Difference[] {
   const movers = divergences.filter((div) => div.op === "moved");
   if (movers.length === 0) {
     return differences;
   }
+  // The L13 gate's run 3: a compute one or more steps earlier, before
+  // 1.35's next read (`beforeRead`). Only with 1.35's trace to read.
+  const early =
+    reference !== undefined && movers.some((div) => div.beforeRead === true)
+      ? new EarlyComputes(differences, reference)
+      : undefined;
   const taken = new Set<Difference>();
   const filed = new Map<Difference, Difference[]>();
   // The extra records by engine, stream, kind and step, in order: one pass,
@@ -3604,6 +4137,31 @@ export function fileMoves(
       }
       if (moved) {
         break;
+      }
+    }
+    if (!moved && early) {
+      for (const e of early.before(m, taken)) {
+        const { raw: _raw, ...base } = m;
+        const candidate: Difference = {
+          ...base,
+          op: "moved",
+          by: e.step - m.step,
+          beforeRead: true,
+          candidate: e.candidate,
+          at: { reference: m.at.reference, candidate: e.at.candidate },
+          where: { reference: m.where.reference, candidate: e.where.candidate },
+          shared:
+            m.shared.reference <= e.shared.reference ? m.shared : e.shared,
+        };
+        if (
+          movers.some((div) =>
+            covers(div, name, candidate, triggers, steps, differences),
+          )
+        ) {
+          moved = candidate;
+          x = e;
+          break;
+        }
       }
     }
     if (!moved || !x) {
@@ -3804,12 +4362,16 @@ export async function runScenario(
   const advisories: string[] = [];
   const steps = stepOps(first);
   for (const [engine, trace] of Object.entries(theirs)) {
-    const compared = markReportedTwice(
-      markMispaired(
-        markAfterCancel(
-          markAfterError(
-            markAfterMet(
-              markStale(compareContract(first, trace, engine), first),
+    const compared = markAcrossChangeset(
+      markReportedTwice(
+        markMispaired(
+          markAfterCancel(
+            markAfterError(
+              markAfterMet(
+                markStale(compareContract(first, trace, engine), first),
+                first,
+                trace,
+              ),
               first,
               trace,
             ),
@@ -3831,6 +4393,7 @@ export async function runScenario(
       divergences,
       def.triggers,
       steps,
+      first,
     );
     // A loop, not push(...contractDiffs): a case one engine drives far from
     // the reference (an approved quirk that cascades) can yield more

@@ -900,6 +900,8 @@ export interface DivergenceEntry {
   requires?: unknown;
   by?: unknown;
   same?: unknown;
+  beforeRead?: unknown;
+  acrossChangeset?: unknown;
   stale?: unknown;
   afterMet?: unknown;
   afterError?: unknown;
@@ -931,10 +933,12 @@ const DIVERGENCE_REQUIRED = [
   "stream",
 ];
 const DIVERGENCE_OPTIONAL = [
+  "acrossChangeset",
   "afterCancel",
   "afterError",
   "afterMet",
   "afterOp",
+  "beforeRead",
   "bound",
   "by",
   "counterFollows",
@@ -1209,6 +1213,34 @@ export function checkDivergences(
     ) {
       fail(
         `${label} has by, which only a moved entry may have, as 1 (one step later), -1 (one step earlier) or 0 (earlier in the same step)`,
+      );
+    }
+    if (
+      e.beforeRead !== undefined &&
+      (e.beforeRead !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "moved" ||
+        e.by !== undefined ||
+        typeof e.same !== "string" ||
+        !["onDerivationCompute", "derivation.compute"].includes(
+          e.kind as string,
+        ))
+    ) {
+      fail(
+        `${label} beforeRead must be true, on a fuzz entry of op "moved" with a same path and no by, for a compute record (onDerivationCompute or derivation.compute) only: it covers a compute the engine made one or more steps earlier, before 1.35's next read`,
+      );
+    }
+    if (
+      e.acrossChangeset !== undefined &&
+      (e.acrossChangeset !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.stream !== "hook" ||
+        e.kind !== "onFactsBatch" ||
+        e.during !== "back")
+    ) {
+      fail(
+        `${label} acrossChangeset must be true, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back that crosses a closed changeset`,
       );
     }
     if (

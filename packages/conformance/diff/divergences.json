@@ -52229,5 +52229,95 @@
     "reason": "Row (cg) (the L13 gate's run 2; PR seed 2's createTestSystem phase, shrunk spec diff-notes l13gate/tri2/specs/s2.json, public-API probe l13gate/tri2/repro.mjs): when a batched resolver that returns per-item results (resolveBatchWithResults) reports a failed item under the \"throw\" resolver strategy, 1.35 calls onError and onErrorRecovery two times each for that one failure and then rethrows; 2.0 calls each once and then rethrows. Under \"skip\" and \"retry-later\" both engines report once. The pairing form: the comparison pairs a step and phase's onErrorRecovery calls in order, so where another resolver's error follows on both engines, 1.35's second report of the batch item pairs with 2.0's report of that next error and shows as changed, field by field, and 1.35's own report of the next error is left unpaired. This covers such a pair only where (1) 1.35's record of the pair is a report l13-cg-hook-onErrorRecovery-second-report-missing would cover had it been left unpaired (`secondReportOf`: its triggers, its bound, and 1.35 having made that record exactly twice as often as 2.0 in the step and phase), and (2) 2.0's record of the pair equals, as compared, 1.35's own unpaired onErrorRecovery record in the same step and phase (`reportedTwice`, diff/scenario.ts `reportedTwiceForm`; the rule `mispairedForm` applies to row t's cancels): had the comparison paired 2.0's record with that record, there would be no difference. The kinds and counts alone never excuse a pair: a 2.0 report of an error 1.35 never reported, or reported differently, stays a difference (self-tests diff/self/l13-gate-run2.test.ts). 1.35's own unpaired record is not covered by this row's entries. It does not end the case. Owner decision (Jason Comes, in chat, 2026-11-28): told that when a batched resolver that returns per-item results fails under the \"throw\" error boundary, 1.35 reports the same error to plugins twice (onError and onErrorRecovery fire two times each) and then rethrows, while 2.0 reports it once and then rethrows, and that both engines match under \"skip\" and \"retry-later\", he answered: \"Approve 2.0's: report once (Recommended)\". A new row, (cg); product verdict: better (one failure, one report). Signed by Claude on his instruction (GATE-2 rule 1).",
     "approvedBy": "Jason Comes",
     "date": "2026-11-28"
+  },
+  {
+    "id": "l13-fuzz-bx-hook-onDerivationCompute-moved-before-read",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "kind": "onDerivationCompute",
+    "engine": "v2",
+    "op": "moved",
+    "beforeRead": true,
+    "same": "args[0]",
+    "when": ["watchIncludesFacts"],
+    "group": "row-bx",
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onDerivationCompute",
+          "args": [
+            {
+              "$like": "watchedDerivation"
+            },
+            {
+              "$like": "derivedValue"
+            },
+            {
+              "$like": "dependencyKeys"
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "Row (bx)'s knock-on (the L13 gate's run 3; deep seeds 1 and 2, shrunk specs diff-notes l13gate/tri3/specs/deep1-min.json and deep2-min.json): a watched distributable snapshot that includes facts (`when` watchIncludesFacts) also subscribes to them, and on a fact write 2.0 reads the snapshot again through system.read, which computes the other derivations it holds; 1.35's watch hears derivations only, and computes such a derivation at its next read. With a derivation registered after the watch (a `module` step's h0, or a `define` step's z0 or z1), that read can be two or three steps after the write, not one, and the define pool's ids are outside the L12 entries' class: the run-3 entries of the L12 gate cover a move of exactly one step (`by` -1) of a seed's derivation or h0, and are unchanged. With the watch's facts empty, or with no watch, the same cases pass (l13gate/tri3/replay, the nofacts and nowatch replays). The same compute, as onDerivationCompute reports it. This covers only that compute one or more steps earlier on 2.0 (a one-step move the L12 entries cover stays theirs: `fileMoves` tries them first) and before 1.35's next read of it (`beforeRead`, diff/scenario.ts `fileMoves`): the two records are equal as compared, so the same derivation (`same`), the same value and the same dependencies; 1.35 makes no compute of that derivation between the two, so 2.0's compute never moves past 1.35's read; and no other record of that derivation differs between them. A compute moved later, of another derivation, with another value or other dependencies, or past 1.35's read, still fails (diff/self/l13-gate-run3.test.ts). Signed 2026-11-29 on the owner's instruction (GATE-2 rule 1): asked whether the (bx) exception should cover its knock-on effects, he answered \"Yes, widen (bx) to its knock-on effects (Recommended)\" (2026-11-22), next to (bx)'s own approval, the L12 RFC's decision (bx), \"Option taken: approved, in L12a\", under \"I approve you for to do everything\" (2026-11-15).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-29"
+  },
+  {
+    "id": "l13-fuzz-bx-observe-derivation-compute-moved-before-read",
+    "scenario": "fuzz",
+    "stream": "observe",
+    "kind": "derivation.compute",
+    "engine": "v2",
+    "op": "moved",
+    "beforeRead": true,
+    "same": "event.id",
+    "when": ["watchIncludesFacts"],
+    "group": "row-bx",
+    "bound": {
+      "match": [
+        {
+          "k": "observe",
+          "event": {
+            "id": {
+              "$like": "watchedDerivation"
+            },
+            "type": "derivation.compute",
+            "value": {
+              "$like": "derivedValue"
+            }
+          }
+        }
+      ]
+    },
+    "reason": "Row (bx)'s knock-on (the L13 gate's run 3; deep seeds 1 and 2, shrunk specs diff-notes l13gate/tri3/specs/deep1-min.json and deep2-min.json): a watched distributable snapshot that includes facts (`when` watchIncludesFacts) also subscribes to them, and on a fact write 2.0 reads the snapshot again through system.read, which computes the other derivations it holds; 1.35's watch hears derivations only, and computes such a derivation at its next read. With a derivation registered after the watch (a `module` step's h0, or a `define` step's z0 or z1), that read can be two or three steps after the write, not one, and the define pool's ids are outside the L12 entries' class: the run-3 entries of the L12 gate cover a move of exactly one step (`by` -1) of a seed's derivation or h0, and are unchanged. With the watch's facts empty, or with no watch, the same cases pass (l13gate/tri3/replay, the nofacts and nowatch replays). The same compute, as the derivation.compute observation reports it. This covers only that compute one or more steps earlier on 2.0 (a one-step move the L12 entries cover stays theirs: `fileMoves` tries them first) and before 1.35's next read of it (`beforeRead`, diff/scenario.ts `fileMoves`): the two records are equal as compared, so the same derivation (`same`), the same value and the same dependencies; 1.35 makes no compute of that derivation between the two, so 2.0's compute never moves past 1.35's read; and no other record of that derivation differs between them. A compute moved later, of another derivation, with another value or other dependencies, or past 1.35's read, still fails (diff/self/l13-gate-run3.test.ts). Signed 2026-11-29 on the owner's instruction (GATE-2 rule 1): asked whether the (bx) exception should cover its knock-on effects, he answered \"Yes, widen (bx) to its knock-on effects (Recommended)\" (2026-11-22), next to (bx)'s own approval, the L12 RFC's decision (bx), \"Option taken: approved, in L12a\", under \"I approve you for to do everything\" (2026-11-15).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-29"
+  },
+  {
+    "id": "l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "stream": "hook",
+    "kind": "onFactsBatch",
+    "op": "changed",
+    "path": "args[0]",
+    "when": ["changesetSteps"],
+    "during": "back",
+    "group": "row-be",
+    "ends": true,
+    "acrossChangeset": true,
+    "bound": {
+      "match": [
+        {
+          "pair": "restoreBatches",
+          "path": "args[0]"
+        }
+      ]
+    },
+    "reason": "Row (be) (L8; owner-approved 2026-11-10, \"Approve all as recommended (Recommended)\"): a changeset counts as one of the steps, and each step is taken in turn with the steps left counted down; 1.35 subtracts the steps and lands inside the changeset (GATE-7.md, the correction to the L8 RFC's (be) row; core-next pin l8-history-rows-ba-bc-be, \"from outside, into a changeset: one plain step to its end, then across it to its start\", #391; the shared part is the conformance pin l8-history-pins-oracle U8 (b)). The L13 gate's run 3, deep seed 24301 (shrunk spec diff-notes l13gate/tri3/specs/deep24301-min.json; public-API probe l13gate/tri3/repro-b.mjs): a changeset over snapshots 1 to 3, one more snapshot, then `back 2`; 1.35 lands on snapshot 2, inside the changeset, and 2.0 on snapshot 1, its start. The restore's batches then differ from their first change on (1.35 restores `when` only; 2.0 restores f0 and `when`), which the L10 entry l10-fuzz-be-hook-onFactsBatch-changed-back does not cover: it needs a second key that differs, and is unchanged. This covers a pair of restore batches (`pair` restoreBatches: every change sets a restorable fact with origin \"restore\") in a `back` step (`during` \"back\") only in that form (`acrossChangeset`, diff/scenario.ts `markAcrossChangeset`): both engines navigate once, from the same snapshot, at or past the end of a changeset that closed before, the same on both by its snapshot ids; 1.35 lands inside the changeset and 2.0 on its start; and the facts 2.0's restore leaves equal the facts it held when the changeset began, with no other fact written. It ends the comparison there (`ends`): every later record reads the other snapshot. A `back` with no changeset, one that does not cross it, a `goTo`, a `forward`, or a 2.0 that lands on the start with a wrong fact still fails (diff/self/l13-gate-run3.test.ts). Signed 2026-11-29 on the owner's instruction (GATE-2 rule 1): he approved this row (\"Approve all as recommended (Recommended)\", 2026-11-10) and asked Claude to sign for him; the L13 gate runs under \"I approve you for to do everything\" (2026-11-15).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-29"
   }
 ]

@@ -158,6 +158,16 @@ export const LIKE: Record<string, (v: Json | undefined) => boolean> = {
   snapshotDerivation: (v) =>
     typeof v === "string" && /^(([a-z]::)?d\d+|(z::)?h0)$/.test(v),
   /**
+   * A derivation a distributable snapshot can hold, the define pool's
+   * among them (row (bx)'s knock-on, the L13 gate's run 3, deep seed 2):
+   * `snapshotDerivation`, or a derivation a `define` step registers, `z0`
+   * or `z1` (diff/fuzz/model.ts `dynamicId`). Hand-named: only the run-3
+   * `beforeRead` entries name it, so no earlier entry reads wider.
+   */
+  watchedDerivation: (v) =>
+    LIKE.snapshotDerivation?.(v) === true ||
+    (typeof v === "string" && /^([a-z]::)?z[01]$/.test(v)),
+  /**
    * A distributable snapshot as a watch passes it (L12): `createdAt` and
    * `data`, a plain object, with `version` (a string) and `expiresAt` (an
    * integer) when the options ask for them. Row (bx)'s fuzz entry names it.
@@ -802,6 +812,44 @@ export const PAIR: Record<
   string,
   (reference: Json | undefined, candidate: Json | undefined) => boolean
 > = {
+  /**
+   * Row (be), a `back` across a closed changeset (the L13 gate's run 3,
+   * deep seed 24301): the two records are both a history restore's batch,
+   * an onFactsBatch whose every change sets a fact a restore writes in a
+   * fuzz case (`historyFactKey`) with origin "restore". Which facts and
+   * values is `markAcrossChangeset`'s question (diff/scenario.ts): the
+   * engines land on different snapshots, so the batches may differ in any
+   * change. Hand-named: only the run-3 (be) entry names it.
+   */
+  restoreBatches: (reference, candidate) =>
+    [reference, candidate].every((record) => {
+      const r = record as { k?: Json; hook?: Json; args?: Json } | null;
+      const changes =
+        r !== null &&
+        typeof r === "object" &&
+        r.k === "hook" &&
+        r.hook === "onFactsBatch" &&
+        Array.isArray(r.args) &&
+        r.args.length === 1
+          ? r.args[0]
+          : undefined;
+
+      return (
+        Array.isArray(changes) &&
+        changes.length > 0 &&
+        changes.every((c) => {
+          const x = c as Record<string, Json> | null;
+
+          return (
+            x !== null &&
+            typeof x === "object" &&
+            x.origin === "restore" &&
+            x.type === "set" &&
+            LIKE.historyFactKey?.(x.key) === true
+          );
+        })
+      );
+    }),
   /**
    * Row t's shared mispairing rule (L12 gate run 5, PR seed 17's eighth
    * case, `pr17h`): the two records are cancel records of the same kind
