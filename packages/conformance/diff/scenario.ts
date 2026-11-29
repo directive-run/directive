@@ -644,6 +644,26 @@ export interface Divergence {
    */
   mispairedBy?: string[];
   /**
+   * Fuzz only, op `missing` or `changed` (the L13 gate's run 2, row (cg);
+   * the owner's "Approve 2.0's: report once (Recommended)", 2026-11-28):
+   * the entry covers only an error report 1.35 made twice for one failure
+   * (`Difference.reportedTwice`, `markReportedTwice`). On op `missing`:
+   * the report 1.35 made again, in a step and phase where it made that
+   * record exactly twice as often as the engine. On op `changed`: a pair
+   * whose 1.35 record is such a second report and whose engine record
+   * equals 1.35's own unpaired record as compared (`reportedTwiceForm`).
+   */
+  reportedTwice?: true;
+  /**
+   * Fuzz only, op `changed` with `reportedTwice`: the ids of row (cg)'s
+   * entries of op `missing`. The entry covers a pair only where one of
+   * them covers 1.35's record of the pair as the unpaired missing
+   * difference it would otherwise be (`unpairedHalf`), by that entry's own
+   * conditions (its triggers and bound). So the listed entry decides
+   * 1.35's side and `reportedTwice` decides the engine's.
+   */
+  secondReportOf?: string[];
+  /**
    * Fuzz only, op `changed`, stream `external` (L12 gate run 5, the shared
    * plugin-counter rule; the owner's "Counters follow approved records
    * (Recommended)", 2026-11-26): the entry covers a plugin counter's
@@ -1637,6 +1657,23 @@ export function covers(
                 e.extraCancelOf !== undefined &&
                 covers(e, name, pair, triggers, steps, context, entries),
             ),
+        ))) &&
+    (div.reportedTwice !== true ||
+      (name === FUZZ_SCENARIO &&
+        (d.op === "missing" || d.op === "changed") &&
+        d.reportedTwice === true)) &&
+    (div.secondReportOf === undefined ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "changed" &&
+        d.reportedTwice === true &&
+        (entries ?? []).some(
+          (e) =>
+            div.secondReportOf?.includes(e.id) === true &&
+            e.op === "missing" &&
+            e.reportedTwice === true &&
+            e.secondReportOf === undefined &&
+            e.requires === undefined &&
+            covers(e, name, unpairedHalf(d), triggers, steps, context),
         ))) &&
     (div.bound === undefined || admits(div.bound, d)) &&
     (div.requires === undefined ||
@@ -3143,6 +3180,180 @@ export function markMispaired(
   return differences;
 }
 
+/** The hooks an error is reported to plugins by (row (cg), `markReportedTwice`). */
+const REPORT_HOOKS = ["onError", "onErrorRecovery"];
+
+/** `v` as text with every object's keys in order: equal records, equal text. */
+function canonical(v: Json | undefined): string {
+  return JSON.stringify(v, (_key, value) =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.entries(value as Record<string, Json>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : value,
+  );
+}
+
+/**
+ * How many times each error report (`REPORT_HOOKS`) is in each step and
+ * phase of `trace`, by `<segment>|<the record's text>` (`canonical`;
+ * segments as `lifecycleOf` files them).
+ */
+function reportCounts(trace: TraceEntry[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let step = -1;
+  let phase: "setup" | "sync" | "async" = "setup";
+  for (const e of trace) {
+    if (e.k === "step") {
+      step = e.i;
+      phase = "sync";
+      continue;
+    }
+    if (e.k === "async") {
+      phase = "async";
+      continue;
+    }
+    if (e.k === "hook" && REPORT_HOOKS.includes(e.hook)) {
+      const key = `${segmentRank(step, phase)}|${canonical(e as unknown as Json)}`;
+      out.set(key, (out.get(key) ?? 0) + 1);
+    }
+  }
+
+  return out;
+}
+
+/** Each trace's `reportCounts`, counted once (`reportedTwiceForm`). */
+const REPORT_COUNTS = new WeakMap<TraceEntry[], Map<string, number>>();
+
+/**
+ * Row (cg) (the L13 gate's run 2; the owner's "Approve 2.0's: report once
+ * (Recommended)", 2026-11-28): when a batched resolver that returns
+ * per-item results fails under the "throw" strategy, 1.35 reports the same
+ * error to plugins twice (onError and onErrorRecovery, two times each) and
+ * 2.0 once. Each difference of `differences` (one engine's) that is in
+ * that form, with, for a pair, 1.35's unpaired record the pair stands for
+ * (null for the direct form).
+ *
+ * The direct form: an error report the engine lacks (op `missing`) that is
+ * a dropped repeat (`Difference.repeat`) and that 1.35 made, in its step
+ * and phase, exactly twice as often as the engine (`reportCounts`): each
+ * failure reported twice, never a third time, never a report the engine
+ * lacks outright.
+ *
+ * The pairing form: the alignment pairs a step and phase's reports by
+ * kind, in order, so where another error follows on both engines, 1.35's
+ * second report pairs with the engine's report of that next error and
+ * shows as op `changed`, and 1.35's own report of the next error is left
+ * unpaired. A pair is in the form only when (1) 1.35's record of it is
+ * such a doubled report (made twice as often as the engine made it, the
+ * engine at least once), (2) the engine's record is another record, and
+ * (3) the engine's record equals 1.35's own record that the comparison
+ * left unpaired (op `missing`) in the same stream, kind, step and phase,
+ * under the comparison's own normalisation (`sameAsCompared`), as
+ * `mispairedForm` asks of a cancel: had the alignment paired the engine's
+ * record with that record instead, it would have shown no difference. A
+ * kind and a count alone never decide. Each unpaired record stands for
+ * one pair only.
+ *
+ * Whether the doubled report is a batch run's, under "throw", is not
+ * decided here: the entry's triggers and bound decide that.
+ */
+export function reportedTwiceForm(
+  differences: Difference[],
+  reference: TraceEntry[],
+  candidate: TraceEntry[],
+): Map<Difference, Difference | null> {
+  const form = new Map<Difference, Difference | null>();
+  if (
+    !differences.some(
+      (d) => d.stream === "hook" && REPORT_HOOKS.includes(d.kind),
+    )
+  ) {
+    return form;
+  }
+  const counted = (trace: TraceEntry[]) => {
+    const have = REPORT_COUNTS.get(trace) ?? reportCounts(trace);
+    REPORT_COUNTS.set(trace, have);
+
+    return have;
+  };
+  const doubled = (d: Difference, record: Json | undefined) => {
+    if (record === undefined) {
+      return false;
+    }
+    const key = `${segmentRank(d.step, d.phase)}|${canonical(record)}`;
+    const theirs = counted(candidate).get(key) ?? 0;
+
+    return theirs >= 1 && (counted(reference).get(key) ?? 0) === 2 * theirs;
+  };
+  const pairs = new Map<string, Difference | null>();
+  const taken = new Set<Difference>();
+  for (const d of differences) {
+    if (d.stream !== "hook" || !REPORT_HOOKS.includes(d.kind)) {
+      continue;
+    }
+    if (d.op === "missing") {
+      if (d.repeat === true && doubled(d, d.reference)) {
+        form.set(d, null);
+      }
+      continue;
+    }
+    if (
+      d.op !== "changed" ||
+      !doubled(d, d.record) ||
+      sameAsCompared(d.record, d.candidateRecord)
+    ) {
+      continue;
+    }
+    const pair = `${d.engine}|${d.at.reference}|${d.at.candidate}`;
+    let own = pairs.get(pair);
+    if (own === undefined) {
+      own =
+        differences.find(
+          (m) =>
+            m.op === "missing" &&
+            !taken.has(m) &&
+            m.engine === d.engine &&
+            m.stream === d.stream &&
+            m.kind === d.kind &&
+            m.step === d.step &&
+            m.phase === d.phase &&
+            sameAsCompared(m.reference, d.candidateRecord),
+        ) ?? null;
+      pairs.set(pair, own);
+      if (own !== null) {
+        taken.add(own);
+      }
+    }
+    if (own !== null) {
+      form.set(d, own);
+    }
+  }
+
+  return form;
+}
+
+/**
+ * Mark `Difference.reportedTwice` (row (cg)) on every difference in the
+ * form (`reportedTwiceForm`): the report 1.35 made again, and a pair that
+ * took the engine's next report. 1.35's own record a pair left unpaired is
+ * not marked: no row (cg) entry covers it. Returns `differences` (one
+ * engine's), marked in place.
+ */
+export function markReportedTwice(
+  differences: Difference[],
+  reference: TraceEntry[],
+  candidate: TraceEntry[],
+): Difference[] {
+  for (const d of reportedTwiceForm(differences, reference, candidate).keys()) {
+    d.reportedTwice = true;
+  }
+
+  return differences;
+}
+
 /**
  * Mark `Difference.afterCancel` (L12 gate run 5, the further cancels 1.35
  * reports for a batch run whose outcome and one cancel both engines
@@ -3593,11 +3804,15 @@ export async function runScenario(
   const advisories: string[] = [];
   const steps = stepOps(first);
   for (const [engine, trace] of Object.entries(theirs)) {
-    const compared = markMispaired(
-      markAfterCancel(
-        markAfterError(
-          markAfterMet(
-            markStale(compareContract(first, trace, engine), first),
+    const compared = markReportedTwice(
+      markMispaired(
+        markAfterCancel(
+          markAfterError(
+            markAfterMet(
+              markStale(compareContract(first, trace, engine), first),
+              first,
+              trace,
+            ),
             first,
             trace,
           ),

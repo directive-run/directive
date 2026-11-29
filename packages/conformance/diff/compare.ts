@@ -150,6 +150,18 @@ export interface Difference {
    * Only an entry with `mispaired` reads it.
    */
   mispaired?: true;
+  /**
+   * Set by `markReportedTwice` (diff/scenario.ts; row (cg), the L13 gate's
+   * run 2) on a fuzz difference of an error report (an onError or
+   * onErrorRecovery hook) that 1.35 made twice for one failure and the
+   * engine once: the record the engine lacks (op `missing`, a dropped
+   * repeat, `repeat`) where 1.35 made it, in its step and phase, exactly
+   * twice as often as the engine; and a `changed` pair whose 1.35 record
+   * is such a second report and whose engine record equals, as compared,
+   * 1.35's own record that the pairing left unpaired. Only an entry with
+   * `reportedTwice` reads it.
+   */
+  reportedTwice?: true;
   /** For `changed`: where inside the entry. */
   path?: string;
   /**

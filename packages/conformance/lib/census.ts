@@ -907,6 +907,8 @@ export interface DivergenceEntry {
   mispaired?: unknown;
   extraCancelOf?: unknown;
   mispairedBy?: unknown;
+  reportedTwice?: unknown;
+  secondReportOf?: unknown;
   counterFollows?: unknown;
   snapshotFollows?: unknown;
   afterOp?: unknown;
@@ -947,8 +949,10 @@ const DIVERGENCE_OPTIONAL = [
   "op",
   "path",
   "repeats",
+  "reportedTwice",
   "requires",
   "same",
+  "secondReportOf",
   "snapshotFollows",
   "stale",
   "step",
@@ -1280,6 +1284,67 @@ export function checkDivergences(
       fail(
         `${label} is a missing entry with mispaired, so it needs mispairedBy: the changed entries that must cover the pair (without it it excuses the unpaired cancel of a pair nothing approves)`,
       );
+    }
+    if (
+      e.reportedTwice !== undefined &&
+      (e.reportedTwice !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.stream !== "hook" ||
+        (e.kind !== "onError" && e.kind !== "onErrorRecovery") ||
+        (e.op !== "missing" && e.op !== "changed") ||
+        e.ends !== undefined ||
+        e.requires !== undefined)
+    ) {
+      fail(
+        `${label} reportedTwice must be true, on a fuzz entry of an onError or onErrorRecovery hook of op "missing" or "changed", with no ends or requires: it covers an error report 1.35 made twice for one failure (missing), or that second report's pairing with the engine's next report (changed)`,
+      );
+    }
+    if (
+      e.reportedTwice === true &&
+      e.op === "changed" &&
+      e.secondReportOf === undefined
+    ) {
+      fail(
+        `${label} is a changed entry with reportedTwice, so it needs secondReportOf: the row's missing entries that decide 1.35's side of the pair (without it it excuses any report 1.35 doubles)`,
+      );
+    }
+    if (e.secondReportOf !== undefined) {
+      const listed = e.secondReportOf;
+      if (
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.reportedTwice !== true ||
+        !Array.isArray(listed) ||
+        listed.length === 0 ||
+        listed.some((x) => typeof x !== "string") ||
+        new Set(listed).size !== listed.length
+      ) {
+        fail(
+          `${label} secondReportOf must be a non-empty list of distinct entry ids, on a fuzz entry of op "changed" with reportedTwice only: the row's missing entries, one of which must cover 1.35's record of the pair as a missing record`,
+        );
+      } else {
+        for (const id of listed as string[]) {
+          const other = (entries as (Partial<DivergenceEntry> | null)[]).find(
+            (x) => x?.id === id,
+          );
+          if (
+            !other ||
+            other.scenario !== FUZZ_SCENARIO ||
+            other.op !== "missing" ||
+            other.engine !== e.engine ||
+            other.stream !== e.stream ||
+            other.kind !== e.kind ||
+            other.reportedTwice !== true ||
+            other.group !== e.group ||
+            other.bound === undefined ||
+            other.when === undefined
+          ) {
+            fail(
+              `${label} secondReportOf names ${id}, which must be a fuzz entry of op "missing" on the same engine, stream, kind and group, with reportedTwice, a bound and \`when\`: the row's entry for the report 1.35 makes again`,
+            );
+          }
+        }
+      }
     }
     if (e.mispairedBy !== undefined) {
       const listed = e.mispairedBy;

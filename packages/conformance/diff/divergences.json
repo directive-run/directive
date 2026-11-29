@@ -52074,5 +52074,160 @@
     "reason": "Row z (GATE-2 and GATE-3: a pending settle() resolves at stop or destroy) through /worker (the L13 gate), the 1.35 half of l13-z-worker-settle-result-at-destroy-extra. With a resolver in flight at SETTLE and a DESTROY 100 ms later, 1.35's settle() keeps waiting on the destroyed system and rejects at its default 5 s timeout, so the worker posts { type: \"SETTLE_RESULT\", requestId: \"s1\", success: false, error: \"[Directive] settle() timed out after 5000ms. 1 unmet requirements: LOAD\" } while the clock moves 6 s (step 6); 2.0 answered success: true at DESTROY and posts nothing more. This covers that one record in step 6 and no other (self-test diff/self/l13-gate.test.ts). Owner decision: he approved row z on 2026-11-01 (row z: \"a pending settle() resolves at stop or destroy, with no lingering timer and no late rejection\"; GATE-2); this is a new shape of that approved row, signed at the L13 gate on the owner's instruction (GATE-2 rule 1).",
     "approvedBy": "Jason Comes",
     "date": "2026-11-27"
+  },
+  {
+    "id": "l13-cg-hook-onError-second-report-missing",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "kind": "onError",
+    "engine": "v2",
+    "op": "missing",
+    "when": ["batched", "batchWithResults", "batchFails", "throw"],
+    "group": "row-cg",
+    "reportedTwice": true,
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onError",
+          "args": [
+            {
+              "$error": {
+                "name": "DirectiveError",
+                "message": {
+                  "$like": "batchAttemptError"
+                },
+                "context": {
+                  "fromConstraint": {
+                    "$like": "batchConstraint"
+                  },
+                  "id": {
+                    "$like": "batchRequirementId"
+                  },
+                  "requirement": {
+                    "item": {
+                      "$like": "batchItem"
+                    },
+                    "type": {
+                      "$like": "batchRequirementType"
+                    }
+                  }
+                },
+                "recoverable": true,
+                "source": "resolver",
+                "sourceId": {
+                  "$like": "batchResolver"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "Row (cg) (the L13 gate's run 2; PR seed 2's createTestSystem phase, shrunk spec diff-notes l13gate/tri2/specs/s2.json, public-API probe l13gate/tri2/repro.mjs): when a batched resolver that returns per-item results (resolveBatchWithResults) reports a failed item under the \"throw\" resolver strategy, 1.35 calls onError and onErrorRecovery two times each for that one failure and then rethrows; 2.0 calls each once and then rethrows. Under \"skip\" and \"retry-later\" both engines report once. This covers the second onError call only 1.35 makes: a batch item's error report that 1.35 made again (a dropped repeat) in a step and phase where 1.35 made that same record exactly twice as often as 2.0, and 2.0 at least once (`reportedTwice`, diff/scenario.ts `reportedTwiceForm`). Not covered: a third report, a report 2.0 lacks outright, a single (non-batch) resolver's report, another strategy, a case whose batch handler is not the with-results form or cannot fail (self-tests diff/self/l13-gate-run2.test.ts). It does not end the case. The entries l2-quirk-b-* and l7-fuzz-b-*-batchFails come first in this file and still take such a record where their own conditions hold; this entry is the row's own, and what the pairing entries (l13-cg-*-second-report-changed) read 1.35's side by. Owner decision (Jason Comes, in chat, 2026-11-28): told that when a batched resolver that returns per-item results fails under the \"throw\" error boundary, 1.35 reports the same error to plugins twice (onError and onErrorRecovery fire two times each) and then rethrows, while 2.0 reports it once and then rethrows, and that both engines match under \"skip\" and \"retry-later\", he answered: \"Approve 2.0's: report once (Recommended)\". A new row, (cg); product verdict: better (one failure, one report). Signed by Claude on his instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-28"
+  },
+  {
+    "id": "l13-cg-hook-onErrorRecovery-second-report-missing",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "kind": "onErrorRecovery",
+    "engine": "v2",
+    "op": "missing",
+    "when": ["batched", "batchWithResults", "batchFails", "throw"],
+    "group": "row-cg",
+    "reportedTwice": true,
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onErrorRecovery",
+          "args": [
+            {
+              "$error": {
+                "name": "DirectiveError",
+                "message": {
+                  "$like": "batchAttemptError"
+                },
+                "context": {
+                  "fromConstraint": {
+                    "$like": "batchConstraint"
+                  },
+                  "id": {
+                    "$like": "batchRequirementId"
+                  },
+                  "requirement": {
+                    "item": {
+                      "$like": "batchItem"
+                    },
+                    "type": {
+                      "$like": "batchRequirementType"
+                    }
+                  }
+                },
+                "recoverable": true,
+                "source": "resolver",
+                "sourceId": {
+                  "$like": "batchResolver"
+                }
+              }
+            },
+            "throw"
+          ]
+        }
+      ]
+    },
+    "reason": "Row (cg) (the L13 gate's run 2; PR seed 2's createTestSystem phase, shrunk spec diff-notes l13gate/tri2/specs/s2.json, public-API probe l13gate/tri2/repro.mjs): when a batched resolver that returns per-item results (resolveBatchWithResults) reports a failed item under the \"throw\" resolver strategy, 1.35 calls onError and onErrorRecovery two times each for that one failure and then rethrows; 2.0 calls each once and then rethrows. Under \"skip\" and \"retry-later\" both engines report once. This covers the second onErrorRecovery call only 1.35 makes: a batch item's error report with the strategy \"throw\" that 1.35 made again (a dropped repeat) in a step and phase where 1.35 made that same record exactly twice as often as 2.0, and 2.0 at least once (`reportedTwice`, diff/scenario.ts `reportedTwiceForm`). Not covered: a third report, a report 2.0 lacks outright, a single (non-batch) resolver's report, another strategy, a case whose batch handler is not the with-results form or cannot fail (self-tests diff/self/l13-gate-run2.test.ts). It does not end the case. The entries l2-quirk-b-* and l7-fuzz-b-*-batchFails come first in this file and still take such a record where their own conditions hold; this entry is the row's own, and what the pairing entries (l13-cg-*-second-report-changed) read 1.35's side by. Owner decision (Jason Comes, in chat, 2026-11-28): told that when a batched resolver that returns per-item results fails under the \"throw\" error boundary, 1.35 reports the same error to plugins twice (onError and onErrorRecovery fire two times each) and then rethrows, while 2.0 reports it once and then rethrows, and that both engines match under \"skip\" and \"retry-later\", he answered: \"Approve 2.0's: report once (Recommended)\". A new row, (cg); product verdict: better (one failure, one report). Signed by Claude on his instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-28"
+  },
+  {
+    "id": "l13-cg-hook-onError-second-report-changed",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "kind": "onError",
+    "engine": "v2",
+    "op": "changed",
+    "path": "args",
+    "when": ["batched", "batchWithResults", "batchFails", "throw"],
+    "group": "row-cg",
+    "reportedTwice": true,
+    "secondReportOf": ["l13-cg-hook-onError-second-report-missing"],
+    "bound": {
+      "match": [
+        {
+          "path": "args",
+          "pair": "secondReportOfBatch"
+        }
+      ]
+    },
+    "reason": "Row (cg) (the L13 gate's run 2; PR seed 2's createTestSystem phase, shrunk spec diff-notes l13gate/tri2/specs/s2.json, public-API probe l13gate/tri2/repro.mjs): when a batched resolver that returns per-item results (resolveBatchWithResults) reports a failed item under the \"throw\" resolver strategy, 1.35 calls onError and onErrorRecovery two times each for that one failure and then rethrows; 2.0 calls each once and then rethrows. Under \"skip\" and \"retry-later\" both engines report once. The pairing form: the comparison pairs a step and phase's onError calls in order, so where another resolver's error follows on both engines, 1.35's second report of the batch item pairs with 2.0's report of that next error and shows as changed, field by field, and 1.35's own report of the next error is left unpaired. This covers such a pair only where (1) 1.35's record of the pair is a report l13-cg-hook-onError-second-report-missing would cover had it been left unpaired (`secondReportOf`: its triggers, its bound, and 1.35 having made that record exactly twice as often as 2.0 in the step and phase), and (2) 2.0's record of the pair equals, as compared, 1.35's own unpaired onError record in the same step and phase (`reportedTwice`, diff/scenario.ts `reportedTwiceForm`; the rule `mispairedForm` applies to row t's cancels): had the comparison paired 2.0's record with that record, there would be no difference. The kinds and counts alone never excuse a pair: a 2.0 report of an error 1.35 never reported, or reported differently, stays a difference (self-tests diff/self/l13-gate-run2.test.ts). 1.35's own unpaired record is not covered by this row's entries. It does not end the case. Owner decision (Jason Comes, in chat, 2026-11-28): told that when a batched resolver that returns per-item results fails under the \"throw\" error boundary, 1.35 reports the same error to plugins twice (onError and onErrorRecovery fire two times each) and then rethrows, while 2.0 reports it once and then rethrows, and that both engines match under \"skip\" and \"retry-later\", he answered: \"Approve 2.0's: report once (Recommended)\". A new row, (cg); product verdict: better (one failure, one report). Signed by Claude on his instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-28"
+  },
+  {
+    "id": "l13-cg-hook-onErrorRecovery-second-report-changed",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "kind": "onErrorRecovery",
+    "engine": "v2",
+    "op": "changed",
+    "path": "args",
+    "when": ["batched", "batchWithResults", "batchFails", "throw"],
+    "group": "row-cg",
+    "reportedTwice": true,
+    "secondReportOf": ["l13-cg-hook-onErrorRecovery-second-report-missing"],
+    "bound": {
+      "match": [
+        {
+          "path": "args",
+          "pair": "secondReportOfBatch"
+        }
+      ]
+    },
+    "reason": "Row (cg) (the L13 gate's run 2; PR seed 2's createTestSystem phase, shrunk spec diff-notes l13gate/tri2/specs/s2.json, public-API probe l13gate/tri2/repro.mjs): when a batched resolver that returns per-item results (resolveBatchWithResults) reports a failed item under the \"throw\" resolver strategy, 1.35 calls onError and onErrorRecovery two times each for that one failure and then rethrows; 2.0 calls each once and then rethrows. Under \"skip\" and \"retry-later\" both engines report once. The pairing form: the comparison pairs a step and phase's onErrorRecovery calls in order, so where another resolver's error follows on both engines, 1.35's second report of the batch item pairs with 2.0's report of that next error and shows as changed, field by field, and 1.35's own report of the next error is left unpaired. This covers such a pair only where (1) 1.35's record of the pair is a report l13-cg-hook-onErrorRecovery-second-report-missing would cover had it been left unpaired (`secondReportOf`: its triggers, its bound, and 1.35 having made that record exactly twice as often as 2.0 in the step and phase), and (2) 2.0's record of the pair equals, as compared, 1.35's own unpaired onErrorRecovery record in the same step and phase (`reportedTwice`, diff/scenario.ts `reportedTwiceForm`; the rule `mispairedForm` applies to row t's cancels): had the comparison paired 2.0's record with that record, there would be no difference. The kinds and counts alone never excuse a pair: a 2.0 report of an error 1.35 never reported, or reported differently, stays a difference (self-tests diff/self/l13-gate-run2.test.ts). 1.35's own unpaired record is not covered by this row's entries. It does not end the case. Owner decision (Jason Comes, in chat, 2026-11-28): told that when a batched resolver that returns per-item results fails under the \"throw\" error boundary, 1.35 reports the same error to plugins twice (onError and onErrorRecovery fire two times each) and then rethrows, while 2.0 reports it once and then rethrows, and that both engines match under \"skip\" and \"retry-later\", he answered: \"Approve 2.0's: report once (Recommended)\". A new row, (cg); product verdict: better (one failure, one report). Signed by Claude on his instruction (GATE-2 rule 1).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-28"
   }
 ]

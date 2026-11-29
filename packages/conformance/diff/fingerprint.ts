@@ -838,6 +838,51 @@ export const PAIR: Record<
     );
   },
   /**
+   * Row (cg)'s pairing form (the L13 gate's run 2, PR seed 2): the two
+   * records are error reports of the same hook (both onError, or both
+   * onErrorRecovery with the same strategy), 1.35's is a batch run's error
+   * (its `sourceId` a batch resolver, its message a batch attempt's,
+   * `batchResolver`, `batchAttemptError`), and the engine's is a report of
+   * another error. Which error the engine's may be is not this class's to
+   * say: the entry's `reportedTwice` (diff/scenario.ts `reportedTwiceForm`)
+   * decides that from the two traces (the engine's record must equal, as
+   * compared, 1.35's own unpaired record), and its `secondReportOf`
+   * decides 1.35's side. The census requires both on every entry that
+   * names this class. Added under the owner's "Approve 2.0's: report once
+   * (Recommended)" (2026-11-28).
+   */
+  secondReportOfBatch: (referenceRecord, candidateRecord) => {
+    const report = (r: Json | undefined) => {
+      const o = r as { k?: Json; hook?: Json; args?: Json } | null | undefined;
+      if (
+        o?.k !== "hook" ||
+        (o.hook !== "onError" && o.hook !== "onErrorRecovery") ||
+        !Array.isArray(o.args)
+      ) {
+        return undefined;
+      }
+      const error = (o.args[0] as { $error?: Record<string, Json> } | null)
+        ?.$error;
+
+      return error === undefined
+        ? undefined
+        : { hook: o.hook, error, strategy: JSON.stringify(o.args[1]) };
+    };
+    const one = report(referenceRecord);
+    const two = report(candidateRecord);
+
+    return (
+      one !== undefined &&
+      two !== undefined &&
+      one.hook === two.hook &&
+      one.strategy === two.strategy &&
+      one.error.source === "resolver" &&
+      LIKE.batchResolver?.(one.error.sourceId) === true &&
+      LIKE.batchAttemptError?.(one.error.message) === true &&
+      JSON.stringify(one.error) !== JSON.stringify(two.error)
+    );
+  },
+  /**
    * Row (bx)'s knock-on in a trace run (L12 gate run 5, deep seed 1): 2.0's
    * extra distributable-snapshot read computes a derivation inside a run,
    * so its record of the run lists that compute where 1.35's does not. The
