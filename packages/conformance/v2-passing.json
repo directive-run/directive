@@ -3525,7 +3525,7 @@
         "a undefined definition > as one of constraints: createSystem throws a TypeError",
         "a undefined definition > as one of effects: createSystem throws a TypeError",
         "a undefined definition > as one of resolvers: createSystem throws a TypeError",
-        "an unknown constraint id on a system with constraints does nothing and does not throw (row (cd))",
+        "an unknown constraint id on a system with constraints does nothing and does not throw (row (cf))",
         "an unknown event name is a dispatcher that does nothing"
       ],
       "tests/core/l3-errors-oracle-production.test.ts": [

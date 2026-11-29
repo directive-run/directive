@@ -46,14 +46,14 @@ it("a module with no constraints and no resolvers has the three controls", () =>
   system.destroy();
 });
 
-// Row (cd), approved ("Keep 2.0 silent in production (Recommended)",
+// Row (cf), approved ("Keep 2.0 silent in production (Recommended)",
 // 2026-11-27): for an unknown constraint id 1.35 prints
 // `[Directive] constraints.disable("x") — no such constraint` in production
 // too; in 2.0 the warning is development text, so production prints nothing.
 // The case keeps what both engines share (nothing is thrown, nothing is
 // disabled, the known constraint keeps working). 2.0's side: core-next
-// l13-gate-rows "row (cd): an unknown constraint id is silent in production".
-it("an unknown constraint id on a system with constraints does nothing and does not throw (row (cd))", () => {
+// l13-gate-rows "row (cf): an unknown constraint id is silent in production".
+it("an unknown constraint id on a system with constraints does nothing and does not throw (row (cf))", () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const system = createSystem({
     module: definitions({

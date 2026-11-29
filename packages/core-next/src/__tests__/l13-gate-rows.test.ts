@@ -8,7 +8,7 @@
  * - Row z (GATE-2, GATE-3) through /worker: SETTLE with a resolver in
  *   flight, then DESTROY, answers success: true at once, where 1.35 answers
  *   success: false after 5 s.
- * - Row (cd) ("Keep 2.0 silent in production (Recommended)", 2026-11-27): an
+ * - Row (cf) ("Keep 2.0 silent in production (Recommended)", 2026-11-27): an
  *   unknown constraint id prints nothing in production, where 1.35 warns.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -151,7 +151,7 @@ describe("row z through /worker", () => {
   });
 });
 
-describe("row (cd): an unknown constraint id is silent in production", () => {
+describe("row (cf): an unknown constraint id is silent in production", () => {
   it.each([
     ["development", true],
     ["production", false],
