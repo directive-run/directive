@@ -902,6 +902,8 @@ export interface DivergenceEntry {
   same?: unknown;
   beforeRead?: unknown;
   acrossChangeset?: unknown;
+  fromChangesetEnd?: unknown;
+  afterRetryWrite?: unknown;
   stale?: unknown;
   afterMet?: unknown;
   afterError?: unknown;
@@ -938,6 +940,7 @@ const DIVERGENCE_OPTIONAL = [
   "afterError",
   "afterMet",
   "afterOp",
+  "afterRetryWrite",
   "beforeRead",
   "bound",
   "by",
@@ -947,6 +950,7 @@ const DIVERGENCE_OPTIONAL = [
   "engine",
   "excuses",
   "extraCancelOf",
+  "fromChangesetEnd",
   "group",
   "mispaired",
   "mispairedBy",
@@ -1241,6 +1245,40 @@ export function checkDivergences(
     ) {
       fail(
         `${label} acrossChangeset must be true, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back that crosses a closed changeset`,
+      );
+    }
+    if (
+      e.fromChangesetEnd !== undefined &&
+      (e.fromChangesetEnd !== true ||
+        e.acrossChangeset !== undefined ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.stream !== "hook" ||
+        e.kind !== "onFactsBatch" ||
+        e.during !== "back")
+    ) {
+      fail(
+        `${label} fromChangesetEnd must be true, without acrossChangeset, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back of two or more steps from a closed changeset's own end`,
+      );
+    }
+    if (
+      e.afterRetryWrite !== undefined &&
+      (e.afterRetryWrite !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "missing" ||
+        e.ends !== undefined ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("resolverRetry") ||
+        ![
+          "external/wrote",
+          "hook/onResolverComplete",
+          "observe/resolver.complete",
+          "hook/onRequirementMet",
+          "observe/requirement.met",
+        ].includes(`${e.stream}/${e.kind}`))
+    ) {
+      fail(
+        `${label} afterRetryWrite must be true, on a fuzz entry of op "missing" with when "resolverRetry" and no ends, for a run's completion record (external wrote, onResolverComplete, resolver.complete, onRequirementMet or requirement.met) only: it covers the completion of a run the engine cancelled in the pass after the write of row a's re-dispatched run`,
       );
     }
     if (

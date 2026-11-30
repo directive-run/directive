@@ -121,6 +121,26 @@ export interface Difference {
    */
   acrossChangeset?: true;
   /**
+   * Set by `markAcrossChangeset` (diff/scenario.ts; the L13 gate's run 4,
+   * row (be)'s second form) on a `changed` difference of a restore's
+   * onFactsBatch in a `back` step that starts on a closed changeset's own
+   * end: 1.35 lands on the changeset's start, the engine the rest of the
+   * steps before it, and the facts the engine's restore leaves equal the
+   * snapshot it took at the index it lands on. Only an entry with
+   * `fromChangesetEnd` reads it.
+   */
+  fromChangesetEnd?: true;
+  /**
+   * Set by `markAfterRetryWrite` (diff/scenario.ts; the L13 gate's run 4,
+   * row a's knock-on) on a `missing` completion record of a resolver's run
+   * (its "wrote", onResolverComplete, resolver.complete, onRequirementMet
+   * or requirement.met) that the engine cancelled, in the same step, in
+   * the pass right after the write of a run only the engine started: row
+   * a's re-dispatch of a resolver that failed. Only an entry with
+   * `afterRetryWrite` reads it.
+   */
+  afterRetryWrite?: true;
+  /**
    * Set by `markStale` (diff/scenario.ts) on a fuzz difference of a
    * derivation's record (its compute, invalidation or notify) when, on the
    * reference at that point, the derivation's last compute threw or it has

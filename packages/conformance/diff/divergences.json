@@ -52319,5 +52319,206 @@
     "reason": "Row (be) (L8; owner-approved 2026-11-10, \"Approve all as recommended (Recommended)\"): a changeset counts as one of the steps, and each step is taken in turn with the steps left counted down; 1.35 subtracts the steps and lands inside the changeset (GATE-7.md, the correction to the L8 RFC's (be) row; core-next pin l8-history-rows-ba-bc-be, \"from outside, into a changeset: one plain step to its end, then across it to its start\", #391; the shared part is the conformance pin l8-history-pins-oracle U8 (b)). The L13 gate's run 3, deep seed 24301 (shrunk spec diff-notes l13gate/tri3/specs/deep24301-min.json; public-API probe l13gate/tri3/repro-b.mjs): a changeset over snapshots 1 to 3, one more snapshot, then `back 2`; 1.35 lands on snapshot 2, inside the changeset, and 2.0 on snapshot 1, its start. The restore's batches then differ from their first change on (1.35 restores `when` only; 2.0 restores f0 and `when`), which the L10 entry l10-fuzz-be-hook-onFactsBatch-changed-back does not cover: it needs a second key that differs, and is unchanged. This covers a pair of restore batches (`pair` restoreBatches: every change sets a restorable fact with origin \"restore\") in a `back` step (`during` \"back\") only in that form (`acrossChangeset`, diff/scenario.ts `markAcrossChangeset`): both engines navigate once, from the same snapshot, at or past the end of a changeset that closed before, the same on both by its snapshot ids; 1.35 lands inside the changeset and 2.0 on its start; and the facts 2.0's restore leaves equal the facts it held when the changeset began, with no other fact written. It ends the comparison there (`ends`): every later record reads the other snapshot. A `back` with no changeset, one that does not cross it, a `goTo`, a `forward`, or a 2.0 that lands on the start with a wrong fact still fails (diff/self/l13-gate-run3.test.ts). Signed 2026-11-29 on the owner's instruction (GATE-2 rule 1): he approved this row (\"Approve all as recommended (Recommended)\", 2026-11-10) and asked Claude to sign for him; the L13 gate runs under \"I approve you for to do everything\" (2026-11-15).",
     "approvedBy": "Jason Comes",
     "date": "2026-11-29"
+  },
+  {
+    "id": "l13-fuzz-a-external-wrote-missing-after-retry-write",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "op": "missing",
+    "afterRetryWrite": true,
+    "when": ["resolverRetry"],
+    "group": "quirk-a",
+    "stream": "external",
+    "kind": "wrote",
+    "bound": {
+      "match": [
+        {
+          "k": "external",
+          "data": [
+            "wrote",
+            {
+              "$like": "resolverTag"
+            },
+            {
+              "$like": "integer"
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "GATE-1 quirk a's knock-on (the L13 gate's run 4; deep seed 1, spec diff-notes l13gate/r3/stops/r3deep1.json, public-API probe l13gate/tri4/repro-deep1.mjs): under onResolverError \"retry\" 1.35 never runs a failed resolver again and 2.0 re-dispatches it (row a, the entries l3-quirk-a-fuzz-*, which end the case from the re-dispatch on and are unchanged). Where the re-dispatched run writes a fact and that write withdraws the requirements of other resolvers still in flight, 2.0 cancels those runs in the pass after the write (onResolverCancel, onRequirementCanceled), as either engine does for any write that withdraws a requirement; on 1.35, where the re-dispatched run never started, they finish and report it. The alignment can pair the passes around them so that a finished run's records sit before the last record both engines matched before row a's stop, where the stop does not drop them (deep seed 1: r2 fails once, its second run on 2.0 writes f0 = 0, and r0 and r1 are cancelled; 1.35 reports r0's write, completion and met requirement). This covers the \"wrote\" record of such a run, the fuzz resolver's own note of its write. It covers that record only in that form (`afterRetryWrite`, diff/scenario.ts `markAfterRetryWrite`), in a case whose onResolverError is \"retry\" (`when`): the record is of run m of a resolver on 1.35; 2.0 never reports run m's write and, in the same step, cancels that resolver with run m the last it started; that cancel is in the pass right after the write of run n of another resolver, with no other fact record between; and run n is row a's re-dispatch: n is 2 or more, 2.0 started it after the failure both engines reported, and 1.35 never starts it. A completion 2.0 lacks without that cancel, after a cancel another write caused, of a run 2.0 finished, in a case with another boundary, or where 1.35 also starts run n, still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-a-hook-onResolverComplete-missing-after-retry-write",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "op": "missing",
+    "afterRetryWrite": true,
+    "when": ["resolverRetry"],
+    "group": "quirk-a",
+    "stream": "hook",
+    "kind": "onResolverComplete",
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onResolverComplete",
+          "args": [
+            {
+              "$like": "resolver"
+            },
+            {
+              "fromConstraint": {
+                "$like": "constraint"
+              },
+              "id": {
+                "$like": "requirementId"
+              },
+              "requirement": {
+                "type": {
+                  "$like": "requirementType"
+                }
+              }
+            },
+            {
+              "$like": "integer"
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "GATE-1 quirk a's knock-on (the L13 gate's run 4; deep seed 1, spec diff-notes l13gate/r3/stops/r3deep1.json, public-API probe l13gate/tri4/repro-deep1.mjs): under onResolverError \"retry\" 1.35 never runs a failed resolver again and 2.0 re-dispatches it (row a, the entries l3-quirk-a-fuzz-*, which end the case from the re-dispatch on and are unchanged). Where the re-dispatched run writes a fact and that write withdraws the requirements of other resolvers still in flight, 2.0 cancels those runs in the pass after the write (onResolverCancel, onRequirementCanceled), as either engine does for any write that withdraws a requirement; on 1.35, where the re-dispatched run never started, they finish and report it. The alignment can pair the passes around them so that a finished run's records sit before the last record both engines matched before row a's stop, where the stop does not drop them (deep seed 1: r2 fails once, its second run on 2.0 writes f0 = 0, and r0 and r1 are cancelled; 1.35 reports r0's write, completion and met requirement). This covers the onResolverComplete hook call of such a run. It covers that record only in that form (`afterRetryWrite`, diff/scenario.ts `markAfterRetryWrite`), in a case whose onResolverError is \"retry\" (`when`): the record is of run m of a resolver on 1.35; 2.0 never reports run m's write and, in the same step, cancels that resolver with run m the last it started; that cancel is in the pass right after the write of run n of another resolver, with no other fact record between; and run n is row a's re-dispatch: n is 2 or more, 2.0 started it after the failure both engines reported, and 1.35 never starts it. A completion 2.0 lacks without that cancel, after a cancel another write caused, of a run 2.0 finished, in a case with another boundary, or where 1.35 also starts run n, still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-a-observe-resolver-complete-missing-after-retry-write",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "op": "missing",
+    "afterRetryWrite": true,
+    "when": ["resolverRetry"],
+    "group": "quirk-a",
+    "stream": "observe",
+    "kind": "resolver.complete",
+    "bound": {
+      "match": [
+        {
+          "k": "observe",
+          "event": {
+            "duration": {
+              "$like": "integer"
+            },
+            "requirementId": {
+              "$like": "requirementId"
+            },
+            "resolver": {
+              "$like": "resolver"
+            },
+            "type": "resolver.complete"
+          }
+        }
+      ]
+    },
+    "reason": "GATE-1 quirk a's knock-on (the L13 gate's run 4; deep seed 1, spec diff-notes l13gate/r3/stops/r3deep1.json, public-API probe l13gate/tri4/repro-deep1.mjs): under onResolverError \"retry\" 1.35 never runs a failed resolver again and 2.0 re-dispatches it (row a, the entries l3-quirk-a-fuzz-*, which end the case from the re-dispatch on and are unchanged). Where the re-dispatched run writes a fact and that write withdraws the requirements of other resolvers still in flight, 2.0 cancels those runs in the pass after the write (onResolverCancel, onRequirementCanceled), as either engine does for any write that withdraws a requirement; on 1.35, where the re-dispatched run never started, they finish and report it. The alignment can pair the passes around them so that a finished run's records sit before the last record both engines matched before row a's stop, where the stop does not drop them (deep seed 1: r2 fails once, its second run on 2.0 writes f0 = 0, and r0 and r1 are cancelled; 1.35 reports r0's write, completion and met requirement). This covers the resolver.complete observation of such a run. It covers that record only in that form (`afterRetryWrite`, diff/scenario.ts `markAfterRetryWrite`), in a case whose onResolverError is \"retry\" (`when`): the record is of run m of a resolver on 1.35; 2.0 never reports run m's write and, in the same step, cancels that resolver with run m the last it started; that cancel is in the pass right after the write of run n of another resolver, with no other fact record between; and run n is row a's re-dispatch: n is 2 or more, 2.0 started it after the failure both engines reported, and 1.35 never starts it. A completion 2.0 lacks without that cancel, after a cancel another write caused, of a run 2.0 finished, in a case with another boundary, or where 1.35 also starts run n, still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-a-hook-onRequirementMet-missing-after-retry-write",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "op": "missing",
+    "afterRetryWrite": true,
+    "when": ["resolverRetry"],
+    "group": "quirk-a",
+    "stream": "hook",
+    "kind": "onRequirementMet",
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onRequirementMet",
+          "args": [
+            {
+              "fromConstraint": {
+                "$like": "constraint"
+              },
+              "id": {
+                "$like": "requirementId"
+              },
+              "requirement": {
+                "type": {
+                  "$like": "requirementType"
+                }
+              }
+            },
+            {
+              "$like": "resolver"
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "GATE-1 quirk a's knock-on (the L13 gate's run 4; deep seed 1, spec diff-notes l13gate/r3/stops/r3deep1.json, public-API probe l13gate/tri4/repro-deep1.mjs): under onResolverError \"retry\" 1.35 never runs a failed resolver again and 2.0 re-dispatches it (row a, the entries l3-quirk-a-fuzz-*, which end the case from the re-dispatch on and are unchanged). Where the re-dispatched run writes a fact and that write withdraws the requirements of other resolvers still in flight, 2.0 cancels those runs in the pass after the write (onResolverCancel, onRequirementCanceled), as either engine does for any write that withdraws a requirement; on 1.35, where the re-dispatched run never started, they finish and report it. The alignment can pair the passes around them so that a finished run's records sit before the last record both engines matched before row a's stop, where the stop does not drop them (deep seed 1: r2 fails once, its second run on 2.0 writes f0 = 0, and r0 and r1 are cancelled; 1.35 reports r0's write, completion and met requirement). This covers the onRequirementMet hook call of such a run. It covers that record only in that form (`afterRetryWrite`, diff/scenario.ts `markAfterRetryWrite`), in a case whose onResolverError is \"retry\" (`when`): the record is of run m of a resolver on 1.35; 2.0 never reports run m's write and, in the same step, cancels that resolver with run m the last it started; that cancel is in the pass right after the write of run n of another resolver, with no other fact record between; and run n is row a's re-dispatch: n is 2 or more, 2.0 started it after the failure both engines reported, and 1.35 never starts it. A completion 2.0 lacks without that cancel, after a cancel another write caused, of a run 2.0 finished, in a case with another boundary, or where 1.35 also starts run n, still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-a-observe-requirement-met-missing-after-retry-write",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "op": "missing",
+    "afterRetryWrite": true,
+    "when": ["resolverRetry"],
+    "group": "quirk-a",
+    "stream": "observe",
+    "kind": "requirement.met",
+    "bound": {
+      "match": [
+        {
+          "k": "observe",
+          "event": {
+            "byResolver": {
+              "$like": "resolver"
+            },
+            "id": {
+              "$like": "requirementId"
+            },
+            "type": "requirement.met"
+          }
+        }
+      ]
+    },
+    "reason": "GATE-1 quirk a's knock-on (the L13 gate's run 4; deep seed 1, spec diff-notes l13gate/r3/stops/r3deep1.json, public-API probe l13gate/tri4/repro-deep1.mjs): under onResolverError \"retry\" 1.35 never runs a failed resolver again and 2.0 re-dispatches it (row a, the entries l3-quirk-a-fuzz-*, which end the case from the re-dispatch on and are unchanged). Where the re-dispatched run writes a fact and that write withdraws the requirements of other resolvers still in flight, 2.0 cancels those runs in the pass after the write (onResolverCancel, onRequirementCanceled), as either engine does for any write that withdraws a requirement; on 1.35, where the re-dispatched run never started, they finish and report it. The alignment can pair the passes around them so that a finished run's records sit before the last record both engines matched before row a's stop, where the stop does not drop them (deep seed 1: r2 fails once, its second run on 2.0 writes f0 = 0, and r0 and r1 are cancelled; 1.35 reports r0's write, completion and met requirement). This covers the requirement.met observation of such a run. It covers that record only in that form (`afterRetryWrite`, diff/scenario.ts `markAfterRetryWrite`), in a case whose onResolverError is \"retry\" (`when`): the record is of run m of a resolver on 1.35; 2.0 never reports run m's write and, in the same step, cancels that resolver with run m the last it started; that cancel is in the pass right after the write of run n of another resolver, with no other fact record between; and run n is row a's re-dispatch: n is 2 or more, 2.0 started it after the failure both engines reported, and 1.35 never starts it. A completion 2.0 lacks without that cancel, after a cancel another write caused, of a run 2.0 finished, in a case with another boundary, or where 1.35 also starts run n, still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-be-hook-onFactsBatch-changed-back-from-changeset-end",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "stream": "hook",
+    "kind": "onFactsBatch",
+    "op": "changed",
+    "path": "args[0]",
+    "when": ["changesetSteps"],
+    "during": "back",
+    "group": "row-be",
+    "ends": true,
+    "fromChangesetEnd": true,
+    "bound": {
+      "match": [
+        {
+          "pair": "restoreBatches",
+          "path": "args[0]"
+        }
+      ]
+    },
+    "reason": "Row (be) in its second form (the L13 gate's run 4; deep seed 24301, spec diff-notes l13gate/r3/stops/r3deep24301b.json): a changeset counts as one of the steps of a goBack, and each step is taken in turn (GATE-7.md; core-next pin l8-history-rows-ba-bc-be; the entries l10-fuzz-be-hook-onFactsBatch-changed-back and l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset, which are unchanged). Here the `back` starts on a closed changeset's own end: a changeset over snapshots 5 to 8, then `back 2` from snapshot 8. 1.35 jumps to the changeset's start, snapshot 5, and stops there; 2.0 takes the changeset as one step and one more plain step, to snapshot 4. The run-3 entry does not cover it: there 1.35 lands inside the changeset and 2.0 on its start. This covers a pair of restore batches (`pair` restoreBatches) in a `back` step (`during` \"back\") only in that form (`fromChangesetEnd`, diff/scenario.ts `markAcrossChangeset`): both engines navigate once, from the same snapshot, the end of a changeset that closed before, the same on both by its snapshot ids; the step asks for n steps, two or more; 1.35 lands on the changeset's start and 2.0 n - 1 snapshots before it (the first snapshot at most); and the facts 2.0's restore leaves equal the snapshot 2.0 itself took at the index it lands on (its onSnapshot record), with no other fact written. It ends the comparison there (`ends`): every later record reads the other snapshot. A `back` with no changeset, one from past the end or from inside, a `back 1`, a `goTo`, a `forward`, 1.35 landing elsewhere, 2.0 landing on another index, or a 2.0 that lands there with a fact that differs from its snapshot still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
   }
 ]

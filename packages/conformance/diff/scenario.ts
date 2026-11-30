@@ -584,6 +584,25 @@ export interface Divergence {
    */
   acrossChangeset?: true;
   /**
+   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
+   * gate's run 4, row (be)'s second form): the entry covers only a
+   * restore's batch in a `back` of two or more steps that starts on a
+   * closed changeset's own end (`Difference.fromChangesetEnd`,
+   * `markAcrossChangeset`): 1.35 lands on the changeset's start and the
+   * engine the rest of the steps before it, and the facts the engine's
+   * restore leaves equal the snapshot it took at the index it lands on.
+   */
+  fromChangesetEnd?: true;
+  /**
+   * Fuzz only, op `missing`, with `when` "resolverRetry" (the L13 gate's
+   * run 4, row a's knock-on): the entry covers only a completion record
+   * of a resolver's run that the engine cancelled in the pass right after
+   * the write of a re-dispatched run, one only the engine started after
+   * the resolver failed (`Difference.afterRetryWrite`,
+   * `markAfterRetryWrite`).
+   */
+  afterRetryWrite?: true;
+  /**
    * Op `moved` only (L12 gate run 4): a path both records must hold equal,
    * such as a compute's id (`args[0]`, `event.id`), so a move between two
    * different records is never excused.
@@ -1632,6 +1651,14 @@ export function covers(
       (name === FUZZ_SCENARIO &&
         d.op === "changed" &&
         d.acrossChangeset === true)) &&
+    (div.fromChangesetEnd !== true ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "changed" &&
+        d.fromChangesetEnd === true)) &&
+    (div.afterRetryWrite !== true ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "missing" &&
+        d.afterRetryWrite === true)) &&
     (div.same === undefined ||
       (d.op === "moved" &&
         valueAt(d.reference, div.same) !== undefined &&
@@ -3696,7 +3723,17 @@ function backOf(
   trace: readonly TraceEntry[],
   view: HistoryView,
   at: number,
-): { step: number; from: number; fromId: number; toId: number } | undefined {
+):
+  | {
+      step: number;
+      from: number;
+      fromId: number;
+      toId: number;
+      to: number;
+      ids: number[];
+      steps: number | undefined;
+    }
+  | undefined {
   const span = view.spans.find((s) => s.from < at && at < s.to);
   if (span?.op !== "back") {
     return undefined;
@@ -3729,7 +3766,71 @@ function backOf(
 
   return fromId === undefined || toId === undefined
     ? undefined
-    : { step: span.i, from, fromId, toId };
+    : {
+        step: span.i,
+        from,
+        fromId,
+        toId,
+        to,
+        ids: h.ids,
+        steps: backSteps(trace[span.from]),
+      };
+}
+
+/** How many steps a `back` step asks for, from its step record's label (the fuzz step as JSON); undefined when it does not say. */
+function backSteps(e: TraceEntry | undefined): number | undefined {
+  const step = e?.k === "step" ? (e.step as { label?: Json } | null) : null;
+  if (typeof step?.label !== "string") {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(step.label) as { op?: Json; steps?: Json } | null;
+
+    return parsed !== null &&
+      typeof parsed === "object" &&
+      parsed.op === "back" &&
+      typeof parsed.steps === "number" &&
+      Number.isInteger(parsed.steps)
+      ? parsed.steps
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The facts of the last snapshot with `id` a trace took before record `end` (onSnapshot), as JSON text by key. */
+function snapshotFacts(
+  trace: readonly TraceEntry[],
+  id: number,
+  end: number,
+): Map<string, string> | undefined {
+  for (let i = end - 1; i >= 0; i--) {
+    const e = trace[i] as TraceEntry;
+    if (e.k !== "hook" || e.hook !== "onSnapshot") {
+      continue;
+    }
+    const snapshot = e.args[0] as { id?: Json; facts?: Json } | null;
+    if (snapshot === null || typeof snapshot !== "object") {
+      continue;
+    }
+    if (snapshot.id === id) {
+      const facts = snapshot.facts;
+
+      return facts !== null &&
+        facts !== undefined &&
+        typeof facts === "object" &&
+        !Array.isArray(facts)
+        ? new Map(
+            Object.entries(facts as Record<string, Json>).map(([k, v]) => [
+              k,
+              JSON.stringify(v),
+            ]),
+          )
+        : undefined;
+    }
+  }
+
+  return undefined;
 }
 
 /**
@@ -3761,7 +3862,7 @@ export function markAcrossChangeset(
   candidate: readonly TraceEntry[],
 ): Difference[] {
   let views: [HistoryView, HistoryView] | undefined;
-  const judged = new Map<string, boolean>();
+  const judged = new Map<string, "across" | "fromEnd" | undefined>();
   for (const d of differences) {
     if (
       d.op !== "changed" ||
@@ -3773,20 +3874,24 @@ export function markAcrossChangeset(
       continue;
     }
     const key = `${d.at.reference}|${d.at.candidate}`;
-    let ok = judged.get(key);
-    if (ok === undefined) {
+    if (!judged.has(key)) {
       views ??= [historyView(reference), historyView(candidate)];
-      ok = acrossChangeset(
-        reference,
-        candidate,
-        views,
-        d.at.reference,
-        d.at.candidate,
+      judged.set(
+        key,
+        acrossChangeset(
+          reference,
+          candidate,
+          views,
+          d.at.reference,
+          d.at.candidate,
+        ),
       );
-      judged.set(key, ok);
     }
-    if (ok) {
+    const form = judged.get(key);
+    if (form === "across") {
       d.acrossChangeset = true;
+    } else if (form === "fromEnd") {
+      d.fromChangesetEnd = true;
     }
   }
 
@@ -3799,10 +3904,10 @@ function acrossChangeset(
   [ref, cand]: [HistoryView, HistoryView],
   r: number,
   c: number,
-): boolean {
+): "across" | "fromEnd" | undefined {
   const restored = restoreChanges(candidate[c]);
   if (restoreChanges(reference[r]) === undefined || restored === undefined) {
-    return false;
+    return undefined;
   }
   const theirs = backOf(reference, ref, r);
   const ours = backOf(candidate, cand, c);
@@ -3813,14 +3918,46 @@ function acrossChangeset(
     theirs.from !== ours.from ||
     theirs.fromId !== ours.fromId
   ) {
-    return false;
+    return undefined;
   }
   for (const set of cand.changesets) {
     if (
       set.beganAt >= c ||
       !ref.changesets.some(
         (x) => x.start === set.start && x.end === set.end && x.beganAt < r,
-      ) ||
+      )
+    ) {
+      continue;
+    }
+    // The second form (the L13 gate's run 4, deep seed 24301): a `back` of
+    // n steps, two or more, from the changeset's own end. 1.35 lands on its
+    // start and stays; the engine takes the changeset as one step and the
+    // other n - 1 before it (to the first snapshot at most). The facts the
+    // engine's restore leaves must equal the snapshot it took at the index
+    // it lands on, and the restore writes no fact that snapshot lacks.
+    const startAt = ours.ids.indexOf(set.start);
+    if (
+      ours.fromId === set.end &&
+      theirs.toId === set.start &&
+      ours.steps !== undefined &&
+      ours.steps >= 2 &&
+      ours.steps === theirs.steps &&
+      startAt > 0 &&
+      ours.to === Math.max(0, startAt - (ours.steps - 1))
+    ) {
+      const snapshot = snapshotFacts(candidate, ours.toId, c);
+      const after = factsBefore(candidate, c + 1);
+      if (
+        snapshot !== undefined &&
+        snapshot.size > 0 &&
+        [...snapshot].every(([k, v]) => after.get(k) === v) &&
+        restored.every((x) => x.type === "set" && snapshot.has(x.key))
+      ) {
+        return "fromEnd";
+      }
+      continue;
+    }
+    if (
       ours.fromId < set.end ||
       ours.toId !== set.start ||
       theirs.toId <= set.start ||
@@ -3835,6 +3972,239 @@ function acrossChangeset(
       began.size > 0 &&
       [...began].every(([k, v]) => after.get(k) === v) &&
       restored.every((x) => x.type === "set" && began.has(x.key))
+    ) {
+      return "across";
+    }
+  }
+
+  return undefined;
+}
+
+/** Whether a resolver's record tag (`a.r0`, an external record's) and a resolver id (`a::r0`, or `r0` in a case of one module) name the same resolver. */
+function tagNames(tag: string, id: string): boolean {
+  return id.includes("::")
+    ? id.replace("::", ".") === tag
+    : tag.endsWith(`.${id}`);
+}
+
+/** An external record of a resolver's run: `[what, tag, attempt]` ("start", "wrote", "aborted"). */
+function runRecord(
+  e: TraceEntry | undefined,
+): { what: string; tag: string; attempt: number } | undefined {
+  const data = e?.k === "external" ? e.data : undefined;
+
+  return Array.isArray(data) &&
+    data.length === 3 &&
+    typeof data[0] === "string" &&
+    typeof data[1] === "string" &&
+    LIKE.resolverTag?.(data[1]) === true &&
+    typeof data[2] === "number"
+    ? { what: data[0], tag: data[1], attempt: data[2] }
+    : undefined;
+}
+
+/** The resolver a hook or observe record of a finished run names: onResolverComplete, resolver.complete, onRequirementMet or requirement.met. */
+function completedResolver(e: TraceEntry | undefined): string | undefined {
+  let named: Json | undefined;
+  if (e?.k === "hook") {
+    named =
+      e.hook === "onResolverComplete"
+        ? e.args[0]
+        : e.hook === "onRequirementMet"
+          ? e.args[1]
+          : undefined;
+  } else if (e?.k === "observe") {
+    const event = e.event as Record<string, Json> | null;
+    named =
+      event?.type === "resolver.complete"
+        ? event.resolver
+        : event?.type === "requirement.met"
+          ? event.byResolver
+          : undefined;
+  }
+
+  return typeof named === "string" ? named : undefined;
+}
+
+/** Whether record `e` is hook `hook` naming, first, the resolver of `tag`. */
+function hookOf(e: TraceEntry | undefined, hook: string, tag: string): boolean {
+  return (
+    e?.k === "hook" &&
+    e.hook === hook &&
+    typeof e.args[0] === "string" &&
+    tagNames(tag, e.args[0])
+  );
+}
+
+const FACT_WRITE_HOOKS: readonly string[] = [
+  "onFactSet",
+  "onFactsBatch",
+  "onFactDelete",
+];
+
+/**
+ * Mark `Difference.afterRetryWrite` (the L13 gate's run 4, GATE-1 row a's
+ * knock-on; deep seed 1): a `missing` completion record of a resolver's
+ * run, one 1.35 made and the engine lacks ("wrote", onResolverComplete,
+ * resolver.complete, onRequirementMet or requirement.met), where
+ *
+ * 1. the record is of run `m` of resolver X on 1.35: its "wrote" record
+ *    says so, and for the others the nearest record of X's runs before it
+ *    on 1.35 is that "wrote";
+ * 2. the engine never reports run `m`'s write, and in the difference's own
+ *    step it cancels X (onResolverCancel) while run `m` is the last it
+ *    started;
+ * 3. that cancel is in the pass right after another resolver's write: going
+ *    back from the cancel, one onReconcileStart, no onReconcileEnd and no
+ *    fact record (onFactSet, onFactsBatch, onFactDelete) come before the
+ *    nearest "wrote", which is of run `n` of a resolver R other than X;
+ * 4. run `n` of R is row a's re-dispatch: `n` is 2 or more, the engine
+ *    started it after it reported R's failure (onResolverError), and 1.35,
+ *    which reports that failure too, never starts run `n`.
+ *
+ * So a completion the engine lacks with no cancel, with a cancel a step's
+ * own write or 1.35's own run caused, or of a run the engine did finish, is
+ * never marked. The case's boundary ("retry") is the entry's `when`.
+ * Returns `differences`, marked in place. Self-tests:
+ * diff/self/l13-gate-run4.test.ts.
+ */
+export function markAfterRetryWrite(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  const judged = new Map<string, boolean>();
+  for (const d of differences) {
+    if (d.op !== "missing" || d.at.reference === undefined) {
+      continue;
+    }
+    const at = d.at.reference;
+    const record = reference[at];
+    let run = runRecord(record);
+    if (run === undefined) {
+      const id = completedResolver(record);
+      if (id === undefined) {
+        continue;
+      }
+      for (let i = at - 1; i >= 0 && run === undefined; i--) {
+        const x = runRecord(reference[i]);
+        if (x !== undefined && tagNames(x.tag, id)) {
+          run = x;
+        }
+      }
+    }
+    if (run === undefined || run.what !== "wrote") {
+      continue;
+    }
+    const key = `${run.tag}|${run.attempt}|${d.step}`;
+    let ok = judged.get(key);
+    if (ok === undefined) {
+      ok = canceledByRetryWrite(
+        reference,
+        candidate,
+        run.tag,
+        run.attempt,
+        d.step,
+      );
+      judged.set(key, ok);
+    }
+    if (ok) {
+      d.afterRetryWrite = true;
+    }
+  }
+
+  return differences;
+}
+
+function canceledByRetryWrite(
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+  tag: string,
+  attempt: number,
+  step: number,
+): boolean {
+  const is = (
+    e: TraceEntry | undefined,
+    what: string,
+    t: string,
+    n: number,
+  ) => {
+    const x = runRecord(e);
+
+    return x?.what === what && x.tag === t && x.attempt === n;
+  };
+  if (candidate.some((e) => is(e, "wrote", tag, attempt))) {
+    return false;
+  }
+  const from = candidate.findIndex((e) => e.k === "step" && e.i === step);
+  if (from === -1) {
+    return false;
+  }
+  for (let k = from + 1; k < candidate.length; k++) {
+    const e = candidate[k] as TraceEntry;
+    if (e.k === "step") {
+      break;
+    }
+    if (!hookOf(e, "onResolverCancel", tag)) {
+      continue;
+    }
+    // The run in flight: the last the engine started of this resolver.
+    let started: number | undefined;
+    for (let i = k - 1; i >= 0 && started === undefined; i--) {
+      const x = runRecord(candidate[i]);
+      if (x?.what === "start" && x.tag === tag) {
+        started = x.attempt;
+      }
+    }
+    if (started !== attempt) {
+      continue;
+    }
+    // The write the cancelling pass follows.
+    let wrote: { tag: string; attempt: number; at: number } | undefined;
+    let passes = 0;
+    for (let i = k - 1; i >= 0; i--) {
+      const x = candidate[i] as TraceEntry;
+      if (x.k === "step") {
+        break;
+      }
+      if (x.k === "hook" && x.hook === "onReconcileStart") {
+        passes++;
+      } else if (
+        x.k === "hook" &&
+        (x.hook === "onReconcileEnd" || FACT_WRITE_HOOKS.includes(x.hook))
+      ) {
+        break;
+      }
+      const w = runRecord(x);
+      if (w?.what === "wrote") {
+        wrote = { tag: w.tag, attempt: w.attempt, at: i };
+        break;
+      }
+    }
+    if (
+      wrote === undefined ||
+      passes !== 1 ||
+      wrote.tag === tag ||
+      wrote.attempt < 2
+    ) {
+      continue;
+    }
+    const retried = wrote;
+    // Row a's re-dispatch: started by the engine alone, after the failure
+    // both engines reported.
+    let startedAt = -1;
+    for (let i = retried.at - 1; i >= 0 && startedAt === -1; i--) {
+      if (is(candidate[i], "start", retried.tag, retried.attempt)) {
+        startedAt = i;
+      }
+    }
+    if (
+      startedAt !== -1 &&
+      candidate
+        .slice(0, startedAt)
+        .some((x) => hookOf(x, "onResolverError", retried.tag)) &&
+      reference.some((x) => hookOf(x, "onResolverError", retried.tag)) &&
+      !reference.some((x) => is(x, "start", retried.tag, retried.attempt))
     ) {
       return true;
     }
@@ -4362,13 +4732,17 @@ export async function runScenario(
   const advisories: string[] = [];
   const steps = stepOps(first);
   for (const [engine, trace] of Object.entries(theirs)) {
-    const compared = markAcrossChangeset(
-      markReportedTwice(
-        markMispaired(
-          markAfterCancel(
-            markAfterError(
-              markAfterMet(
-                markStale(compareContract(first, trace, engine), first),
+    const compared = markAfterRetryWrite(
+      markAcrossChangeset(
+        markReportedTwice(
+          markMispaired(
+            markAfterCancel(
+              markAfterError(
+                markAfterMet(
+                  markStale(compareContract(first, trace, engine), first),
+                  first,
+                  trace,
+                ),
                 first,
                 trace,
               ),

@@ -1,6 +1,6 @@
 # Phase 3 gate decisions: the L13 gate
 
-Date: 2026-11-27 (run 1), 2026-11-28 to 29 (run 2) and 2026-11-29 (run 3). L13 is the subpaths: `/testing`, `/adapter-utils`,
+Date: 2026-11-27 (run 1), 2026-11-28 to 29 (run 2) 2026-11-29 (run 3) and 2026-11-30 (run 4). L13 is the subpaths: `/testing`, `/adapter-utils`,
 `/worker`, `/migration` and `/internals`. Jason took the L13 RFC's decisions
 (`rfc-l13-subpaths.md`) on "I approve you for to do everything"
 (2026-11-15), each as the RFC's "Option taken" says: (bz) is approved; (ca),
@@ -338,6 +338,143 @@ the second pass ran past it to stop 2.
 1/6 to 1/14 and 2/9 to 2/11 are new to this file because run 1's hard
 failures ended those seeds before the phases that hold them.
 
+## Run 4: the owner's approval
+
+Run 3 was the last run allowed without the owner. On 2026-11-30 he was
+asked: "May I do a fourth run that signs narrow entries for both under
+those existing rows and reruns the long seeds?", for run 3's two stops:
+deep seed 1 as a knock-on of GATE-1 row a, and deep seed 24301 as a second
+form of row (be). He answered: "Yes, run 4, sign both (Recommended)". The
+six entries below are signed on that instruction and quote it. Nothing
+else was signed.
+
+## Run 4: row a's knock-on
+
+**What a user sees.** Under `onResolverError: "retry"` 1.35 never runs a
+failed resolver again; 2.0 re-dispatches it (GATE-1 row a). If that second
+run writes a fact and the write withdraws the requirements of other
+resolvers still in flight, 2.0 cancels those runs, as either engine does
+for any write that withdraws a requirement. On 1.35 the second run never
+started, so they finish. A plain script on the public API shows it
+(`$G/tri4/repro-deep1.mjs`, outputs beside it): 1.35 runs `r2` once and
+completes `r0` and `r1`; 2.0 runs `r2` twice and cancels `r0` and `r1`.
+Not a 2.0 bug and not a harness artifact: it follows from row a.
+
+**Why row a's stop did not drop them.** The row a entries end the case at
+the re-dispatch, and the stop drops unmatched records after the last
+record both engines matched before it. Here the alignment paired 2.0's
+extra pass with a later pass of 1.35's, so 1.35's five completion records
+of `r0` sit before that shared point and were still compared.
+
+**The entries.** Five, one per record kind, in group `quirk-a`, with the
+new field `afterRetryWrite`: `l13-fuzz-a-external-wrote-`,
+`-hook-onResolverComplete-`, `-observe-resolver-complete-`,
+`-hook-onRequirementMet-` and `-observe-requirement-met-missing-after-retry-write`.
+The narrower of the two options was taken: entries, not a change to the
+stop rule (`isPastSharedPoint`, `shiftedTwins`), which would have reached
+every `ends` row. No existing entry changed. Each covers a record 1.35
+made and 2.0 lacks only where all of these hold (`diff/scenario.ts`
+`markAfterRetryWrite`):
+
+1. the case's boundary is "retry" (`when` resolverRetry);
+2. the record is of run m of a resolver on 1.35 (its `wrote` record says
+   so; for the others, the nearest run record of that resolver before it);
+3. 2.0 never reports run m's write and, in the same step, cancels that
+   resolver with run m the last it started;
+4. that cancel is in the pass right after the write of run n of another
+   resolver, with no other fact record between;
+5. run n is row a's re-dispatch: n is 2 or more, 2.0 started it after the
+   failure both engines reported, and 1.35 never starts it.
+
+**Proofs** (`diff/self/l13-gate-run4.test.ts`, 26 tests, 12 for this row).
+Still failing: another boundary (no trigger, "retry-later"), the writing
+run being the first (no re-dispatch), 1.35 starting that run too, a
+resolver that never failed, a run 2.0 did not cancel, a cancel after
+another fact record, a cancel in a later pass or a later step, a run 2.0
+finished, another run of the resolver, and a record that is not a
+completion. Replay of `r3deep1` on the final tree
+(`$G/r4/in-stops/replay/`): 0 unexplained, the five entries used.
+
+## Run 4: row (be) from a changeset's own end
+
+**What a user sees.** `goBack(2)` from the end of a closed changeset: 1.35
+jumps to the changeset's start and drops the second step; 2.0 takes the
+changeset as one step and one more plain step. This is the form GATE-7's
+correction describes and core-next pins in
+`l8-history-rows-ba-bc-be.test.ts`.
+
+**The entry.** `l13-fuzz-be-hook-onFactsBatch-changed-back-from-changeset-end`,
+beside the L10 and run-3 entries, which are unchanged. It has the new
+field `fromChangesetEnd` and covers a pair of restore batches in a `back`
+step only where all of these hold (`markAcrossChangeset`):
+
+1. both engines navigate once in the step, from the same snapshot, which
+   is the end of a changeset that closed before, the same on both by its
+   snapshot ids;
+2. the step asks for n steps, two or more;
+3. 1.35 lands on the changeset's start;
+4. 2.0 lands n - 1 snapshots before the start (the first snapshot at
+   most);
+5. the facts 2.0's restore leaves equal the snapshot 2.0 itself took at
+   the index it lands on (its `onSnapshot` record), and the restore writes
+   no fact that snapshot lacks.
+
+It ends the comparison there, as the other two do.
+
+**Proofs** (the same file, 12 tests). Still failing: no trigger, no
+changeset, a changeset that never closed, a `forward`, a `goTo`, a
+`back 1`, 2.0 there with a wrong value, with a fact left unrestored, with
+a fact the snapshot lacks, or with no snapshot record of that index, 2.0
+on another index with that index's facts, 1.35 inside the changeset or
+elsewhere, a `back` from past the end, and a batch that is not a
+restore's. The older row (be) entries do not take the control. Replays:
+`r3deep24301b` 0 unexplained with this entry; `r3deep24301` still 0 with
+the run-3 entry.
+
+**One reported case now passes.** Seed 1's reported case 1/3 (GATE-12's,
+case 1395, a batched case) has this form and replays with 0 unexplained,
+this entry used (`$G/r4/specs/r3case1395.json`,
+`$G/r4/in-new/replay/new-r3case1395.json`).
+
+## Run 4: the deep seeds
+
+Report mode, 5,000 runs, 8 GB heap (`$G/r4/deep/`).
+
+| Seed | Exit | Seconds | Reported batched cases | Hard failure |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | 2,043 | 13 | **One, new** (plugins phase, test 1,302; run 3 stopped at 349): stop 1 below |
+| 24301 | 1 | 1,766 | 5 | **One, new** (plugins phase, test 1,261; run 3 stopped at 203): stop 2 below |
+
+Run 3's two stops no longer fail. Each seed ran about a thousand cases
+further into the plugins phase and found one more hard failure, of a shape
+not seen before. **Nothing was signed for either; specs and both traces
+are in `$G/r4/stops/`.** Both cases have a fact-including watch and a
+`replay` step (triggers `watchIncludesFacts`, `replayedOrImported`), and
+both use row (bx) entries already; whether they are row (bx) again is not
+established.
+
+1. **Deep seed 1, 2 differences** (`r4deep1.json`). In a `batch` step
+   that writes two facts, the first `onDerivationInvalidate` is of `d0` on
+   1.35 and of `d1` on 2.0, and 2.0 has one more invalidation (`d2`).
+   History, trace, "retry-later"; a `module` unregister and two `define`
+   steps come before.
+2. **Deep seed 24301, 2 differences** (`r4deep24301.json`). After a
+   distributable snapshot skips the throwing `d0`, the next `onError` and
+   `onErrorRecovery` name `sourceId` "d1" on 1.35 and "d0" on 2.0; 2.0
+   reported "d1" just before (the two reports are in the other order, or
+   one is paired across).
+
+**Reported batched cases** (they do not fail the run):
+
+- Seed 1, 13 cases: run 3's 14 without 1/3 (case 1395, above). In this
+  run's numbering: cases 857, 1028, 2195, 2816; 1317, 1981; 102, 651,
+  976, 1150, 1234, 1369; 133. Same phases and difference counts as run 3
+  lists for them.
+- Seed 24301, 5 cases: 422, 2654, 3053 and 1078 as before, and **one
+  new, untriaged**: plugins phase, case 797, 2 differences, the first an
+  `onInit` hook extra on 2.0 in step 0 (`$G/r4/deep/r-24301/case-5.json`).
+  Run 3's hard failure had ended the seed before it.
+
 ## The letters introduced at L13
 
 A self-check: every row letter first used at L13, and where it is defined.
@@ -545,6 +682,22 @@ is called closed.
 
 ## Results
 
+**Run 4, on the final tree** (`$G/logs/r4a/status.txt` before the seeds;
+`$G/logs/r4b/status.txt` after this file's edit; seeds
+`$G/seeds/pr4-seeds.exit`, `$G/r4/deep/exits.txt`):
+
+| Check | Exit | Notes |
+| --- | --- | --- |
+| Diff self-tests (`diff/self`) | 0 | 637 tests in 37 files: run 3's 611, none changed, and 26 new |
+| `test:checks`, `check:expects`, census, `oracle:guard` | 0 each | |
+| Conformance typecheck, root biome | 0 each | |
+| `ratchet --update` | 0 | No change; 3,173 |
+| `oracle:update` | 0 | Last |
+| PR seeds d, 1, 2, 12, 17 | 0, but 17 | d, 1, 2, 12 exit 0 (61, 51, 42, 36 s). **17 exits 1** on `pr17l`: its spec equals run 3's, character for character. The other 16 were not rerun |
+| Deep seeds 1, 24301 | 1, 1 | "Run 4: the deep seeds". Seed 2 (exit 0 in run 3) was not rerun |
+| Replays | 0 | `r3deep1`, `r3deep24301`, `r3deep24301b`: 0 unexplained each |
+| `selector-1000` | — | Not rerun (load 8.4) |
+
 **Run 3, on the final tree** (`$G/logs/r3b/status.txt`; seeds
 `$G/seeds/pr3b-seeds.exit`, `slow3b-seeds.exit`; after this file's edit,
 `$G/logs/r3c-*.log`):
@@ -602,17 +755,23 @@ run 2 signed row (cg).
 Run 2's stop, the three deep-seed hard failures, is closed: run 3 signed
 them as rows (bx) and (be).
 
-Open after run 3, the last run allowed without the owner:
+Run 3's stops, deep seed 1's and deep seed 24301's hard failures, are
+closed: the owner approved a fourth run on 2026-11-30 ("Yes, run 4, sign
+both (Recommended)") and run 4 signed them as row a's knock-on and row
+(be)'s second form.
 
-1. **Deep seed 1's new hard failure** ("Run 3: the deep seeds", stop 1): a
-   resolver that failed its only attempt starts again on 2.0 and its write
-   cancels two others. No row covers it. Untriaged: it may be a 2.0 bug.
-2. **Deep seed 24301's new hard failure** (stop 2): row (be), `back 2` from
-   a changeset's own end. Approved behaviour, pinned in core-next, not yet
-   signed for the fuzz.
+Open after run 4:
 
-Deep runs report and do not gate (A2), so the PR-seed gate is met. A
-fourth run, to triage 1 and sign 2, is the owner's call.
+1. **Deep seed 1's new hard failure** ("Run 4: the deep seeds", stop 1):
+   the order and count of derivation invalidations in a two-fact batch,
+   under a fact-including watch after a `replay`. Untriaged.
+2. **Deep seed 24301's new hard failure** (stop 2): which derivation an
+   error report names (`sourceId`) after a distributable snapshot skips a
+   throwing derivation. Untriaged.
+
+Neither is signed. Each could be a row (bx) knock-on, a 2.0 bug or a
+harness pairing effect; that is not known. Deep runs report and do not
+gate (A2), so the PR-seed gate is met. A fifth run is the owner's call.
 
 No engine code was changed in any run.
 
@@ -656,9 +815,13 @@ Known open differences. None is pinned, signed or fixed here.
 - Unbuilt, unlikely: a selector over a spread or `Proxy` copy inside that
   system's own derivation links the derivation on 2.0 (an extra recompute,
   never a stale value).
-- Triage deep seed 1's new hard failure and sign (be)'s second form
-  ("Stops"); then rerun deep seeds 1 and 24301.
-- Triage the new reported cases 1/6 to 1/14 and 2/8 to 2/11.
+- Triage run 4's two deep-seed hard failures ("Stops"; `$G/r4/stops/`);
+  then rerun deep seeds 1 and 24301.
+- Triage the new reported cases 1/6 to 1/14, 2/8 to 2/11 and 24301's
+  case 797.
+- Row a's knock-on is signed for a cancelled run's five completion
+  records only. A cancelled run whose write would have changed a fact
+  leaves fact records too; no case shows one, and none is signed.
 - A `forward` across a changeset is unsigned: no case shows one.
 - Narrow `l7-fuzz-b-hook-onError-missing-batchFails` and its
   `onErrorRecovery` twin: they take row (cg)'s plain second report (no
