@@ -227,7 +227,8 @@ seed 2 also needs a one-step move of `z1`, so the new entries take a move
 of one step too, in the strict form above, and name a wider id class. No
 existing entry's matcher changed.
 
-**Proofs** (`diff/self/l13-gate-run3.test.ts`, 23 tests). The same move
+**Proofs** (`diff/self/l13-gate-run3.test.ts`, 23 tests at run 3; 27 with
+the review's four, see "Review"). The same move
 still fails without a fact-including watch, with a different value, with
 different dependencies (the hook's record), for a different derivation id,
 for an id outside the class, moved later, moved past 1.35's read, and with
@@ -258,7 +259,9 @@ batches in a `back` step only where all of these hold (`diff/scenario.ts`
 1. both engines navigate once in the step, from the same snapshot;
 2. a changeset closed before it, the same on both engines by its snapshot
    ids, and the `back` starts at or past its end;
-3. 1.35 lands inside the changeset and 2.0 on its start;
+3. 1.35 lands inside the changeset and 2.0 on its start (as run 3 wrote
+   it; the review narrowed this to the index the step's `steps` give, see
+   "Review");
 4. the facts 2.0's restore leaves equal the facts it held when the
    changeset began (read from 2.0's own onFactsBatch, onFactSet and
    onFactDelete records), and the restore writes no other fact.
@@ -569,6 +572,64 @@ the time of the merge:
 Whether the long seeds now run clean past tests 1,302 and 1,261 is not
 known: the two specs replay clean, and the nightly run will say what
 comes after them.
+
+## Review
+
+One correctness review of the branch (HEAD bfced42f) found one blocker,
+fixed here, and seven follow-ups, logged and not fixed.
+
+**The blocker.** `l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset`
+was wider than row (be). `acrossChangeset` (`diff/scenario.ts`) never read
+the step's `steps`: it took any 2.0 that landed on the changeset's start
+while 1.35 was inside. The reviewer's probe: a changeset over indexes 1 to
+4, `back 3` from index 5, 1.35 on index 2. A wrong 2.0 that stopped on the
+start (index 1) and dropped the step left had 0 unexplained; the right 2.0
+(index 0, as core-next `l8-history-rows-ba-bc-be.test.ts` pins: "goBack(3)
+from outside takes the changeset as one of its steps") had 3.
+
+**The fix.** The rule now computes where 2.0 must land (`landing`): each
+step taken in turn, a closed changeset's end to its start as one step,
+any other step one index back, index 0 the floor. 2.0 must land on that
+index, and it must be the changeset's start or before it. On the start
+the fact check is unchanged (the facts 2.0 held when the changeset
+began). Before the start, the facts 2.0's restore leaves must equal the
+snapshot 2.0 took at that index (its onSnapshot record), with no other
+fact written, as the from-the-end form reads it. No entry was signed or
+edited: the entry's reason still describes the `back 2` case ("2.0 on its
+start"), and its opening words give the rule ("each step is taken in turn
+with the steps left counted down").
+
+**Proofs** (`diff/self/l13-gate-run3.test.ts`, four new tests). The probe's
+wrong 2.0 now fails, under the entry alone and under every row (be)
+entry. The right 2.0 of `back 3` is excused: the same row, more steps.
+Still failing there: the right index with a fact that differs from its
+snapshot, a snapshot that says otherwise, no snapshot record. With no
+step left (`back 2` in the same history) the start is still the landing,
+and one index too far fails. Replays, 0 unexplained each: r3deep1,
+r3deep24301, r3deep24301b, r4deep1, r4deep24301, r3case1395, and run 2's
+deep1, deep2 and deep24301.
+
+**Results after the fix** (`$G/logs/fix1b/status.txt`; seeds
+`$G/seeds/prf1-seeds.exit`, `slowf1-seeds.exit`). Every check exits 0. Of
+the 21 PR seeds, d, 1 to 16 and 18 to 20 exit 0 (7, 9, 11: 592, 583 and
+707 s; the rest 32 to 104 s); **17 exits 1** on `pr17l`, its spec equal
+to run 5's, byte for byte (`$G/fix1/spec17.txt`). No deep seed was run.
+
+**Logged, not fixed.**
+
+1. Row a's knock-on entries establish cause by adjacency only: an
+   over-cancel in the pass after a re-run's write is admitted.
+2. `staleLed` reads only 1.35's timeline: a 2.0 invalidation of a
+   derivation 2.0 never computed is admitted.
+3. `beforeRead`: nothing ties the compute to the watch's
+   `includeDerivations` (as L12's `by: -1` entries).
+4. `swapped`: one opposite pair excuses any number of pairs in the step.
+5. Row (be)'s snapshots are 2.0's own earlier records, never 1.35's facts.
+6. Three negative self-tests pass with their condition removed:
+   `l13-gate-run5.test.ts`:407, `l13-gate-run4.test.ts`:317 and :332.
+7. Mutation shard `l13-subpaths`: no `tests/` file imports `/migration` or
+   the core/types/adapter-utils helpers, so expect no Stryker coverage
+   there.
 
 ## The letters introduced at L13
 

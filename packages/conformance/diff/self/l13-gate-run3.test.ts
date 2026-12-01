@@ -547,4 +547,103 @@ describe("row (be): a back across a closed changeset", () => {
       "changed hook onFactsBatch 8",
     );
   });
+
+  // Review fix 1: steps left after the changeset's start. Snapshots 1 to 6
+  // (indexes 0 to 5): f0 = f1 = 0; f0 = 5; a changeset over snapshots 2 to
+  // 5 (f0 = 6, f1 = 4, f0 = 7); f1 = 8. Then a `back` from index 5.
+  describe("steps left after the changeset's start go on before it", () => {
+    const snapshot = (id: number, f0: number, f1: number) =>
+      ({
+        k: "hook",
+        hook: "onSnapshot",
+        args: [
+          { facts: { f0, f1 }, id, trigger: "facts-changed", ordered: true },
+        ],
+      }) as TraceEntry;
+    const long = (
+      steps: number,
+      to: number,
+      restore: [string, Json, Json][],
+      first: TraceEntry[] = [snapshot(1, 0, 0)],
+    ): TraceEntry[] => [
+      ...run(2, "start", [
+        batch("authored", [
+          ["f0", { $undefined: true }, 0],
+          ["f1", { $undefined: true }, 0],
+        ]),
+        ...first,
+      ]),
+      ...run(3, "write f0", [
+        batch("authored", [["f0", 0, 5]]),
+        snapshot(2, 5, 0),
+      ]),
+      ...run(4, { op: "begin" }, [history([1, 2], 1)]),
+      ...run(5, "write f0", [batch("authored", [["f0", 5, 6]])]),
+      ...run(6, "write f1", [batch("authored", [["f1", 0, 4]])]),
+      ...run(7, "write f0", [batch("authored", [["f0", 6, 7]])]),
+      ...run(8, { op: "end" }, [history([1, 2, 3, 4, 5], 4)]),
+      ...run(9, "write f1", [
+        batch("authored", [["f1", 4, 8]]),
+        snapshot(6, 7, 8),
+      ]),
+      ...run(10, { op: "back", steps }, [
+        batch("restore", restore),
+        navigate(5, to),
+        history([1, 2, 3, 4, 5, 6], to),
+      ]),
+    ];
+    const BACK = "changed hook onFactsBatch 10";
+    /** 1.35, `back 3`: 5 - 3 = index 2, inside (f0 = 6, f1 = 0). */
+    const inside = long(3, 2, [
+      ["f0", 7, 6],
+      ["f1", 8, 0],
+    ]);
+    /** 2.0 by the core-next pin: the end, the start, one plain step: index 0. */
+    const right: [string, Json, Json][] = [
+      ["f0", 7, 0],
+      ["f1", 8, 0],
+    ];
+
+    it("control: 2.0 one plain step before the start, with its snapshot's facts, is excused", () => {
+      expect(left(inside, long(3, 0, right), BE, ON)).toEqual([]);
+      expect(left(inside, long(3, 0, right), ROWS, ON)).toEqual([]);
+    });
+
+    it("a 2.0 that stops on the start and drops the step left fails", () => {
+      const dropped = long(3, 1, [
+        ["f0", 7, 5],
+        ["f1", 8, 0],
+      ]);
+      expect(left(inside, dropped, BE, ON)).toContain(BACK);
+      expect(left(inside, dropped, ROWS, ON)).toContain(BACK);
+    });
+
+    it("the right index with a fact that differs from its snapshot fails", () => {
+      const wrong: [string, Json, Json][] = [
+        ["f0", 7, 5],
+        ["f1", 8, 0],
+      ];
+      expect(left(inside, long(3, 0, wrong), BE, ON)).toContain(BACK);
+      // A snapshot that says otherwise, and no snapshot record at all.
+      expect(
+        left(inside, long(3, 0, right, [snapshot(1, 0, 3)]), BE, ON),
+      ).toContain(BACK);
+      expect(left(inside, long(3, 0, right, []), BE, ON)).toContain(BACK);
+    });
+
+    it("control: with no step left (`back 2`) the start is still the landing", () => {
+      // 1.35: index 3, inside (f0 = 6, f1 = 4). 2.0: the end, then the start.
+      const theirs = long(2, 3, [
+        ["f0", 7, 6],
+        ["f1", 8, 4],
+      ]);
+      const start: [string, Json, Json][] = [
+        ["f0", 7, 5],
+        ["f1", 8, 0],
+      ];
+      expect(left(theirs, long(2, 1, start), BE, ON)).toEqual([]);
+      // One step too far fails.
+      expect(left(theirs, long(2, 0, right), BE, ON)).toContain(BACK);
+    });
+  });
 });

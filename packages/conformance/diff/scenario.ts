@@ -4102,12 +4102,18 @@ function snapshotFacts(
  *    snapshot ids at its `begin` and `end` (the fuzz's history listener
  *    records them), and the `back` crosses it: it starts at or past the
  *    changeset's end, 1.35 lands inside the changeset (past its start,
- *    before its end) and the engine lands on its start;
- * 3. the facts the engine's restore leaves equal the facts it held when
+ *    before its end) and the engine lands where the step's `steps` put it
+ *    with each step taken in turn and a closed changeset as one step
+ *    (`landing`; review fix 1): on the changeset's start when the
+ *    changeset takes the last step, before it when steps are left. An
+ *    engine that stops on the start with steps left is not marked;
+ * 3. the facts the engine's restore leaves equal the facts it held at the
+ *    index it lands on: on the changeset's start, the facts it held when
  *    the changeset began, read from the engine's own fact records
- *    (onFactsBatch, onFactSet, onFactDelete):
- *    every fact it held then has that value again, and the restore writes
- *    no other fact. So an engine that lands on the start with a wrong fact
+ *    (onFactsBatch, onFactSet, onFactDelete); before the start, the
+ *    snapshot it took at that index (its onSnapshot record). Every fact
+ *    held there has that value again, and the restore writes no other
+ *    fact. So an engine that lands on the right index with a wrong fact
  *    still fails.
  *
  * A `back` with no changeset, one that does not cross it, a `forward` or a
@@ -4215,27 +4221,84 @@ function acrossChangeset(
       }
       continue;
     }
+    // Where the engine must land (review fix 1): each of the `back`'s steps
+    // taken in turn, a closed changeset as one of them, so the steps left
+    // after this changeset's start go on before it. An engine that stops
+    // on the start with steps left is not this form.
+    const expected = landing(
+      ours.ids,
+      ours.from,
+      ours.steps ?? 1,
+      cand.changesets.filter((x) => x.beganAt < c),
+    );
     if (
       ours.fromId < set.end ||
-      ours.toId !== set.start ||
+      expected === undefined ||
+      startAt < 0 ||
+      expected > startAt ||
+      ours.to !== expected ||
+      (ours.steps ?? 1) !== (theirs.steps ?? 1) ||
       theirs.toId <= set.start ||
       theirs.toId >= set.end
     ) {
       continue;
     }
-    // The facts when the changeset began, and after the restore.
-    const began = factsBefore(candidate, set.beganAt);
+    // The facts the restore must leave: on the changeset's start, the facts
+    // when the changeset began; before it, the snapshot the engine took at
+    // the index it lands on (as the second form reads it).
+    const held =
+      ours.toId === set.start
+        ? factsBefore(candidate, set.beganAt)
+        : snapshotFacts(candidate, ours.toId, c);
     const after = factsBefore(candidate, c + 1);
     if (
-      began.size > 0 &&
-      [...began].every(([k, v]) => after.get(k) === v) &&
-      restored.every((x) => x.type === "set" && began.has(x.key))
+      held !== undefined &&
+      held.size > 0 &&
+      [...held].every(([k, v]) => after.get(k) === v) &&
+      restored.every((x) => x.type === "set" && held.has(x.key))
     ) {
       return "across";
     }
   }
 
   return undefined;
+}
+
+/**
+ * The index a `back` of `steps` from index `from` lands on when each step
+ * is taken in turn and a closed changeset counts as one step (row (be);
+ * core-next pin l8-history-rows-ba-bc-be): from a changeset's end, a step
+ * goes to its start; any other step goes one index back; index 0 is the
+ * floor. Undefined when a step would start strictly inside a changeset, or
+ * a changeset's start is no longer among `ids`.
+ */
+function landing(
+  ids: readonly number[],
+  from: number,
+  steps: number,
+  sets: readonly ClosedChangeset[],
+): number | undefined {
+  let at = from;
+  for (let n = 0; n < steps && at > 0; n++) {
+    const id = ids[at];
+    if (id === undefined) {
+      return undefined;
+    }
+    const closed = sets.find((x) => x.end === id);
+    if (closed !== undefined) {
+      const start = ids.indexOf(closed.start);
+      if (start < 0 || start >= at) {
+        return undefined;
+      }
+      at = start;
+    } else if (sets.some((x) => x.start < id && id < x.end)) {
+      return undefined;
+    } else {
+      at -= 1;
+    }
+  }
+
+  return at;
 }
 
 /** Whether a resolver's record tag (`a.r0`, an external record's) and a resolver id (`a::r0`, or `r0` in a case of one module) name the same resolver. */
