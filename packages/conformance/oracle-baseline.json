@@ -1,5 +1,6 @@
 {
   "pins": [
+    "tests/adapters/l13-gate-worker-pins-oracle.test.ts",
     "tests/adapters/l13-worker-pins-oracle.test.ts",
     "tests/core/constraint-reevaluation.test.ts",
     "tests/core/constraints.test.ts",
@@ -26,6 +27,7 @@
     "tests/core/l12-plugins-pins-oracle.test.ts",
     "tests/core/l13-adapter-utils-pins-oracle-production.test.ts",
     "tests/core/l13-adapter-utils-pins-oracle.test.ts",
+    "tests/core/l13-selector-tracking-pins-oracle.test.ts",
     "tests/core/l2-constraints-oracle-state.test.ts",
     "tests/core/l2-controls-nullish-pins-oracle-production.test.ts",
     "tests/core/l2-controls-nullish-pins-oracle.test.ts",
@@ -55,10 +57,12 @@
     "tests/core/resolver-satisfied-by-own-write.test.ts",
     "tests/core/settle-strands-invalidations.test.ts",
     "tests/core/superseded-bodies-and-retry-timer.test.ts",
+    "tests/utils/l13-gate-rows-pins-oracle.test.ts",
     "tests/utils/l13-internals-pins-oracle.test.ts",
     "tests/utils/l13-testing-pins-oracle.test.ts"
   ],
   "instruments": {
+    "tests/adapters/l13-gate-worker-pins-oracle.test.ts": [],
     "tests/adapters/l13-worker-pins-oracle.test.ts": [],
     "tests/core/constraint-reevaluation.test.ts": ["option plugins"],
     "tests/core/constraints.test.ts": [],
@@ -85,6 +89,7 @@
     "tests/core/l12-plugins-pins-oracle.test.ts": [],
     "tests/core/l13-adapter-utils-pins-oracle-production.test.ts": [],
     "tests/core/l13-adapter-utils-pins-oracle.test.ts": [],
+    "tests/core/l13-selector-tracking-pins-oracle.test.ts": [],
     "tests/core/l2-constraints-oracle-state.test.ts": [
       "member .inspect",
       "option plugins"
@@ -124,10 +129,12 @@
     "tests/core/resolver-satisfied-by-own-write.test.ts": ["option plugins"],
     "tests/core/settle-strands-invalidations.test.ts": ["member .inspect"],
     "tests/core/superseded-bodies-and-retry-timer.test.ts": [],
+    "tests/utils/l13-gate-rows-pins-oracle.test.ts": [],
     "tests/utils/l13-internals-pins-oracle.test.ts": [],
     "tests/utils/l13-testing-pins-oracle.test.ts": []
   },
   "allowAbove": {
+    "tests/adapters/l13-gate-worker-pins-oracle.test.ts": [],
     "tests/adapters/l13-worker-pins-oracle.test.ts": [],
     "tests/core/constraint-reevaluation.test.ts": ["option error boundary"],
     "tests/core/constraints.test.ts": ["option predicate data form"],
@@ -154,6 +161,7 @@
     "tests/core/l12-plugins-pins-oracle.test.ts": [],
     "tests/core/l13-adapter-utils-pins-oracle-production.test.ts": [],
     "tests/core/l13-adapter-utils-pins-oracle.test.ts": [],
+    "tests/core/l13-selector-tracking-pins-oracle.test.ts": [],
     "tests/core/l2-constraints-oracle-state.test.ts": [],
     "tests/core/l2-controls-nullish-pins-oracle-production.test.ts": [],
     "tests/core/l2-controls-nullish-pins-oracle.test.ts": [],
@@ -197,10 +205,17 @@
     "tests/core/superseded-bodies-and-retry-timer.test.ts": [
       "option error boundary"
     ],
+    "tests/utils/l13-gate-rows-pins-oracle.test.ts": [],
     "tests/utils/l13-internals-pins-oracle.test.ts": [],
     "tests/utils/l13-testing-pins-oracle.test.ts": []
   },
   "layers": {
+    "tests/adapters/l13-gate-worker-pins-oracle.test.ts": {
+      "L13 gate pins: /worker > a batched write folds each run of one key into one FACT_CHANGED: the run's first prev and its last value": "L13",
+      "L13 gate pins: /worker > SETTLE with nothing in flight posts SETTLE_RESULT success: true (row z)": "L13",
+      "L13 gate pins: /worker > SETTLE with a resolver in flight answers success: true once the resolver has finished (row z)": "L13",
+      "L13 gate pins: /worker > DESTROY after a SETTLE with a resolver in flight posts DESTROYED, and no SETTLE_RESULT says success: false in the next 100 ms (row z)": "L13"
+    },
     "tests/adapters/l13-worker-pins-oracle.test.ts": {
       "L13 probe pins: /worker > U13: an unregistered module at INIT posts ERROR from INIT, and the worker stays uninitialised": "L13",
       "L13 probe pins: /worker > U13: a fact key with no module posts ERROR naming the format, and one for an unknown module names the module": "L13",
@@ -635,6 +650,20 @@
       "L13 probe pins: /adapter-utils assertSystem (development) > U12: assertSystem accepts anything else, including a falsy non-nullish value": "L13",
       "L13 review pins: /adapter-utils createThrottle on a real clock > the first call runs at once, later calls inside the window trail with the latest arguments, and a call after the window runs at once": "L13"
     },
+    "tests/core/l13-selector-tracking-pins-oracle.test.ts": {
+      "L13 gate pins: runTrackedSelector's keys > a spread copy, Object.create, a Proxy wrapper and Object.assign of a system report the same keys as the system": "L13",
+      "L13 gate pins: runTrackedSelector's keys > a createTestSystem result reports the facts and derivations a selector reads": "L13",
+      "L13 gate pins: runTrackedSelector's keys > reads of system.derive outside the selector's proxy: a read is a fact key with the prefix, `in` and an unknown name record nothing": "L13",
+      "L13 gate pins: runTrackedSelector's keys > a selector inside a derivation reports its own keys and does not make the derivation depend on what it read": "L13",
+      "L13 gate pins: runTrackedSelector's keys > a selector on one system that reads another reports the other's fact and derivation among its fact keys": "L13",
+      "L13 gate pins: one tracker, each system's reads kept apart > a system created, read and destroyed inside a derivation leaves the derivation its own dependencies": "L13",
+      "L13 gate pins: one tracker, each system's reads kept apart > a system created inside a constraint's `when` leaves the constraint its own dependencies": "L2",
+      "L13 gate pins: one tracker, each system's reads kept apart > a system created, written and awaited inside a resolver works, and the outer system settles": "L2",
+      "L13 gate pins: one tracker, each system's reads kept apart > a write to another system inside a derivation runs that system's listeners at once, and the outer fact a listener read becomes a dependency of the derivation; the other system's facts do not": "L0",
+      "L13 gate pins: one tracker, each system's reads kept apart > a write to another system inside a constraint's `when` runs that system's listeners at once; the constraint re-evaluates on the outer fact a listener read, and not on the other system's facts": "L2",
+      "L13 gate pins: one tracker, each system's reads kept apart > a listener of another system that throws inside a derivation leaves the derivation's own dependencies in place": "L13",
+      "L13 gate pins: one tracker, each system's reads kept apart > a subscriber called during a write reads another system without changing what a later selector reports": "L13"
+    },
     "tests/core/l2-constraints-oracle-state.test.ts": {
       "a disabled constraint is not asked while it is waiting on another > is not asked when the constraint it follows finishes and the finishing write wakes a pass": "L2",
       "a disabled constraint is not asked while it is waiting on another > asks it, once, after it is enabled again": "L2",
@@ -650,6 +679,7 @@
     },
     "tests/core/l2-controls-nullish-pins-oracle-production.test.ts": {
       "a module with no constraints and no resolvers has the three controls": "L0",
+      "an unknown constraint id on a system with constraints does nothing and does not throw (row (cf))": "L2",
       "an unknown event name is a dispatcher that does nothing": "L0",
       "\"a %s definition\" > \"as one of %s: createSystem throws a TypeError\"": "L0"
     },
@@ -1019,6 +1049,10 @@
       "the retry-later poller > stops polling once nothing is left to retry (K5)": "L3",
       "the retry-later poller > does not keep the process alive": "L0"
     },
+    "tests/utils/l13-gate-rows-pins-oracle.test.ts": {
+      "L13 gate pins: row (as) through /testing > before the batch window closes nothing is in flight: settleWithFakeTimers and waitForIdle return (row (as))": "L13",
+      "L13 gate pins: row (as) through /testing > once the batched handler has finished, settleWithFakeTimers and waitForIdle return and the write is in (row (as))": "L13"
+    },
     "tests/utils/l13-internals-pins-oracle.test.ts": {
       "L13 probe pins: /internals safeStringify > serialises with a two-space indent": "L13",
       "L13 probe pins: /internals safeStringify > writes a BigInt as its digits and an n, at any depth": "L13",
@@ -1029,8 +1063,8 @@
     },
     "tests/utils/l13-testing-pins-oracle.test.ts": {
       "L13 probe pins: /testing (development) > U1: start() works on a test system: the constraint fires and the mock resolver runs": "L13",
-      "L13 probe pins: /testing (development) > U1: a test system's isRunning, isInitialized and isSettled keep their creation values after start() (shows bz)": "L13",
-      "L13 probe pins: /testing (development) > U1: a namespaced test system's flags are frozen the same way (shows bz)": "L13",
+      "L13 probe pins: /testing (development) > U1: a test system's isRunning, isInitialized and isSettled are own members that read false, false and true before start() (row (bz))": "L13",
+      "L13 probe pins: /testing (development) > U1: a namespaced test system's flags read the same before start() (row (bz))": "L13",
       "L13 probe pins: /testing (development) > U2: eventHistory records dispatch only; events.* changes the fact and is not recorded (shows ca)": "L13",
       "L13 probe pins: /testing (development) > U3: createFakeTimers has no way to add a timer: advance, next and runAll only move the clock (shows cb)": "L13",
       "L13 probe pins: /testing (development) > U4: settleWithFakeTimers throws its message, naming the in-flight resolvers, when time runs out": "L13",

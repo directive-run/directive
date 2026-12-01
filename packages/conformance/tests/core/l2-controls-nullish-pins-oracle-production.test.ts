@@ -49,6 +49,34 @@ it("a module with no constraints and no resolvers has the three controls", () =>
   system.destroy();
 });
 
+// Row (cf), approved ("Keep 2.0 silent in production (Recommended)",
+// 2026-11-27): for an unknown constraint id 1.35 prints
+// `[Directive] constraints.disable("x") — no such constraint` in production
+// too; in 2.0 the warning is development text, so production prints nothing.
+// The case keeps what both engines share (nothing is thrown, nothing is
+// disabled, the known constraint keeps working). 2.0's side: core-next
+// l13-gate-rows "row (cf): an unknown constraint id is silent in production".
+it("an unknown constraint id on a system with constraints does nothing and does not throw (row (cf))", () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const system = createSystem({
+    module: definitions({
+      constraints: {
+        big: { when: (f: Any) => f.count > 5, require: { type: "R" } },
+      },
+      resolvers: { r: { requirement: "R", resolve: async () => {} } },
+    }),
+  } as Any) as Any;
+  system.start();
+
+  expect(system.constraints.disable("nope")).toBeUndefined();
+  expect(system.constraints.isDisabled("nope")).toBe(false);
+  expect(system.constraints.enable("nope")).toBeUndefined();
+  expect(system.constraints.isDisabled("big")).toBe(false);
+  system.constraints.disable("big");
+  expect(system.constraints.isDisabled("big")).toBe(true);
+  system.destroy();
+});
+
 it("an unknown event name is a dispatcher that does nothing", () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const system = createSystem({ module: definitions() } as Any) as Any;

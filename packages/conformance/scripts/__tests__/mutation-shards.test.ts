@@ -9,14 +9,24 @@
  * written here, so adding a file or a shard needs no edit to this test.
  */
 
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { rowLayers } from "../mutation-score.js";
+import { fileKey, rowLayers } from "../mutation-score.js";
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const CORE = "packages/core/src/core";
+
+/**
+ * The files Stryker mutates outside `core/*.ts` (the L13 subpaths, the L13
+ * RFC's B3): every plain path in stryker.config.mjs's `mutate` list.
+ */
+function subpathFiles(config: string): string[] {
+  return [
+    ...config.matchAll(/^\s*"(packages\/core\/src\/[^"*!]+\.ts)",?\s*$/gm),
+  ].map((m) => m[1] as string);
+}
 
 /** Files of core/ that are not mutated: types only. */
 const NOT_MUTATED = new Set(["types.ts"]);
@@ -81,6 +91,7 @@ function shardProblems(
   workflow: string,
   markdown: string,
   coreFiles: string[],
+  subpaths: string[] = SUBPATHS,
 ): string[] {
   const problems: string[] = [];
   const rows = rowLayers(markdown);
@@ -110,6 +121,21 @@ function shardProblems(
       problems.push(`shard ${shard.name} mutates nothing`);
     }
     for (const entry of shard.entries) {
+      if (subpaths.includes(entry)) {
+        // A subpath file: listed by path, keyed as mutation-score keys it.
+        const key = fileKey(entry);
+        owners.set(entry, [...(owners.get(entry) ?? []), shard.name]);
+        if (!existsSync(join(repoRoot, entry))) {
+          problems.push(`shard ${shard.name}: ${entry} does not exist`);
+        } else if (rows.get(key) === undefined) {
+          problems.push(`shard ${shard.name}: ${key} is in no MUTATION.md row`);
+        } else if (rows.get(key) !== shard.layer) {
+          problems.push(
+            `shard ${shard.name} runs ${key} at L${shard.layer}, its MUTATION.md row is L${rows.get(key)}`,
+          );
+        }
+        continue;
+      }
       const files = expand(entry, coreFiles);
       if (files.length === 0 || !entry.startsWith(`${CORE}/`)) {
         problems.push(
@@ -148,8 +174,22 @@ function shardProblems(
       problems.push(`${file} is in no MUTATION.md row`);
     }
   }
+  for (const entry of subpaths) {
+    const inShards = owners.get(entry) ?? [];
+    if (inShards.length === 0) {
+      problems.push(`${fileKey(entry)} is in no shard`);
+    } else if (inShards.length > 1) {
+      problems.push(
+        `${fileKey(entry)} is in ${inShards.length} shards: ${inShards.join(", ")}`,
+      );
+    }
+    if (!rows.has(fileKey(entry))) {
+      problems.push(`${fileKey(entry)} is in no MUTATION.md row`);
+    }
+  }
+  const subpathKeys = subpaths.map(fileKey);
   for (const file of rows.keys()) {
-    if (!coreFiles.includes(file)) {
+    if (!coreFiles.includes(file) && !subpathKeys.includes(file)) {
       problems.push(`MUTATION.md lists ${file}, which does not exist`);
     }
   }
@@ -165,6 +205,12 @@ function shardProblems(
   return problems;
 }
 
+const SUBPATHS = subpathFiles(
+  readFileSync(
+    join(repoRoot, "packages/conformance/stryker.config.mjs"),
+    "utf8",
+  ),
+);
 const workflow = readFileSync(
   join(repoRoot, ".github/workflows/mutation-nightly.yml"),
   "utf8",
@@ -185,8 +231,15 @@ describe("mutation shards: the workflow and MUTATION.md agree", () => {
   it("reads a real set of shards and rows", () => {
     expect(parseShards(workflow).length).toBeGreaterThanOrEqual(7);
     expect(rowLayers(markdown).size).toBe(
-      coreFiles.filter((f) => !NOT_MUTATED.has(f)).length,
+      coreFiles.filter((f) => !NOT_MUTATED.has(f)).length + SUBPATHS.length,
     );
+    expect(SUBPATHS.map(fileKey)).toEqual([
+      "utils/testing.ts",
+      "utils/migration.ts",
+      "adapter-utils.ts",
+      "core/types/adapter-utils.ts",
+      "adapters/worker.ts",
+    ]);
     expect(coreFiles).toContain("engine.ts");
   });
 });
@@ -238,6 +291,54 @@ describe("mutation shards: the check catches a drift", () => {
         "\n",
       ),
     ).toContain("brand-new.ts is in no shard");
+  });
+
+  it("an L13 subpath file left out of every shard", () => {
+    const tampered = workflow.replace(
+      ",packages/core/src/adapters/worker.ts",
+      "",
+    );
+    expect(shardProblems(tampered, markdown, coreFiles).join("\n")).toContain(
+      "adapters/worker.ts is in no shard",
+    );
+  });
+
+  it("an L13 subpath file the table does not list, or lists at another layer", () => {
+    const unlisted = markdown.replace(", adapters/worker.ts |", " |");
+    expect(shardProblems(workflow, unlisted, coreFiles).join("\n")).toContain(
+      "adapters/worker.ts is in no MUTATION.md row",
+    );
+    const moved = workflow.replace(
+      /(- shard: l13-subpaths\n\s+layer: )L13/,
+      "$1L12",
+    );
+    expect(shardProblems(moved, markdown, coreFiles).join("\n")).toMatch(
+      /utils\/testing\.ts at L12, its MUTATION\.md row is L13/,
+    );
+  });
+
+  it("a path outside core/ that the Stryker config does not list", () => {
+    const tampered = workflow.replace(
+      ",packages/core/src/adapters/worker.ts",
+      ",packages/core/src/adapters/other.ts",
+    );
+    expect(shardProblems(tampered, markdown, coreFiles).join("\n")).toContain(
+      "packages/core/src/adapters/other.ts matches no file of packages/core/src/core",
+    );
+  });
+
+  it("the two files named adapter-utils.ts have different keys, and a core file keeps its basename", () => {
+    expect(fileKey("packages/core/src/adapter-utils.ts")).toBe(
+      "adapter-utils.ts",
+    );
+    expect(fileKey("packages/core/src/core/types/adapter-utils.ts")).toBe(
+      "core/types/adapter-utils.ts",
+    );
+    expect(fileKey("packages/core/src/core/engine.ts")).toBe("engine.ts");
+    expect(fileKey("/abs/repo/packages/core/src/utils/testing.ts")).toBe(
+      "utils/testing.ts",
+    );
+    expect(fileKey("engine.ts")).toBe("engine.ts");
   });
 
   it("a summary list that forgets a shard", () => {

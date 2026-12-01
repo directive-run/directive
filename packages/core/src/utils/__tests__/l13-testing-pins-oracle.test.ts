@@ -11,8 +11,9 @@ import {
 
 // The L13 RFC's probe pins for /testing (development): U1 to U9. Each pins
 // 1.35's behaviour. U1, U2 and U3 are where the rows (bz), (ca) and (cb)
-// live: (bz) is approved (L13a signs it), (ca) and (cb) are declined, so U2
-// and U3 pin 1.35 for good and U1 pins 1.35 until (bz)'s entry is signed.
+// live: (bz) is approved and built (L13a), so from the L13 gate U1 keeps only
+// what both engines share and names the row (as #339 did at L6); (ca) and
+// (cb) are declined, so U2 and U3 pin 1.35 for good.
 // U10 to U12 are the /adapter-utils pins and U13 to U15 the worker's; U16
 // and U17 are diff scenarios ("L13 pins").
 
@@ -84,7 +85,18 @@ describe("L13 probe pins: /testing (development)", () => {
     ts.destroy();
   });
 
-  it("U1: a test system's isRunning, isInitialized and isSettled keep their creation values after start() (shows bz)", async () => {
+  // Row (bz), approved (the L13 RFC, "Option taken: approve", under "I
+  // approve you for to do everything", 2026-11-15): 2.0's test system reads
+  // isRunning, isInitialized and isSettled from the live system. 1.35's
+  // spread reads each getter once, so after start() they still read false,
+  // false and true (probes P1 and P9). The two cases below keep what both
+  // engines share: the three are own enumerable members, and before start()
+  // they read false, false and true. 2.0's side: core-next l13a-testing "row
+  // (bz), single test system > isRunning, isInitialized and isSettled read
+  // the live system" and its namespaced twin, "the three stay own enumerable
+  // members, as the spread left them" and "the row covers those three only:
+  // every other member is 1.35's spread".
+  it("U1: a test system's isRunning, isInitialized and isSettled are own members that read false, false and true before start() (row (bz))", () => {
     const ts = single();
 
     expect([ts.isRunning, ts.isInitialized, ts.isSettled]).toEqual([
@@ -92,38 +104,26 @@ describe("L13 probe pins: /testing (development)", () => {
       false,
       true,
     ]);
-    ts.start();
-    ts.facts.go = true;
-    // read after start() and before settle(): still the creation values
-    expect([ts.isRunning, ts.isInitialized, ts.isSettled]).toEqual([
-      false,
-      false,
-      true,
-    ]);
-    await ts.settle();
-    // The flags were read once, when the object was spread.
-    expect([ts.isRunning, ts.isInitialized, ts.isSettled]).toEqual([
-      false,
-      false,
-      true,
-    ]);
+    for (const flag of ["isRunning", "isInitialized", "isSettled"]) {
+      expect(Object.keys(ts)).toContain(flag);
+    }
     ts.destroy();
   });
 
-  it("U1: a namespaced test system's flags are frozen the same way (shows bz)", async () => {
+  it("U1: a namespaced test system's flags read the same before start() (row (bz))", () => {
     const ts = createTestSystem({
       modules: { counter: counter() },
       mocks: { resolvers: { LOAD: {} } },
     } as never) as any;
 
-    const read = () => [ts.isRunning, ts.isInitialized, ts.isSettled];
-    const before = read();
-    ts.start();
-    ts.facts.counter.go = true;
-    expect(read()).toEqual(before);
-    await ts.settle();
-    expect(read()).toEqual(before);
-    expect(before).toEqual([false, false, true]);
+    expect([ts.isRunning, ts.isInitialized, ts.isSettled]).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    for (const flag of ["isRunning", "isInitialized", "isSettled"]) {
+      expect(Object.keys(ts)).toContain(flag);
+    }
     ts.destroy();
   });
 

@@ -1,6 +1,6 @@
 {
   "$comment": "Hand-maintained input for the generated layers.json. `rule` is the layer whose behaviour a file tests (the plan table, L0–L13). Each test is then placed by the highest feature it uses (see lib/layers.ts); `pin: true` marks a correctness file whose tests may not sit above `rule` except through `allowAbove` (a feature that legitimately belongs higher, with the reason). `instruments` are features a pinned file uses only to observe; they do not raise its tests, and the generated file lists them as `pulledDown` so the layer that owns the rule knows it must provide them. `current` is the highest layer core-next has built; null until Phase 1.",
-  "current": "L12",
+  "current": "L13",
   "$scenarios": "Each differential scenario (diff/scenarios/), by title, and the layer it needs: the highest feature it uses on the plan's ladder. On v2 the diff project runs only scenarios at or below `current`; fuzz cases are placed by the features they use (diff/fuzz/model.ts specLayer); diff/self/ always runs. Checked by the census (lib/census.ts checkScenarioLayers).",
   "scenarios": {
     "derivation chain recomputes once per change": "L0",
@@ -60,6 +60,8 @@
     "/adapter-utils history state is null with history off (U10)": "L13",
     "/adapter-utils throttle on the scenario fake clock: a trailing call with the latest arguments, and cleanup (U10)": "L13",
     "/migration over a Redux, a Zustand and an XState fixture (U17)": "L13",
+    "settleWithFakeTimers while a batched resolver's handler runs (row (as) through /testing)": "L13",
+    "a worker's SETTLE with a resolver in flight, then DESTROY (row z through /worker)": "L13",
     "requirement helpers, typed helpers and the status plugin": "L12",
     "createSystemWithStatus wires the status plugin in": "L12",
     "a constraint requires, a resolver satisfies": "L2",
@@ -858,6 +860,10 @@
       "rule": "L12",
       "pin": true
     },
+    "tests/core/l13-selector-tracking-pins-oracle.test.ts": {
+      "rule": "L13",
+      "pin": true
+    },
     "tests/core/l13-adapter-utils-pins-oracle.test.ts": {
       "rule": "L13",
       "pin": true
@@ -930,6 +936,14 @@
       "pin": true
     },
     "tests/utils/l13-testing-pins-oracle.test.ts": {
+      "rule": "L13",
+      "pin": true
+    },
+    "tests/adapters/l13-gate-worker-pins-oracle.test.ts": {
+      "rule": "L13",
+      "pin": true
+    },
+    "tests/utils/l13-gate-rows-pins-oracle.test.ts": {
       "rule": "L13",
       "pin": true
     },

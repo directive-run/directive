@@ -323,7 +323,7 @@ export function validateTriage(
   rowLayer: number | undefined,
 ): void {
   for (const t of triage) {
-    const at = `${basename(file)} ${t.line}:${t.col} ${t.mutator}`;
+    const at = `${fileKey(file)} ${t.line}:${t.col} ${t.mutator}`;
     if (t.reason === "proxy-mechanics") {
       if (!PROXY_MECHANICS.includes(t.mechanic as ProxyMechanic)) {
         throw new Error(
@@ -355,7 +355,7 @@ export function validateTriage(
     }
     if (rowLayer === undefined) {
       throw new Error(
-        `triage ${at}: ${r}, but ${basename(file)} has no row in MUTATION.md`,
+        `triage ${at}: ${r}, but ${fileKey(file)} has no row in MUTATION.md`,
       );
     }
     if (layerNum(t.layer) <= rowLayer) {
@@ -367,8 +367,31 @@ export function validateTriage(
 }
 
 /**
- * Each file's layer from the MUTATION.md table (the row's highest layer:
- * "L0-L1" is L1), by basename.
+ * A mutated file's key, in MUTATION.md's rows, `--only` and the triage file
+ * names. A file of packages/core/src/core/ is its basename (`engine.ts`), as
+ * always. A file elsewhere under packages/core/src/ (the L13 subpaths, the
+ * L13 RFC's B3) is its path from there (`utils/testing.ts`,
+ * `adapter-utils.ts`, `core/types/adapter-utils.ts`), so the two files named
+ * adapter-utils.ts stay apart. Any other path is its basename.
+ */
+export function fileKey(file: string): string {
+  const path = file.replace(/\\/g, "/");
+  const rel = path.match(/(?:^|\/)packages\/core\/src\/(.+)$/)?.[1];
+  if (rel === undefined) {
+    return basename(path);
+  }
+
+  return /^core\/[^/]+$/.test(rel) ? rel.slice("core/".length) : rel;
+}
+
+/** The triage file of a key: `engine.json`, `utils__testing.json`. */
+export function triageName(key: string): string {
+  return `${key.replace(/\.ts$/, "").replaceAll("/", "__")}.json`;
+}
+
+/**
+ * Each file's layer from the MUTATION.md tables (the row's highest layer:
+ * "L0-L1" is L1), by key (`fileKey`).
  */
 export function rowLayers(markdown: string): Map<string, number> {
   const out = new Map<string, number>();
@@ -653,7 +676,7 @@ export function scoreFile(
 }
 
 function loadTriage(dir: string, file: string): TriageEntry[] {
-  const p = join(dir, `${basename(file, ".ts")}.json`);
+  const p = join(dir, triageName(fileKey(file)));
   if (!existsSync(p)) {
     return [];
   }
@@ -719,10 +742,10 @@ export function scoreReports(
   for (const rp of reportPaths) {
     const r = JSON.parse(readFileSync(rp, "utf8")) as Report;
     for (const [file, data] of Object.entries(r.files ?? {})) {
-      if (only && !only.includes(basename(file))) {
+      if (only && !only.includes(fileKey(file))) {
         continue;
       }
-      const rowLayer = rows.get(basename(file));
+      const rowLayer = rows.get(fileKey(file));
       const triage = loadTriage(triageDir, file);
       validateTriage(file, triage, rowLayer);
       out.push(
@@ -755,7 +778,7 @@ export function formatTable(rows: FileScore[]): string {
   for (const r of rows) {
     const deferred = r.fullStale ? `${r.deferred} (stale)` : String(r.deferred);
     lines.push(
-      `| ${basename(r.file)} | ${r.killed} | ${r.survived} | ${r.noCoverage} | ${deferred} | ${r.ignored} | ${r.triaged} | ${r.excluded} | ${pct(r.rawScore)} | ${pct(r.gateScore)} | ${r.pass ? "PASS" : "FAIL"} |`,
+      `| ${fileKey(r.file)} | ${r.killed} | ${r.survived} | ${r.noCoverage} | ${deferred} | ${r.ignored} | ${r.triaged} | ${r.excluded} | ${pct(r.rawScore)} | ${pct(r.gateScore)} | ${r.pass ? "PASS" : "FAIL"} |`,
     );
   }
 
@@ -769,7 +792,7 @@ export function formatDeferred(rows: FileScore[]): string {
     for (const d of r.deferredMutants) {
       const { line, column } = d.mutant.location.start;
       lines.push(
-        `${basename(r.file)}:${line}:${column} ${d.mutant.mutatorName} (${d.why === "full-run" ? "reached in full run" : `${d.why} ${d.layer}`})`,
+        `${fileKey(r.file)}:${line}:${column} ${d.mutant.mutatorName} (${d.why === "full-run" ? "reached in full run" : `${d.why} ${d.layer}`})`,
       );
     }
   }
@@ -789,7 +812,7 @@ export function formatDeferred(rows: FileScore[]): string {
 }
 
 const where = (file: string, m: Mutant): string =>
-  `${basename(file)}:${m.location.start.line}:${m.location.start.column} ${m.mutatorName}`;
+  `${fileKey(file)}:${m.location.start.line}:${m.location.start.column} ${m.mutatorName}`;
 
 /** Survivors and NoCoverage mutants with no kill, no deferral and no triage. */
 export function formatUnexplained(rows: FileScore[]): string {
@@ -851,7 +874,7 @@ export function gateDebt(
   const out: GateDebt[] = [];
   const byBase = new Map<string, ReportFile>();
   for (const [file, data] of at) {
-    byBase.set(basename(file, ".ts"), data);
+    byBase.set(basename(triageName(fileKey(file)), ".json"), data);
   }
   const names = existsSync(triageDir)
     ? readdirSync(triageDir).filter((n) => n.endsWith(".json"))
@@ -870,7 +893,11 @@ export function gateDebt(
         continue;
       }
       const owe = (why: string): void => {
-        out.push({ file: `${base}.ts`, entry: t, why });
+        out.push({
+          file: `${base.replaceAll("__", "/")}.ts`,
+          entry: t,
+          why,
+        });
       };
       if (!data) {
         owe(`file not in the L${gate} gate run`);
@@ -922,7 +949,7 @@ export function formatAmbiguousTriage(rows: FileScore[]): string {
   const lines = rows.flatMap((r) =>
     r.ambiguousTriage.map(
       (a) =>
-        `${basename(r.file)}:${a.entry.line}:${a.entry.col} ${a.entry.mutator} -> ${a.entry.replacement} (${a.entry.reason}): ${a.count} mutants`,
+        `${fileKey(r.file)}:${a.entry.line}:${a.entry.col} ${a.entry.mutator} -> ${a.entry.replacement} (${a.entry.reason}): ${a.count} mutants`,
     ),
   );
   if (lines.length === 0) {
@@ -942,7 +969,7 @@ export function formatOrphanTriage(rows: FileScore[]): string {
   const lines = rows.flatMap((r) =>
     r.orphanTriage.map(
       (t) =>
-        `${basename(r.file)}:${t.line}:${t.col} ${t.mutator} -> ${t.replacement} (${t.reason})`,
+        `${fileKey(r.file)}:${t.line}:${t.col} ${t.mutator} -> ${t.replacement} (${t.reason})`,
     ),
   );
   if (lines.length === 0) {
@@ -1098,9 +1125,9 @@ export function run(args: string[], root: string): RunResult {
   } catch (e) {
     return fail(`mutation-score: ${(e as Error).message}`);
   }
-  const stale = rows.filter((r) => r.fullStale).map((r) => basename(r.file));
+  const stale = rows.filter((r) => r.fullStale).map((r) => fileKey(r.file));
   const notInFull = full
-    ? rows.filter((r) => !full.has(r.file)).map((r) => basename(r.file))
+    ? rows.filter((r) => !full.has(r.file)).map((r) => fileKey(r.file))
     : [];
   const out = [
     formatTable(rows),
@@ -1140,7 +1167,7 @@ export function run(args: string[], root: string): RunResult {
     ...(formatDeferred(rows) ? ["", formatDeferred(rows)] : []),
   ].join("\n");
   const missing = (only ?? []).filter(
-    (name) => !rows.some((r) => basename(r.file) === name),
+    (name) => !rows.some((r) => fileKey(r.file) === name),
   );
   if (rows.length === 0 || missing.length > 0) {
     err.push(

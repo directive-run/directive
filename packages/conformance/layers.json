@@ -27,6 +27,29 @@
         }
       }
     },
+    "tests/adapters/l13-gate-worker-pins-oracle.test.ts": {
+      "category": "black-box",
+      "rule": "L13",
+      "pin": true,
+      "tests": {
+        "L13 gate pins: /worker > a batched write folds each run of one key into one FACT_CHANGED: the run's first prev and its last value": {
+          "layer": "L13",
+          "by": ["import handleWorkerMessages", "import registerWorkerModule"]
+        },
+        "L13 gate pins: /worker > SETTLE with nothing in flight posts SETTLE_RESULT success: true (row z)": {
+          "layer": "L13",
+          "by": ["import handleWorkerMessages", "import registerWorkerModule"]
+        },
+        "L13 gate pins: /worker > SETTLE with a resolver in flight answers success: true once the resolver has finished (row z)": {
+          "layer": "L13",
+          "by": ["import handleWorkerMessages", "import registerWorkerModule"]
+        },
+        "L13 gate pins: /worker > DESTROY after a SETTLE with a resolver in flight posts DESTROYED, and no SETTLE_RESULT says success: false in the next 100 ms (row z)": {
+          "layer": "L13",
+          "by": ["import handleWorkerMessages", "import registerWorkerModule"]
+        }
+      }
+    },
     "tests/adapters/l13-worker-pins-oracle.test.ts": {
       "category": "black-box",
       "rule": "L13",
@@ -8534,6 +8557,71 @@
         }
       }
     },
+    "tests/core/l13-selector-tracking-pins-oracle.test.ts": {
+      "category": "black-box",
+      "rule": "L13",
+      "pin": true,
+      "tests": {
+        "L13 gate pins: runTrackedSelector's keys > a spread copy, Object.create, a Proxy wrapper and Object.assign of a system report the same keys as the system": {
+          "layer": "L13",
+          "by": ["import runTrackedSelector"]
+        },
+        "L13 gate pins: runTrackedSelector's keys > a createTestSystem result reports the facts and derivations a selector reads": {
+          "layer": "L13",
+          "by": ["import createTestSystem", "import runTrackedSelector"]
+        },
+        "L13 gate pins: runTrackedSelector's keys > reads of system.derive outside the selector's proxy: a read is a fact key with the prefix, `in` and an unknown name record nothing": {
+          "layer": "L13",
+          "by": ["import runTrackedSelector"]
+        },
+        "L13 gate pins: runTrackedSelector's keys > a selector inside a derivation reports its own keys and does not make the derivation depend on what it read": {
+          "layer": "L13",
+          "by": ["import runTrackedSelector"]
+        },
+        "L13 gate pins: runTrackedSelector's keys > a selector on one system that reads another reports the other's fact and derivation among its fact keys": {
+          "layer": "L13",
+          "by": ["import runTrackedSelector"]
+        },
+        "L13 gate pins: one tracker, each system's reads kept apart > a system created, read and destroyed inside a derivation leaves the derivation its own dependencies": {
+          "layer": "L13",
+          "by": ["import runTrackedSelector"]
+        },
+        "L13 gate pins: one tracker, each system's reads kept apart > a system created inside a constraint's `when` leaves the constraint its own dependencies": {
+          "layer": "L2",
+          "by": ["option constraints", "option resolvers"]
+        },
+        "L13 gate pins: one tracker, each system's reads kept apart > a system created, written and awaited inside a resolver works, and the outer system settles": {
+          "layer": "L2",
+          "by": ["option constraints", "option resolvers"]
+        },
+        "L13 gate pins: one tracker, each system's reads kept apart > a write to another system inside a derivation runs that system's listeners at once, and the outer fact a listener read becomes a dependency of the derivation; the other system's facts do not": {
+          "layer": "L0",
+          "by": [
+            "import createModule",
+            "import createSystem",
+            "import t",
+            "member .facts",
+            "member .read",
+            "member .subscribe",
+            "member .watch",
+            "option derivations",
+            "option init"
+          ]
+        },
+        "L13 gate pins: one tracker, each system's reads kept apart > a write to another system inside a constraint's `when` runs that system's listeners at once; the constraint re-evaluates on the outer fact a listener read, and not on the other system's facts": {
+          "layer": "L2",
+          "by": ["option constraints", "option resolvers"]
+        },
+        "L13 gate pins: one tracker, each system's reads kept apart > a listener of another system that throws inside a derivation leaves the derivation's own dependencies in place": {
+          "layer": "L13",
+          "by": ["import runTrackedSelector"]
+        },
+        "L13 gate pins: one tracker, each system's reads kept apart > a subscriber called during a write reads another system without changing what a later selector reports": {
+          "layer": "L13",
+          "by": ["import runTrackedSelector"]
+        }
+      }
+    },
     "tests/core/l2-constraints-oracle-production.test.ts": {
       "category": "black-box",
       "rule": "L2",
@@ -8870,6 +8958,10 @@
             "option events",
             "option init"
           ]
+        },
+        "an unknown constraint id on a system with constraints does nothing and does not throw (row (cf))": {
+          "layer": "L2",
+          "by": ["option constraints", "option resolvers"]
         },
         "an unknown event name is a dispatcher that does nothing": {
           "layer": "L0",
@@ -19696,6 +19788,21 @@
         }
       }
     },
+    "tests/utils/l13-gate-rows-pins-oracle.test.ts": {
+      "category": "black-box",
+      "rule": "L13",
+      "pin": true,
+      "tests": {
+        "L13 gate pins: row (as) through /testing > before the batch window closes nothing is in flight: settleWithFakeTimers and waitForIdle return (row (as))": {
+          "layer": "L13",
+          "by": ["import createTestSystem", "import settleWithFakeTimers"]
+        },
+        "L13 gate pins: row (as) through /testing > once the batched handler has finished, settleWithFakeTimers and waitForIdle return and the write is in (row (as))": {
+          "layer": "L13",
+          "by": ["import createTestSystem", "import settleWithFakeTimers"]
+        }
+      }
+    },
     "tests/utils/l13-internals-pins-oracle.test.ts": {
       "category": "internals",
       "rule": "L13",
@@ -19736,11 +19843,11 @@
           "layer": "L13",
           "by": ["import createTestSystem"]
         },
-        "L13 probe pins: /testing (development) > U1: a test system's isRunning, isInitialized and isSettled keep their creation values after start() (shows bz)": {
+        "L13 probe pins: /testing (development) > U1: a test system's isRunning, isInitialized and isSettled are own members that read false, false and true before start() (row (bz))": {
           "layer": "L13",
           "by": ["import createTestSystem"]
         },
-        "L13 probe pins: /testing (development) > U1: a namespaced test system's flags are frozen the same way (shows bz)": {
+        "L13 probe pins: /testing (development) > U1: a namespaced test system's flags read the same before start() (row (bz))": {
           "layer": "L13",
           "by": ["import createTestSystem"]
         },

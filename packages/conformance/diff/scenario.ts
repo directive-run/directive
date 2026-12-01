@@ -561,6 +561,73 @@ export interface Divergence {
    */
   by?: 1 | -1 | 0;
   /**
+   * Fuzz only, op `moved`, a compute record (onDerivationCompute,
+   * derivation.compute), with no `by` (the L13 gate's run 3, row (bx)'s
+   * knock-on): the entry covers only a compute the engine made one or more
+   * steps earlier than 1.35 and before 1.35's next read of that derivation
+   * (`Difference.beforeRead`, `fileMoves`): the two records are equal as
+   * compared (`sameAsCompared`: the same derivation, value and
+   * dependencies), 1.35 computes that derivation nowhere between the two
+   * (its record is its next compute, the read that found it stale), and no
+   * other record of that derivation differs between them. `fileMoves`
+   * tries the `by` entries first, so a move they cover stays theirs.
+   */
+  beforeRead?: true;
+  /**
+   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
+   * gate's run 3, row (be)): the entry covers only a restore's batch in a
+   * `back` that crosses a closed changeset (`Difference.acrossChangeset`,
+   * `markAcrossChangeset`): from at or past the changeset's end, 1.35
+   * lands inside it and the engine on its start, and the facts the
+   * engine's restore leaves equal the facts it held when the changeset
+   * began.
+   */
+  acrossChangeset?: true;
+  /**
+   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
+   * gate's run 4, row (be)'s second form): the entry covers only a
+   * restore's batch in a `back` of two or more steps that starts on a
+   * closed changeset's own end (`Difference.fromChangesetEnd`,
+   * `markAcrossChangeset`): 1.35 lands on the changeset's start and the
+   * engine the rest of the steps before it, and the facts the engine's
+   * restore leaves equal the snapshot it took at the index it lands on.
+   */
+  fromChangesetEnd?: true;
+  /**
+   * Fuzz only, op `missing`, with `when` "resolverRetry" (the L13 gate's
+   * run 4, row a's knock-on): the entry covers only a completion record
+   * of a resolver's run that the engine cancelled in the pass right after
+   * the write of a re-dispatched run, one only the engine started after
+   * the resolver failed (`Difference.afterRetryWrite`,
+   * `markAfterRetryWrite`).
+   */
+  afterRetryWrite?: true;
+  /**
+   * Fuzz only, hook onDerivationInvalidate, op `changed` (path `args[0]`)
+   * or `extra`, with `when` "watchIncludesFacts" (the L13 gate's finish,
+   * row (bx)'s knock-on; deep seed 1): the entry covers only the two
+   * differences of a run of invalidations the engine opens with a
+   * derivation that is stale on 1.35 (`Difference.staleLed`,
+   * `markStaleLed`): the pair of 1.35's live derivation with the engine's
+   * stale-on-1.35 one, and the engine's own invalidation of 1.35's
+   * derivation later in the same run.
+   */
+  staleLed?: true;
+  /**
+   * Fuzz only, op `changed`, path `args[0].$error.sourceId`, hook onError
+   * or onErrorRecovery, with `when` "watchIncludesFacts" (the L13 gate's
+   * finish, row (bx)'s knock-on; deep seed 24301): the ids of row (bx)'s
+   * entries for the repaired pairing and for the extra read's warning. The
+   * entry covers a pair of two recoverable derivation errors with the same
+   * message, from one derivation to another, only where the same step
+   * holds the opposite pair of that kind (the engine's derivation on 1.35
+   * and 1.35's on the engine, the same message) that one of the listed
+   * `changed` entries covers, and an extra console warning that one of the
+   * listed `extra` entries covers (`swapped`). So the two pairs are one
+   * swap of records both engines made, around the extra read.
+   */
+  swapOf?: string[];
+  /**
    * Op `moved` only (L12 gate run 4): a path both records must hold equal,
    * such as a compute's id (`args[0]`, `event.id`), so a move between two
    * different records is never excused.
@@ -643,6 +710,26 @@ export interface Divergence {
    * is: where no row t entry approves 1.35's extra cancel, both fail.
    */
   mispairedBy?: string[];
+  /**
+   * Fuzz only, op `missing` or `changed` (the L13 gate's run 2, row (cg);
+   * the owner's "Approve 2.0's: report once (Recommended)", 2026-11-28):
+   * the entry covers only an error report 1.35 made twice for one failure
+   * (`Difference.reportedTwice`, `markReportedTwice`). On op `missing`:
+   * the report 1.35 made again, in a step and phase where it made that
+   * record exactly twice as often as the engine. On op `changed`: a pair
+   * whose 1.35 record is such a second report and whose engine record
+   * equals 1.35's own unpaired record as compared (`reportedTwiceForm`).
+   */
+  reportedTwice?: true;
+  /**
+   * Fuzz only, op `changed` with `reportedTwice`: the ids of row (cg)'s
+   * entries of op `missing`. The entry covers a pair only where one of
+   * them covers 1.35's record of the pair as the unpaired missing
+   * difference it would otherwise be (`unpairedHalf`), by that entry's own
+   * conditions (its triggers and bound). So the listed entry decides
+   * 1.35's side and `reportedTwice` decides the engine's.
+   */
+  secondReportOf?: string[];
   /**
    * Fuzz only, op `changed`, stream `external` (L12 gate run 5, the shared
    * plugin-counter rule; the owner's "Counters follow approved records
@@ -1581,7 +1668,26 @@ export function covers(
     (div.excuses === undefined || div.excuses.some((x) => names(x, d))) &&
     (div.repeats !== true ||
       (name === FUZZ_SCENARIO && d.op === "missing" && d.repeat === true)) &&
-    (div.op !== "moved" || (div.by ?? 1) === (d.by ?? 1)) &&
+    (div.op !== "moved" ||
+      (div.beforeRead === true
+        ? name === FUZZ_SCENARIO && d.beforeRead === true && (d.by ?? 1) <= -1
+        : d.beforeRead !== true && (div.by ?? 1) === (d.by ?? 1))) &&
+    (div.acrossChangeset !== true ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "changed" &&
+        d.acrossChangeset === true)) &&
+    (div.fromChangesetEnd !== true ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "changed" &&
+        d.fromChangesetEnd === true)) &&
+    (div.afterRetryWrite !== true ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "missing" &&
+        d.afterRetryWrite === true)) &&
+    (div.staleLed !== true ||
+      (name === FUZZ_SCENARIO &&
+        (d.op === "changed" || d.op === "extra") &&
+        d.staleLed === true)) &&
     (div.same === undefined ||
       (d.op === "moved" &&
         valueAt(d.reference, div.same) !== undefined &&
@@ -1638,9 +1744,37 @@ export function covers(
                 covers(e, name, pair, triggers, steps, context, entries),
             ),
         ))) &&
+    (div.reportedTwice !== true ||
+      (name === FUZZ_SCENARIO &&
+        (d.op === "missing" || d.op === "changed") &&
+        d.reportedTwice === true)) &&
+    (div.secondReportOf === undefined ||
+      (name === FUZZ_SCENARIO &&
+        d.op === "changed" &&
+        d.reportedTwice === true &&
+        (entries ?? []).some(
+          (e) =>
+            div.secondReportOf?.includes(e.id) === true &&
+            e.op === "missing" &&
+            e.reportedTwice === true &&
+            e.secondReportOf === undefined &&
+            e.requires === undefined &&
+            covers(e, name, unpairedHalf(d), triggers, steps, context),
+        ))) &&
     (div.bound === undefined || admits(div.bound, d)) &&
     (div.requires === undefined ||
       (name === FUZZ_SCENARIO && meets(div.requires, d, context ?? []))) &&
+    (div.swapOf === undefined ||
+      (name === FUZZ_SCENARIO &&
+        swapped(
+          div,
+          name,
+          d,
+          triggers,
+          steps,
+          context ?? [],
+          entries ?? [],
+        ))) &&
     (div.afterOp === undefined ||
       (name === FUZZ_SCENARIO &&
         [...(steps ?? new Map<number, string>())].some(
@@ -1649,6 +1783,111 @@ export function covers(
               ? op === div.afterOp
               : div.afterOp?.includes(op) === true) && i < d.step,
         )))
+  );
+}
+
+/** The `$error` of an onError or onErrorRecovery record's first argument. */
+function reportedError(
+  record: Json | undefined,
+):
+  | { message?: Json; sourceId?: Json; source?: Json; recoverable?: Json }
+  | undefined {
+  const r = record as { k?: Json; args?: Json[] } | null | undefined;
+  if (r === null || typeof r !== "object" || r.k !== "hook") {
+    return undefined;
+  }
+  const first = r.args?.[0] as { $error?: Json } | null | undefined;
+  const error =
+    first === null || typeof first !== "object" ? undefined : first.$error;
+
+  return error === null || typeof error !== "object" || Array.isArray(error)
+    ? undefined
+    : (error as { message?: Json; sourceId?: Json });
+}
+
+/**
+ * Whether `d` is one half of a swap (`Divergence.swapOf`; the L13 gate's
+ * finish, deep seed 24301): a `changed` pair at `args[0].$error.sourceId`
+ * of two recoverable derivation errors with the same message and different
+ * derivations, where `context` holds, in the same step and of the same
+ * kind, the opposite pair (the engine's derivation on 1.35, 1.35's on the
+ * engine, that message) covered by a listed entry of op `changed`, and an
+ * extra console warning covered by a listed entry of op `extra`. A listed
+ * entry with `swapOf` of its own never counts.
+ */
+function swapped(
+  div: Divergence,
+  name: string,
+  d: Difference,
+  triggers: readonly string[] | undefined,
+  steps: ReadonlyMap<number, string> | undefined,
+  context: readonly Difference[],
+  entries: readonly Divergence[],
+): boolean {
+  const own = reportedError(d.record);
+  const theirs = reportedError(d.candidateRecord);
+  const derivationError = (e: ReturnType<typeof reportedError>) =>
+    e !== undefined &&
+    e.source === "derivation" &&
+    e.recoverable === true &&
+    typeof e.sourceId === "string" &&
+    typeof e.message === "string";
+  if (
+    d.op !== "changed" ||
+    d.path !== "args[0].$error.sourceId" ||
+    own === undefined ||
+    theirs === undefined ||
+    !derivationError(own) ||
+    !derivationError(theirs) ||
+    own.message !== theirs.message ||
+    own.sourceId === theirs.sourceId
+  ) {
+    return false;
+  }
+  const by = (x: Difference, op: Difference["op"]) =>
+    entries.some(
+      (e) =>
+        div.swapOf?.includes(e.id) === true &&
+        e.op === op &&
+        e.swapOf === undefined &&
+        covers(e, name, x, triggers, steps, context, entries),
+    );
+  const here = (x: Difference) =>
+    x !== d && x.engine === d.engine && x.step === d.step;
+  const opposite = context.some((x) => {
+    if (
+      !here(x) ||
+      x.op !== "changed" ||
+      x.stream !== d.stream ||
+      x.kind !== d.kind ||
+      x.path !== d.path
+    ) {
+      return false;
+    }
+    const a = reportedError(x.record);
+    const b = reportedError(x.candidateRecord);
+
+    return (
+      a !== undefined &&
+      b !== undefined &&
+      a.sourceId === theirs.sourceId &&
+      b.sourceId === own.sourceId &&
+      a.message === own.message &&
+      b.message === own.message &&
+      by(x, "changed")
+    );
+  });
+
+  return (
+    opposite &&
+    context.some(
+      (x) =>
+        here(x) &&
+        x.op === "extra" &&
+        x.stream === "console" &&
+        x.kind === "warn" &&
+        by(x, "extra"),
+    )
   );
 }
 
@@ -2522,6 +2761,89 @@ function derivationIdOf(e: Json | undefined): string | undefined {
 }
 
 /**
+ * Where each derivation of the reference trace became fresh (a compute) or
+ * stale (a thrown value, an error from it, or its registration), in trace
+ * order: what `markStale` and `markStaleLed` read.
+ */
+function staleTimeline(
+  reference: readonly TraceEntry[],
+): Map<string, [number, boolean][]> {
+  const timeline = new Map<string, [number, boolean][]>();
+  for (const [i, e] of reference.entries()) {
+    const ok =
+      e.k === "hook" && e.hook === "onDerivationCompute"
+        ? (e.args[0] as string)
+        : undefined;
+    const threw =
+      e.k === "notify" &&
+      e.value !== null &&
+      typeof e.value === "object" &&
+      "$throws" in (e.value as object)
+        ? e.id
+        : e.k === "hook" &&
+            e.hook === "onError" &&
+            (e.args[0] as { $error?: { source?: Json } })?.$error?.source ===
+              "derivation"
+          ? ((e.args[0] as { $error: { sourceId?: Json } }).$error.sourceId as
+              | string
+              | undefined)
+          : undefined;
+    // A compute counts at its observation, the record after its hook
+    // when there is one: the hook and the observation are one compute,
+    // so a missing observation is judged before both (PR seed 5).
+    const next = reference[i + 1];
+    const at =
+      ok !== undefined &&
+      next?.k === "observe" &&
+      (next.event as { type?: unknown; id?: unknown } | null)?.type ===
+        "derivation.compute" &&
+      (next.event as { id?: unknown }).id === ok
+        ? i + 1
+        : i;
+    // A derivation registered (again, after an unregister: deep seed 2,
+    // L12 gate run 5) is a new one: it has not computed since, so from
+    // its onDefinitionRegister it reads as never computed.
+    const registered =
+      e.k === "hook" &&
+      e.hook === "onDefinitionRegister" &&
+      e.args[0] === "derivation" &&
+      typeof e.args[1] === "string"
+        ? e.args[1]
+        : undefined;
+    for (const [who, fresh, where] of [
+      [ok, true, at],
+      [threw, false, i],
+      [registered, false, i],
+    ] as const) {
+      if (typeof who === "string") {
+        const list = timeline.get(who) ?? [];
+        list.push([where, fresh]);
+        timeline.set(who, list);
+      }
+    }
+  }
+
+  return timeline;
+}
+
+/** Whether `id` is fresh on the reference just before index `before`. */
+function freshBefore(
+  timeline: Map<string, [number, boolean][]>,
+  id: string,
+  before: number,
+): boolean {
+  let fresh = false;
+  for (const [i, f] of timeline.get(id) ?? []) {
+    if (i >= before) {
+      break;
+    }
+    fresh = f;
+  }
+
+  return fresh;
+}
+
+/**
  * Mark `Difference.stale` (L12 gate run 4, row (bx)'s re-tracked
  * derivation): a difference of a derivation's record whose derivation, on
  * the reference just before it (a missing or moved record: before its own
@@ -2540,72 +2862,102 @@ export function markStale(
     if (id === undefined) {
       continue;
     }
-    if (timeline === undefined) {
-      timeline = new Map();
-      for (const [i, e] of reference.entries()) {
-        const ok =
-          e.k === "hook" && e.hook === "onDerivationCompute"
-            ? (e.args[0] as string)
-            : undefined;
-        const threw =
-          e.k === "notify" &&
-          e.value !== null &&
-          typeof e.value === "object" &&
-          "$throws" in (e.value as object)
-            ? e.id
-            : e.k === "hook" &&
-                e.hook === "onError" &&
-                (e.args[0] as { $error?: { source?: Json } })?.$error
-                  ?.source === "derivation"
-              ? ((e.args[0] as { $error: { sourceId?: Json } }).$error
-                  .sourceId as string | undefined)
-              : undefined;
-        // A compute counts at its observation, the record after its hook
-        // when there is one: the hook and the observation are one compute,
-        // so a missing observation is judged before both (PR seed 5).
-        const next = reference[i + 1];
-        const at =
-          ok !== undefined &&
-          next?.k === "observe" &&
-          (next.event as { type?: unknown; id?: unknown } | null)?.type ===
-            "derivation.compute" &&
-          (next.event as { id?: unknown }).id === ok
-            ? i + 1
-            : i;
-        // A derivation registered (again, after an unregister: deep seed 2,
-        // L12 gate run 5) is a new one: it has not computed since, so from
-        // its onDefinitionRegister it reads as never computed.
-        const registered =
-          e.k === "hook" &&
-          e.hook === "onDefinitionRegister" &&
-          e.args[0] === "derivation" &&
-          typeof e.args[1] === "string"
-            ? e.args[1]
-            : undefined;
-        for (const [who, fresh, where] of [
-          [ok, true, at],
-          [threw, false, i],
-          [registered, false, i],
-        ] as const) {
-          if (typeof who === "string") {
-            const list = timeline.get(who) ?? [];
-            list.push([where, fresh]);
-            timeline.set(who, list);
-          }
-        }
-      }
-    }
+    timeline ??= staleTimeline(reference);
     const before =
       d.op === "extra" ? d.shared.reference + 1 : (d.at.reference as number);
-    let fresh = false;
-    for (const [i, f] of timeline.get(id) ?? []) {
-      if (i >= before) {
+    if (!freshBefore(timeline, id, before)) {
+      d.stale = true;
+    }
+  }
+
+  return differences;
+}
+
+/**
+ * Mark `Difference.staleLed` (the L13 gate's finish, row (bx)'s knock-on;
+ * deep seed 1, test 1,302): a watch that includes facts makes the engine
+ * read its snapshot again on a write of them, which computes, and so
+ * tracks again, a derivation that on 1.35 is stale (its last compute threw
+ * or it never computed). The next write of that derivation's facts then
+ * invalidates it on the engine and not on 1.35, and where the same batch
+ * also invalidates a derivation live on both, the engine's run of
+ * onDerivationInvalidate records opens with the stale one. The comparison
+ * pairs 1.35's record with the first of the engine's run. Marked, both or
+ * neither:
+ *
+ * 1. the `changed` difference at `args[0]` of an onDerivationInvalidate
+ *    pair whose engine id is a snapshot derivation stale on 1.35 just
+ *    before 1.35's record, and whose 1.35 id is one fresh there;
+ * 2. the `extra` difference of the engine's own invalidation of that 1.35
+ *    id, the first after the pair in the same run: nothing but
+ *    onDerivationInvalidate records lies between them on the engine, and
+ *    it is in the same step.
+ *
+ * So a pair with a derivation that is not stale on 1.35, a pair with no
+ * later invalidation of 1.35's derivation (the engine did not invalidate
+ * it), an extra of another id, and an extra with no such pair are never
+ * marked. Returns `differences`, marked in place. Self-tests:
+ * diff/self/l13-gate-run5.test.ts.
+ */
+export function markStaleLed(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  let timeline: Map<string, [number, boolean][]> | undefined;
+  const invalidated = (e: TraceEntry | undefined) =>
+    e !== undefined && e.k === "hook" && e.hook === "onDerivationInvalidate"
+      ? derivationIdOf(e as unknown as Json)
+      : undefined;
+  const isInvalidate = (e: TraceEntry | undefined) =>
+    e !== undefined && e.k === "hook" && e.hook === "onDerivationInvalidate";
+  for (const d of differences) {
+    const atRef = d.at.reference;
+    const atCand = d.at.candidate;
+    if (
+      d.op !== "changed" ||
+      d.stream !== "hook" ||
+      d.kind !== "onDerivationInvalidate" ||
+      d.path !== "args[0]" ||
+      atRef === undefined ||
+      atCand === undefined
+    ) {
+      continue;
+    }
+    const live = invalidated(reference[atRef]);
+    const led = invalidated(candidate[atCand]);
+    if (live === undefined || led === undefined || live === led) {
+      continue;
+    }
+    timeline ??= staleTimeline(reference);
+    if (
+      freshBefore(timeline, led, atRef) ||
+      !freshBefore(timeline, live, atRef)
+    ) {
+      continue;
+    }
+    let tail: number | undefined;
+    for (let i = atCand + 1; isInvalidate(candidate[i]); i++) {
+      if (invalidated(candidate[i]) === live) {
+        tail = i;
         break;
       }
-      fresh = f;
     }
-    if (!fresh) {
-      d.stale = true;
+    const extra =
+      tail === undefined
+        ? undefined
+        : differences.find(
+            (x) =>
+              x.op === "extra" &&
+              x.engine === d.engine &&
+              x.stream === "hook" &&
+              x.kind === "onDerivationInvalidate" &&
+              x.step === d.step &&
+              x.at.candidate === tail,
+          );
+    if (extra !== undefined) {
+      d.staleLed = true;
+      extra.staleLed = true;
     }
   }
 
@@ -3143,6 +3495,180 @@ export function markMispaired(
   return differences;
 }
 
+/** The hooks an error is reported to plugins by (row (cg), `markReportedTwice`). */
+const REPORT_HOOKS = ["onError", "onErrorRecovery"];
+
+/** `v` as text with every object's keys in order: equal records, equal text. */
+function canonical(v: Json | undefined): string {
+  return JSON.stringify(v, (_key, value) =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.entries(value as Record<string, Json>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : value,
+  );
+}
+
+/**
+ * How many times each error report (`REPORT_HOOKS`) is in each step and
+ * phase of `trace`, by `<segment>|<the record's text>` (`canonical`;
+ * segments as `lifecycleOf` files them).
+ */
+function reportCounts(trace: TraceEntry[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let step = -1;
+  let phase: "setup" | "sync" | "async" = "setup";
+  for (const e of trace) {
+    if (e.k === "step") {
+      step = e.i;
+      phase = "sync";
+      continue;
+    }
+    if (e.k === "async") {
+      phase = "async";
+      continue;
+    }
+    if (e.k === "hook" && REPORT_HOOKS.includes(e.hook)) {
+      const key = `${segmentRank(step, phase)}|${canonical(e as unknown as Json)}`;
+      out.set(key, (out.get(key) ?? 0) + 1);
+    }
+  }
+
+  return out;
+}
+
+/** Each trace's `reportCounts`, counted once (`reportedTwiceForm`). */
+const REPORT_COUNTS = new WeakMap<TraceEntry[], Map<string, number>>();
+
+/**
+ * Row (cg) (the L13 gate's run 2; the owner's "Approve 2.0's: report once
+ * (Recommended)", 2026-11-28): when a batched resolver that returns
+ * per-item results fails under the "throw" strategy, 1.35 reports the same
+ * error to plugins twice (onError and onErrorRecovery, two times each) and
+ * 2.0 once. Each difference of `differences` (one engine's) that is in
+ * that form, with, for a pair, 1.35's unpaired record the pair stands for
+ * (null for the direct form).
+ *
+ * The direct form: an error report the engine lacks (op `missing`) that is
+ * a dropped repeat (`Difference.repeat`) and that 1.35 made, in its step
+ * and phase, exactly twice as often as the engine (`reportCounts`): each
+ * failure reported twice, never a third time, never a report the engine
+ * lacks outright.
+ *
+ * The pairing form: the alignment pairs a step and phase's reports by
+ * kind, in order, so where another error follows on both engines, 1.35's
+ * second report pairs with the engine's report of that next error and
+ * shows as op `changed`, and 1.35's own report of the next error is left
+ * unpaired. A pair is in the form only when (1) 1.35's record of it is
+ * such a doubled report (made twice as often as the engine made it, the
+ * engine at least once), (2) the engine's record is another record, and
+ * (3) the engine's record equals 1.35's own record that the comparison
+ * left unpaired (op `missing`) in the same stream, kind, step and phase,
+ * under the comparison's own normalisation (`sameAsCompared`), as
+ * `mispairedForm` asks of a cancel: had the alignment paired the engine's
+ * record with that record instead, it would have shown no difference. A
+ * kind and a count alone never decide. Each unpaired record stands for
+ * one pair only.
+ *
+ * Whether the doubled report is a batch run's, under "throw", is not
+ * decided here: the entry's triggers and bound decide that.
+ */
+export function reportedTwiceForm(
+  differences: Difference[],
+  reference: TraceEntry[],
+  candidate: TraceEntry[],
+): Map<Difference, Difference | null> {
+  const form = new Map<Difference, Difference | null>();
+  if (
+    !differences.some(
+      (d) => d.stream === "hook" && REPORT_HOOKS.includes(d.kind),
+    )
+  ) {
+    return form;
+  }
+  const counted = (trace: TraceEntry[]) => {
+    const have = REPORT_COUNTS.get(trace) ?? reportCounts(trace);
+    REPORT_COUNTS.set(trace, have);
+
+    return have;
+  };
+  const doubled = (d: Difference, record: Json | undefined) => {
+    if (record === undefined) {
+      return false;
+    }
+    const key = `${segmentRank(d.step, d.phase)}|${canonical(record)}`;
+    const theirs = counted(candidate).get(key) ?? 0;
+
+    return theirs >= 1 && (counted(reference).get(key) ?? 0) === 2 * theirs;
+  };
+  const pairs = new Map<string, Difference | null>();
+  const taken = new Set<Difference>();
+  for (const d of differences) {
+    if (d.stream !== "hook" || !REPORT_HOOKS.includes(d.kind)) {
+      continue;
+    }
+    if (d.op === "missing") {
+      if (d.repeat === true && doubled(d, d.reference)) {
+        form.set(d, null);
+      }
+      continue;
+    }
+    if (
+      d.op !== "changed" ||
+      !doubled(d, d.record) ||
+      sameAsCompared(d.record, d.candidateRecord)
+    ) {
+      continue;
+    }
+    const pair = `${d.engine}|${d.at.reference}|${d.at.candidate}`;
+    let own = pairs.get(pair);
+    if (own === undefined) {
+      own =
+        differences.find(
+          (m) =>
+            m.op === "missing" &&
+            !taken.has(m) &&
+            m.engine === d.engine &&
+            m.stream === d.stream &&
+            m.kind === d.kind &&
+            m.step === d.step &&
+            m.phase === d.phase &&
+            sameAsCompared(m.reference, d.candidateRecord),
+        ) ?? null;
+      pairs.set(pair, own);
+      if (own !== null) {
+        taken.add(own);
+      }
+    }
+    if (own !== null) {
+      form.set(d, own);
+    }
+  }
+
+  return form;
+}
+
+/**
+ * Mark `Difference.reportedTwice` (row (cg)) on every difference in the
+ * form (`reportedTwiceForm`): the report 1.35 made again, and a pair that
+ * took the engine's next report. 1.35's own record a pair left unpaired is
+ * not marked: no row (cg) entry covers it. Returns `differences` (one
+ * engine's), marked in place.
+ */
+export function markReportedTwice(
+  differences: Difference[],
+  reference: TraceEntry[],
+  candidate: TraceEntry[],
+): Difference[] {
+  for (const d of reportedTwiceForm(differences, reference, candidate).keys()) {
+    d.reportedTwice = true;
+  }
+
+  return differences;
+}
+
 /**
  * Mark `Difference.afterCancel` (L12 gate run 5, the further cancels 1.35
  * reports for a batch run whose outcome and one cancel both engines
@@ -3299,6 +3825,908 @@ export function markAfterCancel(
   return differences;
 }
 
+/** One step of a trace: its number, its op (`stepOps`) and its records' span. */
+interface StepSpan {
+  i: number;
+  op: string | undefined;
+  from: number;
+  to: number;
+}
+
+/** A closed changeset, by the snapshot ids at its `begin` and its `end`, and where its `begin` step starts. */
+interface ClosedChangeset {
+  start: number;
+  end: number;
+  beganAt: number;
+}
+
+/** What `markAcrossChangeset` reads of one trace, found once. */
+interface HistoryView {
+  spans: StepSpan[];
+  changesets: ClosedChangeset[];
+}
+
+/** The snapshot ids and index of a step's first history record (the fuzz's history listener) from `from` on. */
+function historyAt(
+  trace: readonly TraceEntry[],
+  from: number,
+  to: number,
+): { ids: number[]; index: number } | undefined {
+  for (let i = from; i < to; i++) {
+    const e = trace[i] as TraceEntry;
+    const data = e.k === "external" ? e.data : undefined;
+    if (Array.isArray(data) && data[0] === "history") {
+      const h = data[1] as { ids?: Json; index?: Json } | null;
+      if (
+        h !== null &&
+        typeof h === "object" &&
+        Array.isArray(h.ids) &&
+        h.ids.every((x) => typeof x === "number") &&
+        typeof h.index === "number"
+      ) {
+        return { ids: h.ids as number[], index: h.index };
+      }
+
+      return undefined;
+    }
+  }
+
+  return undefined;
+}
+
+function historyView(trace: readonly TraceEntry[]): HistoryView {
+  const ops = stepOps(trace as TraceEntry[]);
+  const spans: StepSpan[] = [];
+  for (const [at, e] of trace.entries()) {
+    if (e.k === "step") {
+      const last = spans[spans.length - 1];
+      if (last) {
+        last.to = at;
+      }
+      spans.push({ i: e.i, op: ops.get(e.i), from: at, to: trace.length });
+    }
+  }
+  const changesets: ClosedChangeset[] = [];
+  let open: { start: number | undefined; beganAt: number } | undefined;
+  for (const span of spans) {
+    if (span.op !== "begin" && span.op !== "end") {
+      continue;
+    }
+    const h = historyAt(trace, span.from, span.to);
+    const id = h?.ids[h.index];
+    if (span.op === "begin") {
+      open = { start: id, beganAt: span.from };
+    } else {
+      if (open?.start !== undefined && id !== undefined && id > open.start) {
+        changesets.push({ start: open.start, end: id, beganAt: open.beganAt });
+      }
+      open = undefined;
+    }
+  }
+
+  return { spans, changesets };
+}
+
+/** A restore's batch: an onFactsBatch whose every change has origin "restore". */
+function restoreChanges(
+  e: TraceEntry | undefined,
+): { key: string; type: Json; value: Json }[] | undefined {
+  if (e?.k !== "hook" || e.hook !== "onFactsBatch") {
+    return undefined;
+  }
+  const changes = e.args[0];
+  if (!Array.isArray(changes) || changes.length === 0) {
+    return undefined;
+  }
+  for (const c of changes) {
+    const r = c as Record<string, Json> | null;
+    if (
+      r === null ||
+      typeof r !== "object" ||
+      typeof r.key !== "string" ||
+      r.origin !== "restore"
+    ) {
+      return undefined;
+    }
+  }
+
+  return changes as { key: string; type: Json; value: Json }[];
+}
+
+/** The facts a trace's fact records (onFactsBatch, onFactSet, onFactDelete) leave, from its start up to (not including) record `end`, as JSON text by key. */
+function factsBefore(
+  trace: readonly TraceEntry[],
+  end: number,
+): Map<string, string> {
+  const facts = new Map<string, string>();
+  for (let i = 0; i < end; i++) {
+    const e = trace[i] as TraceEntry;
+    // A write outside a batch reports onFactSet (key, value, prev) or
+    // onFactDelete (key, prev), and no onFactsBatch (deep seed 24301's
+    // second case, the L13 gate's run 3).
+    if (e.k === "hook" && typeof e.args[0] === "string") {
+      if (e.hook === "onFactSet") {
+        facts.set(e.args[0], JSON.stringify(e.args[1]));
+      } else if (e.hook === "onFactDelete") {
+        facts.delete(e.args[0]);
+      }
+    }
+    if (e.k !== "hook" || e.hook !== "onFactsBatch") {
+      continue;
+    }
+    for (const c of (Array.isArray(e.args[0]) ? e.args[0] : []) as Record<
+      string,
+      Json
+    >[]) {
+      if (c === null || typeof c !== "object" || typeof c.key !== "string") {
+        continue;
+      }
+      if (c.type === "set") {
+        facts.set(c.key, JSON.stringify(c.value));
+      } else {
+        facts.delete(c.key);
+      }
+    }
+  }
+
+  return facts;
+}
+
+/**
+ * The `back` of one trace that restore record `at` belongs to: the step is
+ * a `back` with exactly one onHistoryNavigate and a history record after
+ * it, and the ids it went from and to.
+ */
+function backOf(
+  trace: readonly TraceEntry[],
+  view: HistoryView,
+  at: number,
+):
+  | {
+      step: number;
+      from: number;
+      fromId: number;
+      toId: number;
+      to: number;
+      ids: number[];
+      steps: number | undefined;
+    }
+  | undefined {
+  const span = view.spans.find((s) => s.from < at && at < s.to);
+  if (span?.op !== "back") {
+    return undefined;
+  }
+  let nav: number | undefined;
+  for (let i = span.from; i < span.to; i++) {
+    const e = trace[i] as TraceEntry;
+    if (e.k === "hook" && e.hook === "onHistoryNavigate") {
+      if (nav !== undefined) {
+        return undefined;
+      }
+      nav = i;
+    }
+  }
+  if (nav === undefined) {
+    return undefined;
+  }
+  const [from, to] = (trace[nav] as { args: Json[] }).args;
+  const h = historyAt(trace, nav + 1, span.to);
+  if (
+    h === undefined ||
+    typeof from !== "number" ||
+    typeof to !== "number" ||
+    h.index !== to
+  ) {
+    return undefined;
+  }
+  const fromId = h.ids[from];
+  const toId = h.ids[to];
+
+  return fromId === undefined || toId === undefined
+    ? undefined
+    : {
+        step: span.i,
+        from,
+        fromId,
+        toId,
+        to,
+        ids: h.ids,
+        steps: backSteps(trace[span.from]),
+      };
+}
+
+/** How many steps a `back` step asks for, from its step record's label (the fuzz step as JSON); undefined when it does not say. */
+function backSteps(e: TraceEntry | undefined): number | undefined {
+  const step = e?.k === "step" ? (e.step as { label?: Json } | null) : null;
+  if (typeof step?.label !== "string") {
+    return undefined;
+  }
+  try {
+    const parsed = JSON.parse(step.label) as { op?: Json; steps?: Json } | null;
+
+    return parsed !== null &&
+      typeof parsed === "object" &&
+      parsed.op === "back" &&
+      typeof parsed.steps === "number" &&
+      Number.isInteger(parsed.steps)
+      ? parsed.steps
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The facts of the last snapshot with `id` a trace took before record `end` (onSnapshot), as JSON text by key. */
+function snapshotFacts(
+  trace: readonly TraceEntry[],
+  id: number,
+  end: number,
+): Map<string, string> | undefined {
+  for (let i = end - 1; i >= 0; i--) {
+    const e = trace[i] as TraceEntry;
+    if (e.k !== "hook" || e.hook !== "onSnapshot") {
+      continue;
+    }
+    const snapshot = e.args[0] as { id?: Json; facts?: Json } | null;
+    if (snapshot === null || typeof snapshot !== "object") {
+      continue;
+    }
+    if (snapshot.id === id) {
+      const facts = snapshot.facts;
+
+      return facts !== null &&
+        facts !== undefined &&
+        typeof facts === "object" &&
+        !Array.isArray(facts)
+        ? new Map(
+            Object.entries(facts as Record<string, Json>).map(([k, v]) => [
+              k,
+              JSON.stringify(v),
+            ]),
+          )
+        : undefined;
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Mark `Difference.acrossChangeset` (the L13 gate's run 3, row (be); deep
+ * seed 24301): a `changed` difference of a restore's onFactsBatch (every
+ * change of both records has origin "restore") where
+ *
+ * 1. both records are in the same `back` step, each engine navigates once
+ *    in it, from the same index;
+ * 2. a changeset closed before it, the same on both engines by the
+ *    snapshot ids at its `begin` and `end` (the fuzz's history listener
+ *    records them), and the `back` crosses it: it starts at or past the
+ *    changeset's end, 1.35 lands inside the changeset (past its start,
+ *    before its end) and the engine lands where the step's `steps` put it
+ *    with each step taken in turn and a closed changeset as one step
+ *    (`landing`; review fix 1): on the changeset's start when the
+ *    changeset takes the last step, before it when steps are left. An
+ *    engine that stops on the start with steps left is not marked;
+ * 3. the facts the engine's restore leaves equal the facts it held at the
+ *    index it lands on: on the changeset's start, the facts it held when
+ *    the changeset began, read from the engine's own fact records
+ *    (onFactsBatch, onFactSet, onFactDelete); before the start, the
+ *    snapshot it took at that index (its onSnapshot record). Every fact
+ *    held there has that value again, and the restore writes no other
+ *    fact. So an engine that lands on the right index with a wrong fact
+ *    still fails.
+ *
+ * A `back` with no changeset, one that does not cross it, a `forward` or a
+ * `goTo` is never marked. Returns `differences`, marked in place.
+ * Self-tests: diff/self/l13-gate-run3.test.ts.
+ */
+export function markAcrossChangeset(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  let views: [HistoryView, HistoryView] | undefined;
+  const judged = new Map<string, "across" | "fromEnd" | undefined>();
+  for (const d of differences) {
+    if (
+      d.op !== "changed" ||
+      d.stream !== "hook" ||
+      d.kind !== "onFactsBatch" ||
+      d.at.reference === undefined ||
+      d.at.candidate === undefined
+    ) {
+      continue;
+    }
+    const key = `${d.at.reference}|${d.at.candidate}`;
+    if (!judged.has(key)) {
+      views ??= [historyView(reference), historyView(candidate)];
+      judged.set(
+        key,
+        acrossChangeset(
+          reference,
+          candidate,
+          views,
+          d.at.reference,
+          d.at.candidate,
+        ),
+      );
+    }
+    const form = judged.get(key);
+    if (form === "across") {
+      d.acrossChangeset = true;
+    } else if (form === "fromEnd") {
+      d.fromChangesetEnd = true;
+    }
+  }
+
+  return differences;
+}
+
+function acrossChangeset(
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+  [ref, cand]: [HistoryView, HistoryView],
+  r: number,
+  c: number,
+): "across" | "fromEnd" | undefined {
+  const restored = restoreChanges(candidate[c]);
+  if (restoreChanges(reference[r]) === undefined || restored === undefined) {
+    return undefined;
+  }
+  const theirs = backOf(reference, ref, r);
+  const ours = backOf(candidate, cand, c);
+  if (
+    theirs === undefined ||
+    ours === undefined ||
+    theirs.step !== ours.step ||
+    theirs.from !== ours.from ||
+    theirs.fromId !== ours.fromId
+  ) {
+    return undefined;
+  }
+  for (const set of cand.changesets) {
+    if (
+      set.beganAt >= c ||
+      !ref.changesets.some(
+        (x) => x.start === set.start && x.end === set.end && x.beganAt < r,
+      )
+    ) {
+      continue;
+    }
+    // The second form (the L13 gate's run 4, deep seed 24301): a `back` of
+    // n steps, two or more, from the changeset's own end. 1.35 lands on its
+    // start and stays; the engine takes the changeset as one step and the
+    // other n - 1 before it (to the first snapshot at most). The facts the
+    // engine's restore leaves must equal the snapshot it took at the index
+    // it lands on, and the restore writes no fact that snapshot lacks.
+    const startAt = ours.ids.indexOf(set.start);
+    if (
+      ours.fromId === set.end &&
+      theirs.toId === set.start &&
+      ours.steps !== undefined &&
+      ours.steps >= 2 &&
+      ours.steps === theirs.steps &&
+      startAt > 0 &&
+      ours.to === Math.max(0, startAt - (ours.steps - 1))
+    ) {
+      const snapshot = snapshotFacts(candidate, ours.toId, c);
+      const after = factsBefore(candidate, c + 1);
+      if (
+        snapshot !== undefined &&
+        snapshot.size > 0 &&
+        [...snapshot].every(([k, v]) => after.get(k) === v) &&
+        restored.every((x) => x.type === "set" && snapshot.has(x.key))
+      ) {
+        return "fromEnd";
+      }
+      continue;
+    }
+    // Where the engine must land (review fix 1): each of the `back`'s steps
+    // taken in turn, a closed changeset as one of them, so the steps left
+    // after this changeset's start go on before it. An engine that stops
+    // on the start with steps left is not this form.
+    const expected = landing(
+      ours.ids,
+      ours.from,
+      ours.steps ?? 1,
+      cand.changesets.filter((x) => x.beganAt < c),
+    );
+    if (
+      ours.fromId < set.end ||
+      expected === undefined ||
+      startAt < 0 ||
+      expected > startAt ||
+      ours.to !== expected ||
+      (ours.steps ?? 1) !== (theirs.steps ?? 1) ||
+      theirs.toId <= set.start ||
+      theirs.toId >= set.end
+    ) {
+      continue;
+    }
+    // The facts the restore must leave: on the changeset's start, the facts
+    // when the changeset began; before it, the snapshot the engine took at
+    // the index it lands on (as the second form reads it).
+    const held =
+      ours.toId === set.start
+        ? factsBefore(candidate, set.beganAt)
+        : snapshotFacts(candidate, ours.toId, c);
+    const after = factsBefore(candidate, c + 1);
+    if (
+      held !== undefined &&
+      held.size > 0 &&
+      [...held].every(([k, v]) => after.get(k) === v) &&
+      restored.every((x) => x.type === "set" && held.has(x.key))
+    ) {
+      return "across";
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * The index a `back` of `steps` from index `from` lands on when each step
+ * is taken in turn and a closed changeset counts as one step (row (be);
+ * core-next pin l8-history-rows-ba-bc-be): from a changeset's end, a step
+ * goes to its start; any other step goes one index back; index 0 is the
+ * floor. Undefined when a step would start strictly inside a changeset, or
+ * a changeset's start is no longer among `ids`.
+ */
+function landing(
+  ids: readonly number[],
+  from: number,
+  steps: number,
+  sets: readonly ClosedChangeset[],
+): number | undefined {
+  let at = from;
+  for (let n = 0; n < steps && at > 0; n++) {
+    const id = ids[at];
+    if (id === undefined) {
+      return undefined;
+    }
+    const closed = sets.find((x) => x.end === id);
+    if (closed !== undefined) {
+      const start = ids.indexOf(closed.start);
+      if (start < 0 || start >= at) {
+        return undefined;
+      }
+      at = start;
+    } else if (sets.some((x) => x.start < id && id < x.end)) {
+      return undefined;
+    } else {
+      at -= 1;
+    }
+  }
+
+  return at;
+}
+
+/** Whether a resolver's record tag (`a.r0`, an external record's) and a resolver id (`a::r0`, or `r0` in a case of one module) name the same resolver. */
+function tagNames(tag: string, id: string): boolean {
+  return id.includes("::")
+    ? id.replace("::", ".") === tag
+    : tag.endsWith(`.${id}`);
+}
+
+/** An external record of a resolver's run: `[what, tag, attempt]` ("start", "wrote", "aborted"). */
+function runRecord(
+  e: TraceEntry | undefined,
+): { what: string; tag: string; attempt: number } | undefined {
+  const data = e?.k === "external" ? e.data : undefined;
+
+  return Array.isArray(data) &&
+    data.length === 3 &&
+    typeof data[0] === "string" &&
+    typeof data[1] === "string" &&
+    LIKE.resolverTag?.(data[1]) === true &&
+    typeof data[2] === "number"
+    ? { what: data[0], tag: data[1], attempt: data[2] }
+    : undefined;
+}
+
+/** The resolver a hook or observe record of a finished run names: onResolverComplete, resolver.complete, onRequirementMet or requirement.met. */
+function completedResolver(e: TraceEntry | undefined): string | undefined {
+  let named: Json | undefined;
+  if (e?.k === "hook") {
+    named =
+      e.hook === "onResolverComplete"
+        ? e.args[0]
+        : e.hook === "onRequirementMet"
+          ? e.args[1]
+          : undefined;
+  } else if (e?.k === "observe") {
+    const event = e.event as Record<string, Json> | null;
+    named =
+      event?.type === "resolver.complete"
+        ? event.resolver
+        : event?.type === "requirement.met"
+          ? event.byResolver
+          : undefined;
+  }
+
+  return typeof named === "string" ? named : undefined;
+}
+
+/** Whether record `e` is hook `hook` naming, first, the resolver of `tag`. */
+function hookOf(e: TraceEntry | undefined, hook: string, tag: string): boolean {
+  return (
+    e?.k === "hook" &&
+    e.hook === hook &&
+    typeof e.args[0] === "string" &&
+    tagNames(tag, e.args[0])
+  );
+}
+
+const FACT_WRITE_HOOKS: readonly string[] = [
+  "onFactSet",
+  "onFactsBatch",
+  "onFactDelete",
+];
+
+/**
+ * Mark `Difference.afterRetryWrite` (the L13 gate's run 4, GATE-1 row a's
+ * knock-on; deep seed 1): a `missing` completion record of a resolver's
+ * run, one 1.35 made and the engine lacks ("wrote", onResolverComplete,
+ * resolver.complete, onRequirementMet or requirement.met), where
+ *
+ * 1. the record is of run `m` of resolver X on 1.35: its "wrote" record
+ *    says so, and for the others the nearest record of X's runs before it
+ *    on 1.35 is that "wrote";
+ * 2. the engine never reports run `m`'s write, and in the difference's own
+ *    step it cancels X (onResolverCancel) while run `m` is the last it
+ *    started;
+ * 3. that cancel is in the pass right after another resolver's write: going
+ *    back from the cancel, one onReconcileStart, no onReconcileEnd and no
+ *    fact record (onFactSet, onFactsBatch, onFactDelete) come before the
+ *    nearest "wrote", which is of run `n` of a resolver R other than X;
+ * 4. run `n` of R is row a's re-dispatch: `n` is 2 or more, the engine
+ *    started it after it reported R's failure (onResolverError), and 1.35,
+ *    which reports that failure too, never starts run `n`.
+ *
+ * So a completion the engine lacks with no cancel, with a cancel a step's
+ * own write or 1.35's own run caused, or of a run the engine did finish, is
+ * never marked. The case's boundary ("retry") is the entry's `when`.
+ * Returns `differences`, marked in place. Self-tests:
+ * diff/self/l13-gate-run4.test.ts.
+ */
+export function markAfterRetryWrite(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  const judged = new Map<string, boolean>();
+  for (const d of differences) {
+    if (d.op !== "missing" || d.at.reference === undefined) {
+      continue;
+    }
+    const at = d.at.reference;
+    const record = reference[at];
+    let run = runRecord(record);
+    if (run === undefined) {
+      const id = completedResolver(record);
+      if (id === undefined) {
+        continue;
+      }
+      for (let i = at - 1; i >= 0 && run === undefined; i--) {
+        const x = runRecord(reference[i]);
+        if (x !== undefined && tagNames(x.tag, id)) {
+          run = x;
+        }
+      }
+    }
+    if (run === undefined || run.what !== "wrote") {
+      continue;
+    }
+    const key = `${run.tag}|${run.attempt}|${d.step}`;
+    let ok = judged.get(key);
+    if (ok === undefined) {
+      ok = canceledByRetryWrite(
+        reference,
+        candidate,
+        run.tag,
+        run.attempt,
+        d.step,
+      );
+      judged.set(key, ok);
+    }
+    if (ok) {
+      d.afterRetryWrite = true;
+    }
+  }
+
+  return differences;
+}
+
+function canceledByRetryWrite(
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+  tag: string,
+  attempt: number,
+  step: number,
+): boolean {
+  const is = (
+    e: TraceEntry | undefined,
+    what: string,
+    t: string,
+    n: number,
+  ) => {
+    const x = runRecord(e);
+
+    return x?.what === what && x.tag === t && x.attempt === n;
+  };
+  if (candidate.some((e) => is(e, "wrote", tag, attempt))) {
+    return false;
+  }
+  const from = candidate.findIndex((e) => e.k === "step" && e.i === step);
+  if (from === -1) {
+    return false;
+  }
+  for (let k = from + 1; k < candidate.length; k++) {
+    const e = candidate[k] as TraceEntry;
+    if (e.k === "step") {
+      break;
+    }
+    if (!hookOf(e, "onResolverCancel", tag)) {
+      continue;
+    }
+    // The run in flight: the last the engine started of this resolver.
+    let started: number | undefined;
+    for (let i = k - 1; i >= 0 && started === undefined; i--) {
+      const x = runRecord(candidate[i]);
+      if (x?.what === "start" && x.tag === tag) {
+        started = x.attempt;
+      }
+    }
+    if (started !== attempt) {
+      continue;
+    }
+    // The write the cancelling pass follows.
+    let wrote: { tag: string; attempt: number; at: number } | undefined;
+    let passes = 0;
+    for (let i = k - 1; i >= 0; i--) {
+      const x = candidate[i] as TraceEntry;
+      if (x.k === "step") {
+        break;
+      }
+      if (x.k === "hook" && x.hook === "onReconcileStart") {
+        passes++;
+      } else if (
+        x.k === "hook" &&
+        (x.hook === "onReconcileEnd" || FACT_WRITE_HOOKS.includes(x.hook))
+      ) {
+        break;
+      }
+      const w = runRecord(x);
+      if (w?.what === "wrote") {
+        wrote = { tag: w.tag, attempt: w.attempt, at: i };
+        break;
+      }
+    }
+    if (
+      wrote === undefined ||
+      passes !== 1 ||
+      wrote.tag === tag ||
+      wrote.attempt < 2
+    ) {
+      continue;
+    }
+    const retried = wrote;
+    // Row a's re-dispatch: started by the engine alone, after the failure
+    // both engines reported.
+    let startedAt = -1;
+    for (let i = retried.at - 1; i >= 0 && startedAt === -1; i--) {
+      if (is(candidate[i], "start", retried.tag, retried.attempt)) {
+        startedAt = i;
+      }
+    }
+    if (
+      startedAt !== -1 &&
+      candidate
+        .slice(0, startedAt)
+        .some((x) => hookOf(x, "onResolverError", retried.tag)) &&
+      reference.some((x) => hookOf(x, "onResolverError", retried.tag)) &&
+      !reference.some((x) => is(x, "start", retried.tag, retried.attempt))
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/** A compute record's derivation id: an onDerivationCompute hook's or a derivation.compute observation's. */
+function computeIdOf(e: Json | undefined): string | undefined {
+  const r = e as Record<string, Json> | null | undefined;
+  if (r === null || typeof r !== "object") {
+    return undefined;
+  }
+  const id =
+    r.k === "hook" && r.hook === "onDerivationCompute"
+      ? (r.args as Json[] | undefined)?.[0]
+      : r.k === "observe" &&
+          (r.event as Record<string, Json> | null)?.type ===
+            "derivation.compute"
+        ? (r.event as Record<string, Json>).id
+        : undefined;
+
+  return typeof id === "string" ? id : undefined;
+}
+
+/** The derivation a record names, of any id: a compute, an invalidation, another derivation observation or a notify. */
+function namedDerivationOf(e: Json | undefined): string | undefined {
+  const r = e as Record<string, Json> | null | undefined;
+  if (r === null || typeof r !== "object" || Array.isArray(r)) {
+    return undefined;
+  }
+  const event = r.event as Record<string, Json> | null | undefined;
+  const id =
+    r.k === "hook" &&
+    typeof r.hook === "string" &&
+    r.hook.startsWith("onDerivation")
+      ? (r.args as Json[] | undefined)?.[0]
+      : r.k === "observe" &&
+          typeof event?.type === "string" &&
+          event.type.startsWith("derivation.")
+        ? event.id
+        : r.k === "notify"
+          ? r.id
+          : undefined;
+
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * Row (bx)'s knock-on, a compute one or more steps earlier (the L13 gate's
+ * run 3; deep seeds 1 and 2): for a compute record 1.35 made and the engine
+ * lacks in step N, which no `by` entry files as a move, the engine's
+ * unpaired extra computes of the same stream and kind in steps N - 1 and
+ * before, nearest first, that are in the form
+ * `Difference.beforeRead` names:
+ *
+ * 1. the engine's record equals 1.35's as compared (`sameAsCompared`): the
+ *    same derivation, the same value and, on the hook, the same
+ *    dependencies;
+ * 2. 1.35 makes no compute of that derivation, in that stream, after the
+ *    last record both engines share before the engine's compute and before
+ *    its own record: 1.35's record is its next compute of it, the read that
+ *    found it stale, so the engine's compute is no later than that read and
+ *    never moves past it;
+ * 3. no other record of that derivation (a compute, an invalidation or a
+ *    notify) differs from the engine's step to 1.35's, but the same move
+ *    in the twin stream (the hook and the observation are one compute): one
+ *    extra in the engine's step and one missing in 1.35's.
+ *
+ * Whether a signed entry covers the move (its triggers, `same`, bound) is
+ * `fileMoves`'s question. Self-tests: diff/self/l13-gate-run3.test.ts.
+ */
+class EarlyComputes {
+  private readonly extras = new Map<string, Difference[]>();
+  private named: Map<string, Difference[]> | undefined;
+
+  constructor(
+    private readonly differences: readonly Difference[],
+    private readonly reference: readonly TraceEntry[],
+  ) {
+    for (const d of differences) {
+      if (d.op === "extra" && computeIdOf(d.candidate) !== undefined) {
+        const key = `${d.engine}\u0000${d.stream}\u0000${d.kind}`;
+        const list = this.extras.get(key);
+        if (list) {
+          list.push(d);
+        } else {
+          this.extras.set(key, [d]);
+        }
+      }
+    }
+  }
+
+  /** The differences that name derivation `id`, in order. */
+  private of(id: string): readonly Difference[] {
+    if (this.named === undefined) {
+      this.named = new Map();
+      for (const d of this.differences) {
+        const ids = new Set(
+          [d.reference, d.candidate, d.record, d.candidateRecord]
+            .map(namedDerivationOf)
+            .filter((x): x is string => x !== undefined),
+        );
+        for (const x of ids) {
+          const list = this.named.get(x);
+          if (list) {
+            list.push(d);
+          } else {
+            this.named.set(x, [d]);
+          }
+        }
+      }
+    }
+
+    return this.named.get(id) ?? [];
+  }
+
+  *before(
+    m: Difference,
+    taken: ReadonlySet<Difference>,
+  ): Generator<Difference> {
+    const id = computeIdOf(m.reference);
+    if (m.op !== "missing" || id === undefined) {
+      return;
+    }
+    const list =
+      this.extras.get(`${m.engine}\u0000${m.stream}\u0000${m.kind}`) ?? [];
+    // The extras are in the engine's order, so their steps never fall: the
+    // last one at or before step N - 1, by halving.
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((list[mid] as Difference).step <= m.step - 1) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    let scanned = 0;
+    for (let i = lo - 1; i >= 0; i--) {
+      const e = list[i] as Difference;
+      if (taken.has(e)) {
+        continue;
+      }
+      if (++scanned > MOVE_SCAN) {
+        return;
+      }
+      if (this.inForm(m, e, id)) {
+        yield e;
+      }
+    }
+  }
+
+  private inForm(m: Difference, e: Difference, id: string): boolean {
+    if (!sameAsCompared(m.reference, e.candidate)) {
+      return false;
+    }
+    for (let i = e.shared.reference + 1; i < (m.at.reference as number); i++) {
+      const r = this.reference[i] as TraceEntry;
+      if (r.k === m.stream && computeIdOf(r as Json) === id) {
+        return false;
+      }
+    }
+    let twinExtra = 0;
+    let twinMissing = 0;
+    for (const o of this.of(id)) {
+      if (o === m || o === e || o.engine !== m.engine) {
+        continue;
+      }
+      if (o.step < e.step || o.step > m.step) {
+        continue;
+      }
+      const twin = o.stream !== m.stream;
+      if (
+        twin &&
+        o.op === "extra" &&
+        o.step === e.step &&
+        computeIdOf(o.candidate) === id &&
+        ++twinExtra === 1
+      ) {
+        continue;
+      }
+      if (
+        twin &&
+        o.op === "missing" &&
+        o.step === m.step &&
+        computeIdOf(o.reference) === id &&
+        ++twinMissing === 1
+      ) {
+        continue;
+      }
+
+      return false;
+    }
+
+    return true;
+  }
+}
+
 /** How many unpaired extras of a step `fileMoves` tries for one missing record. */
 export const MOVE_SCAN = 32;
 
@@ -3321,11 +4749,18 @@ export function fileMoves(
   divergences: Divergence[],
   triggers?: readonly string[],
   steps?: ReadonlyMap<number, string>,
+  reference?: readonly TraceEntry[],
 ): Difference[] {
   const movers = divergences.filter((div) => div.op === "moved");
   if (movers.length === 0) {
     return differences;
   }
+  // The L13 gate's run 3: a compute one or more steps earlier, before
+  // 1.35's next read (`beforeRead`). Only with 1.35's trace to read.
+  const early =
+    reference !== undefined && movers.some((div) => div.beforeRead === true)
+      ? new EarlyComputes(differences, reference)
+      : undefined;
   const taken = new Set<Difference>();
   const filed = new Map<Difference, Difference[]>();
   // The extra records by engine, stream, kind and step, in order: one pass,
@@ -3393,6 +4828,31 @@ export function fileMoves(
       }
       if (moved) {
         break;
+      }
+    }
+    if (!moved && early) {
+      for (const e of early.before(m, taken)) {
+        const { raw: _raw, ...base } = m;
+        const candidate: Difference = {
+          ...base,
+          op: "moved",
+          by: e.step - m.step,
+          beforeRead: true,
+          candidate: e.candidate,
+          at: { reference: m.at.reference, candidate: e.at.candidate },
+          where: { reference: m.where.reference, candidate: e.where.candidate },
+          shared:
+            m.shared.reference <= e.shared.reference ? m.shared : e.shared,
+        };
+        if (
+          movers.some((div) =>
+            covers(div, name, candidate, triggers, steps, differences),
+          )
+        ) {
+          moved = candidate;
+          x = e;
+          break;
+        }
       }
     }
     if (!moved || !x) {
@@ -3593,11 +5053,23 @@ export async function runScenario(
   const advisories: string[] = [];
   const steps = stepOps(first);
   for (const [engine, trace] of Object.entries(theirs)) {
-    const compared = markMispaired(
-      markAfterCancel(
-        markAfterError(
-          markAfterMet(
-            markStale(compareContract(first, trace, engine), first),
+    const retried = markAfterRetryWrite(
+      markAcrossChangeset(
+        markReportedTwice(
+          markMispaired(
+            markAfterCancel(
+              markAfterError(
+                markAfterMet(
+                  markStale(compareContract(first, trace, engine), first),
+                  first,
+                  trace,
+                ),
+                first,
+                trace,
+              ),
+              first,
+              trace,
+            ),
             first,
             trace,
           ),
@@ -3610,12 +5082,14 @@ export async function runScenario(
       first,
       trace,
     );
+    const compared = markStaleLed(retried, first, trace);
     const contractDiffs = fileMoves(
       def.name,
       compared,
       divergences,
       def.triggers,
       steps,
+      first,
     );
     // A loop, not push(...contractDiffs): a case one engine drives far from
     // the reference (an approved quirk that cascades) can yield more

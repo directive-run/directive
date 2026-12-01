@@ -240,6 +240,18 @@ because a deferral removes that mutant from the gate score.
 | L10 | engine-definitions.ts |
 | L11 | predicate.ts, predicate-describe.ts, predicate-hash.ts, predicate-to-mongo.ts, predicate-to-pgrest.ts, predicate-to-sql.ts, predict.ts, sweep-under.ts, replay-under.ts, rules-diff.ts, doctor.ts |
 
+The L13 subpaths (the L13 RFC's B3) live outside `packages/core/src/core/`.
+Each is listed by its path under `packages/core/src/` (the key
+`mutation-score.ts` `fileKey` gives it; its triage file would be the same
+path with `__` for `/`, for example `mutation-triage/utils__testing.json`).
+They are one shard, `l13-subpaths`, which a `gate: L13` run also runs, at
+ceiling L13: their tests sit at L13, so a run with a lower ceiling reports
+them untested, not weak.
+
+| Layer | Files under `packages/core/src/`, outside `core/*.ts` |
+|---|---|
+| L13 | utils/testing.ts, utils/migration.ts, adapter-utils.ts, core/types/adapter-utils.ts, adapters/worker.ts |
+
 A file sits in the row of the plan's layer that owns its feature (the layer
 ladder), not the layer of the code that happens to call it. clock.ts and
 timer.ts are the L3 clock/timer; sources.ts is the L5 `source()`;

@@ -60,16 +60,29 @@ const baseline = gate(next);
 const layerOf = (key: string, from: typeof layers = layers) =>
   from.get(key)?.layer as Layer;
 /** The failure for a name core-next ships at an unbuilt layer, dropped. */
-const dropped = (key: string, from: typeof layers = layers) =>
-  `core-next ${key} (missing): 1.35 exports it and contracts/next-unshipped.json does not list it (layer ${layerOf(key, from)}, unbuilt at current ${current}): a name core-next ships may not be dropped`;
+const dropped = (
+  key: string,
+  from: typeof layers = layers,
+  at: Layer = current as Layer,
+) =>
+  `core-next ${key} (missing): 1.35 exports it and contracts/next-unshipped.json does not list it (layer ${layerOf(key, from)}, unbuilt at current ${at}): a name core-next ships may not be dropped`;
+/**
+ * The newest layer but one. From the L13 gate `current` is the newest layer,
+ * so no layer is unbuilt above it: the cases about an unbuilt layer run in an
+ * in-memory world whose `current` is this fixed lower layer (and the
+ * misplaced case one lower still), where the newest layer is still unbuilt.
+ */
+const BELOW_NEWEST = LAYERS[LAYERS.length - 2] as Layer;
 /**
  * The stock "unshipped" name: the first name (sorted) next-unshipped.json
  * lists above `current`, with its entry and layer read from the list, so the
  * self-tests that need one move on as engine slices ship names. When nothing
  * is listed above `current` (every name shipped) the stock is made up: a name
  * 1.35 never had, injected into the frozen surface, the layer table and the
- * list the cases check, at the newest layer. The rule is exercised either way
- * and no case skips.
+ * list the cases check, at the newest layer, and the stock's world runs at a
+ * fixed lower `current` (`BELOW_NEWEST`), since at the real `current` (the
+ * newest layer, from the L13 gate) the made-up name would have no unbuilt
+ * layer above it. The rule is exercised either way and no case skips.
  */
 const realStockKey = Object.keys(unshipped)
   .filter(
@@ -85,6 +98,8 @@ const stock = (() => {
     frozen: frozen as Surface,
     layers,
     unshipped: unshipped as Unshipped,
+    /** The `current` the stock's cases are judged at. */
+    current: (synthetic ? BELOW_NEWEST : current) as Layer,
   };
   if (synthetic) {
     const f = copy(frozen);
@@ -97,7 +112,7 @@ const stock = (() => {
   }
   /** A layer above `current` that is not the stock's, for the misplaced case. */
   const wrong = LAYERS.find(
-    (l) => l !== layer && layerIndex(l) > layerIndex(current as Layer),
+    (l) => l !== layer && layerIndex(l) > layerIndex(world.current),
   );
   const baseline = gate(next, world);
 
@@ -149,7 +164,7 @@ describe("core-next public API surface", () => {
 
   it(`a missing unbuilt-layer export is accepted, and fails once its layer is built (stock ${stockKey})`, () => {
     const { key, entry, name, layer, world } = stock;
-    expect(layerIndex(layer)).toBeGreaterThan(layerIndex(current as Layer));
+    expect(layerIndex(layer)).toBeGreaterThan(layerIndex(world.current));
     expect(next[entry]?.[name]).toBeUndefined();
     expect(world.frozen[entry]?.[name]).toBeDefined();
     expect(world.layers.get(key)?.layer).toBe(layer);
@@ -169,7 +184,7 @@ describe("core-next public API surface", () => {
     expect(next[entry]?.[name]).toBeUndefined();
     const { [key]: _, ...removed } = world.unshipped;
     expect(gate(next, { ...world, unshipped: removed }).failures).toEqual([
-      dropped(key, world.layers),
+      dropped(key, world.layers, world.current),
     ]);
   });
 
@@ -273,31 +288,32 @@ describe("core-next public API surface", () => {
   // Self-tests 1 and 2: before next-unshipped.json, the layer rule accepted
   // any missing name above `current`, so these drops passed silently.
   it("a name core-next ships at an unbuilt layer may not be dropped (/testing, stub entries)", () => {
-    /** A name `entry` ships, 1.35 has, at a layer above `current`. */
+    // From the L13 gate no layer is above `current`, so the case is judged
+    // at the fixed lower `current` (`BELOW_NEWEST`), where the L13 entries'
+    // names are still at an unbuilt layer.
+    const at = BELOW_NEWEST;
+    const before = gate(next, { current: at });
+    expect(before.failures).toEqual([]);
+    /** A name `entry` ships, 1.35 has, at a layer above `at`. */
     const shippedUnbuilt = (entry: string) =>
       `${entry} ${Object.keys(next[entry] ?? {}).find(
         (n) =>
           !n.startsWith("#ref:") &&
           n in (frozen[entry] ?? {}) &&
-          layerIndex(layerOf(`${entry} ${n}`)) > layerIndex(current as Layer),
+          layerIndex(layerOf(`${entry} ${n}`)) > layerIndex(at),
       )}`;
     for (const key of [
-      // Each is a name above `current`. From L12 every name core-next ships
-      // at the root and /plugins is built (the plugins are L12), so neither
-      // has one left to drop; /testing and the stub entries still do.
       "./testing CoverageReport",
       shippedUnbuilt("./worker"),
     ]) {
       const [entry = "", name = ""] = key.split(" ");
       expect(next[entry]?.[name]).toBeDefined();
-      expect(layerIndex(layerOf(key))).toBeGreaterThan(
-        layerIndex(current as Layer),
-      );
+      expect(layerIndex(layerOf(key))).toBeGreaterThan(layerIndex(at));
       const tampered = copy(next);
       delete tampered[entry]?.[name];
-      const result = gate(tampered);
-      expect(result.failures).toEqual([dropped(key)]);
-      expect(result.unbuilt).toEqual(baseline.unbuilt);
+      const result = gate(tampered, { current: at });
+      expect(result.failures).toEqual([dropped(key, layers, at)]);
+      expect(result.unbuilt).toEqual(before.unbuilt);
     }
     // An entry core-next stops shipping is a drop of each of its names.
     const noWorker = copy(next);
@@ -305,7 +321,9 @@ describe("core-next public API surface", () => {
     const workerNames = Object.keys(frozen["./worker"] ?? {}).filter(
       (n) => !n.startsWith("#ref:"),
     );
-    expect(gate(noWorker).failures).toHaveLength(workerNames.length);
+    expect(gate(noWorker, { current: at }).failures).toHaveLength(
+      workerNames.length,
+    );
   });
 
   // Self-tests 1 and 2 at the root and /plugins. From L12 neither ships a
@@ -373,13 +391,14 @@ describe("core-next public API surface", () => {
 
   it(`a next-unshipped.json entry listed at the wrong unbuilt layer fails (stock ${stockKey})`, () => {
     const { key, layer, world } = stock;
-    // From L12 the stock's layer (L13) is the only one above `current`, so
-    // the case is judged one layer down, where the layer below the stock's
-    // is still unbuilt and so a wrong unbuilt layer to list it at.
+    // The stock's layer (L13) is the only one above the stock world's
+    // `current`, so the case is judged one layer lower still, where the
+    // layer below the stock's is unbuilt and so a wrong unbuilt layer to
+    // list it at.
     const at =
       stock.wrong === undefined
-        ? (LAYERS[layerIndex(current as Layer) - 1] as Layer)
-        : (current as Layer);
+        ? (LAYERS[layerIndex(world.current) - 1] as Layer)
+        : world.current;
     const wrong =
       stock.wrong ??
       LAYERS.find((l) => l !== layer && layerIndex(l) > layerIndex(at));

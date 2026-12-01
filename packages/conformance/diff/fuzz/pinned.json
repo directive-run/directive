@@ -5654,5 +5654,71 @@
         "inserted": []
       }
     }
+  },
+  {
+    "group": "row-cg",
+    "why": "PR seed 2's createTestSystem phase at the L13 gate, built plainly (the same differences): a with-results batch fails under \"throw\" and a single resolver fails after it; 1.35 reports the batch item's error twice, 2.0 once (row (cg)), and the comparison pairs 1.35's second report with 2.0's next error.",
+    "spec": {
+      "modules": [
+        {
+          "facts": 1,
+          "date": false,
+          "derivations": [],
+          "events": [
+            {
+              "target": 0,
+              "add": false
+            }
+          ],
+          "constraints": [
+            {
+              "fact": 0,
+              "atLeast": 0,
+              "crossAtLeast": null,
+              "priority": 0,
+              "writes": 0,
+              "value": 0,
+              "delay": 1,
+              "fails": 1,
+              "retry": 0,
+              "timeout": null
+            }
+          ],
+          "effects": [],
+          "source": null
+        }
+      ],
+      "boundary": "throw",
+      "history": false,
+      "trace": false,
+      "steps": [
+        {
+          "op": "set",
+          "module": 0,
+          "fact": 0,
+          "value": 0
+        }
+      ],
+      "batch": {
+        "sources": [
+          {
+            "fact": 0,
+            "atLeast": 0,
+            "items": 1,
+            "abortOn": false
+          }
+        ],
+        "handler": "results",
+        "failing": "all",
+        "windowMs": 0,
+        "maxSize": null,
+        "delay": 0,
+        "fails": 1,
+        "retry": 0,
+        "timeout": null,
+        "writes": 0,
+        "value": 0
+      }
+    }
   }
 ]

@@ -97,9 +97,59 @@ export interface Difference {
   /**
    * For `moved` only: -1 when the engine's record came one step earlier
    * (in step N - 1), 0 when it came earlier in the same step (L12 gate run
-   * 4); absent when it came one step later, the default.
+   * 4); absent when it came one step later, the default. With `beforeRead`
+   * (the L13 gate's run 3): -1 or below, that many steps earlier.
    */
-  by?: -1 | 0;
+  by?: number;
+  /**
+   * Set by `fileMoves` (diff/scenario.ts; the L13 gate's run 3, row (bx)'s
+   * knock-on) on a `moved` compute record the engine made one or more steps
+   * earlier (`by` -1 or below) that no `by` entry covers: the engine's record equals 1.35's as
+   * compared (the same derivation, value and dependencies), 1.35's record
+   * is its first compute of that derivation after the engine's (its next
+   * read, no later), and no other record of that derivation differs
+   * between the two. Only an entry with `beforeRead` reads it.
+   */
+  beforeRead?: true;
+  /**
+   * Set by `markAcrossChangeset` (diff/scenario.ts; the L13 gate's run 3,
+   * row (be)) on a `changed` difference of a restore's onFactsBatch in a
+   * `back` step that crosses a closed changeset: 1.35 lands inside the
+   * changeset, the engine on its start, and the facts the engine's restore
+   * leaves equal the facts it held when the changeset began. Only an entry
+   * with `acrossChangeset` reads it.
+   */
+  acrossChangeset?: true;
+  /**
+   * Set by `markAcrossChangeset` (diff/scenario.ts; the L13 gate's run 4,
+   * row (be)'s second form) on a `changed` difference of a restore's
+   * onFactsBatch in a `back` step that starts on a closed changeset's own
+   * end: 1.35 lands on the changeset's start, the engine the rest of the
+   * steps before it, and the facts the engine's restore leaves equal the
+   * snapshot it took at the index it lands on. Only an entry with
+   * `fromChangesetEnd` reads it.
+   */
+  fromChangesetEnd?: true;
+  /**
+   * Set by `markAfterRetryWrite` (diff/scenario.ts; the L13 gate's run 4,
+   * row a's knock-on) on a `missing` completion record of a resolver's run
+   * (its "wrote", onResolverComplete, resolver.complete, onRequirementMet
+   * or requirement.met) that the engine cancelled, in the same step, in
+   * the pass right after the write of a run only the engine started: row
+   * a's re-dispatch of a resolver that failed. Only an entry with
+   * `afterRetryWrite` reads it.
+   */
+  afterRetryWrite?: true;
+  /**
+   * Set by `markStaleLed` (diff/scenario.ts; the L13 gate's finish, row
+   * (bx)'s knock-on; deep seed 1) on the two differences of one run of
+   * onDerivationInvalidate records in which the engine invalidates, before
+   * the derivation 1.35 invalidates, one that is stale on 1.35: the
+   * `changed` pair (1.35's live derivation against the engine's stale-on-
+   * 1.35 one) and the `extra` record of 1.35's derivation later in the
+   * same run. Only an entry with `staleLed` reads it.
+   */
+  staleLed?: true;
   /**
    * Set by `markStale` (diff/scenario.ts) on a fuzz difference of a
    * derivation's record (its compute, invalidation or notify) when, on the
@@ -150,6 +200,18 @@ export interface Difference {
    * Only an entry with `mispaired` reads it.
    */
   mispaired?: true;
+  /**
+   * Set by `markReportedTwice` (diff/scenario.ts; row (cg), the L13 gate's
+   * run 2) on a fuzz difference of an error report (an onError or
+   * onErrorRecovery hook) that 1.35 made twice for one failure and the
+   * engine once: the record the engine lacks (op `missing`, a dropped
+   * repeat, `repeat`) where 1.35 made it, in its step and phase, exactly
+   * twice as often as the engine; and a `changed` pair whose 1.35 record
+   * is such a second report and whose engine record equals, as compared,
+   * 1.35's own record that the pairing left unpaired. Only an entry with
+   * `reportedTwice` reads it.
+   */
+  reportedTwice?: true;
   /** For `changed`: where inside the entry. */
   path?: string;
   /**

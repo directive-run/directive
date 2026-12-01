@@ -900,6 +900,12 @@ export interface DivergenceEntry {
   requires?: unknown;
   by?: unknown;
   same?: unknown;
+  beforeRead?: unknown;
+  acrossChangeset?: unknown;
+  fromChangesetEnd?: unknown;
+  afterRetryWrite?: unknown;
+  staleLed?: unknown;
+  swapOf?: unknown;
   stale?: unknown;
   afterMet?: unknown;
   afterError?: unknown;
@@ -907,6 +913,8 @@ export interface DivergenceEntry {
   mispaired?: unknown;
   extraCancelOf?: unknown;
   mispairedBy?: unknown;
+  reportedTwice?: unknown;
+  secondReportOf?: unknown;
   counterFollows?: unknown;
   snapshotFollows?: unknown;
   afterOp?: unknown;
@@ -929,10 +937,13 @@ const DIVERGENCE_REQUIRED = [
   "stream",
 ];
 const DIVERGENCE_OPTIONAL = [
+  "acrossChangeset",
   "afterCancel",
   "afterError",
   "afterMet",
   "afterOp",
+  "afterRetryWrite",
+  "beforeRead",
   "bound",
   "by",
   "counterFollows",
@@ -941,17 +952,22 @@ const DIVERGENCE_OPTIONAL = [
   "engine",
   "excuses",
   "extraCancelOf",
+  "fromChangesetEnd",
   "group",
   "mispaired",
   "mispairedBy",
   "op",
   "path",
   "repeats",
+  "reportedTwice",
   "requires",
   "same",
+  "secondReportOf",
   "snapshotFollows",
   "stale",
+  "staleLed",
   "step",
+  "swapOf",
   "when",
 ];
 const STREAMS = [
@@ -1208,6 +1224,128 @@ export function checkDivergences(
       );
     }
     if (
+      e.beforeRead !== undefined &&
+      (e.beforeRead !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "moved" ||
+        e.by !== undefined ||
+        typeof e.same !== "string" ||
+        !["onDerivationCompute", "derivation.compute"].includes(
+          e.kind as string,
+        ))
+    ) {
+      fail(
+        `${label} beforeRead must be true, on a fuzz entry of op "moved" with a same path and no by, for a compute record (onDerivationCompute or derivation.compute) only: it covers a compute the engine made one or more steps earlier, before 1.35's next read`,
+      );
+    }
+    if (
+      e.acrossChangeset !== undefined &&
+      (e.acrossChangeset !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.stream !== "hook" ||
+        e.kind !== "onFactsBatch" ||
+        e.during !== "back")
+    ) {
+      fail(
+        `${label} acrossChangeset must be true, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back that crosses a closed changeset`,
+      );
+    }
+    if (
+      e.fromChangesetEnd !== undefined &&
+      (e.fromChangesetEnd !== true ||
+        e.acrossChangeset !== undefined ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.stream !== "hook" ||
+        e.kind !== "onFactsBatch" ||
+        e.during !== "back")
+    ) {
+      fail(
+        `${label} fromChangesetEnd must be true, without acrossChangeset, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back of two or more steps from a closed changeset's own end`,
+      );
+    }
+    if (
+      e.afterRetryWrite !== undefined &&
+      (e.afterRetryWrite !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "missing" ||
+        e.ends !== undefined ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("resolverRetry") ||
+        ![
+          "external/wrote",
+          "hook/onResolverComplete",
+          "observe/resolver.complete",
+          "hook/onRequirementMet",
+          "observe/requirement.met",
+        ].includes(`${e.stream}/${e.kind}`))
+    ) {
+      fail(
+        `${label} afterRetryWrite must be true, on a fuzz entry of op "missing" with when "resolverRetry" and no ends, for a run's completion record (external wrote, onResolverComplete, resolver.complete, onRequirementMet or requirement.met) only: it covers the completion of a run the engine cancelled in the pass after the write of row a's re-dispatched run`,
+      );
+    }
+    if (
+      e.staleLed !== undefined &&
+      (e.staleLed !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.stream !== "hook" ||
+        e.kind !== "onDerivationInvalidate" ||
+        !(e.op === "extra" || (e.op === "changed" && e.path === "args[0]")) ||
+        e.ends !== undefined ||
+        e.stale !== undefined ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("watchIncludesFacts"))
+    ) {
+      fail(
+        `${label} staleLed must be true, on a fuzz entry for hook onDerivationInvalidate of op "extra" or op "changed" at args[0], with when "watchIncludesFacts" and no ends or stale: it covers the two differences of a run of invalidations 2.0 opens with a derivation that is stale on 1.35`,
+      );
+    }
+    if (
+      e.swapOf !== undefined &&
+      (!Array.isArray(e.swapOf) ||
+        e.swapOf.length === 0 ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.path !== "args[0].$error.sourceId" ||
+        e.stream !== "hook" ||
+        !["onError", "onErrorRecovery"].includes(e.kind as string) ||
+        e.ends !== undefined ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("watchIncludesFacts") ||
+        !(e.swapOf as unknown[]).every((id) => {
+          const named = entries.find(
+            (x) => (x as Partial<DivergenceEntry> | null)?.id === id,
+          ) as Partial<DivergenceEntry> | undefined;
+
+          return (
+            named !== undefined &&
+            named.group === e.group &&
+            named.swapOf === undefined &&
+            ((named.op === "changed" &&
+              named.stream === e.stream &&
+              named.kind === e.kind) ||
+              (named.op === "extra" &&
+                named.stream === "console" &&
+                named.kind === "warn"))
+          );
+        }) ||
+        !["changed", "extra"].every((op) =>
+          (e.swapOf as unknown[]).some(
+            (id) =>
+              (
+                entries.find(
+                  (x) => (x as Partial<DivergenceEntry> | null)?.id === id,
+                ) as Partial<DivergenceEntry> | undefined
+              )?.op === op,
+          ),
+        ))
+    ) {
+      fail(
+        `${label} swapOf must list entries of its own group, at least one of op "changed" for its own hook and one of op "extra" for a console warning, none with swapOf, on a fuzz entry of op "changed" at args[0].$error.sourceId for hook onError or onErrorRecovery with when "watchIncludesFacts" and no ends: it covers one half of a swap whose other half a listed entry covers`,
+      );
+    }
+    if (
       e.same !== undefined &&
       (e.op !== "moved" || typeof e.same !== "string" || !e.same)
     ) {
@@ -1280,6 +1418,67 @@ export function checkDivergences(
       fail(
         `${label} is a missing entry with mispaired, so it needs mispairedBy: the changed entries that must cover the pair (without it it excuses the unpaired cancel of a pair nothing approves)`,
       );
+    }
+    if (
+      e.reportedTwice !== undefined &&
+      (e.reportedTwice !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.stream !== "hook" ||
+        (e.kind !== "onError" && e.kind !== "onErrorRecovery") ||
+        (e.op !== "missing" && e.op !== "changed") ||
+        e.ends !== undefined ||
+        e.requires !== undefined)
+    ) {
+      fail(
+        `${label} reportedTwice must be true, on a fuzz entry of an onError or onErrorRecovery hook of op "missing" or "changed", with no ends or requires: it covers an error report 1.35 made twice for one failure (missing), or that second report's pairing with the engine's next report (changed)`,
+      );
+    }
+    if (
+      e.reportedTwice === true &&
+      e.op === "changed" &&
+      e.secondReportOf === undefined
+    ) {
+      fail(
+        `${label} is a changed entry with reportedTwice, so it needs secondReportOf: the row's missing entries that decide 1.35's side of the pair (without it it excuses any report 1.35 doubles)`,
+      );
+    }
+    if (e.secondReportOf !== undefined) {
+      const listed = e.secondReportOf;
+      if (
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.reportedTwice !== true ||
+        !Array.isArray(listed) ||
+        listed.length === 0 ||
+        listed.some((x) => typeof x !== "string") ||
+        new Set(listed).size !== listed.length
+      ) {
+        fail(
+          `${label} secondReportOf must be a non-empty list of distinct entry ids, on a fuzz entry of op "changed" with reportedTwice only: the row's missing entries, one of which must cover 1.35's record of the pair as a missing record`,
+        );
+      } else {
+        for (const id of listed as string[]) {
+          const other = (entries as (Partial<DivergenceEntry> | null)[]).find(
+            (x) => x?.id === id,
+          );
+          if (
+            !other ||
+            other.scenario !== FUZZ_SCENARIO ||
+            other.op !== "missing" ||
+            other.engine !== e.engine ||
+            other.stream !== e.stream ||
+            other.kind !== e.kind ||
+            other.reportedTwice !== true ||
+            other.group !== e.group ||
+            other.bound === undefined ||
+            other.when === undefined
+          ) {
+            fail(
+              `${label} secondReportOf names ${id}, which must be a fuzz entry of op "missing" on the same engine, stream, kind and group, with reportedTwice, a bound and \`when\`: the row's entry for the report 1.35 makes again`,
+            );
+          }
+        }
+      }
     }
     if (e.mispairedBy !== undefined) {
       const listed = e.mispairedBy;
