@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795831971049,
+  "lastUpdate": 1796122391720,
   "repoUrl": "https://github.com/directive-run/directive",
   "entries": {
     "@directive-run/core": [
@@ -39900,6 +39900,576 @@ window.BENCHMARK_DATA = {
             "value": 557802.67,
             "unit": "ns/op",
             "extra": "samples: 897, rme: ±7.63%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jasonwcomes@gmail.com",
+            "name": "Jason Comes",
+            "username": "jasoncomes"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d358c03af28d372c37f591f3fcb4fdb683b11b7e",
+          "message": "conformance: the L13 gate (current is L13) (#454)\n\n* conformance: the stock surface cases run at a fixed lower current (L13 gate)\n\nAt current L13 the made-up stock name has no unbuilt layer above it, so the\nthree stock cases and the \"/testing, stub entries\" case failed loudly. Each\nnow runs in its in-memory world at the newest layer but one (L12), and the\nmisplaced case one lower still (L11). Each still fails when its rule in\ncontracts/lib/next-surface.ts is disabled.\n\n* conformance: L13 gate rows: (bz), U16's 13 approved removals, (as) through /testing, z through /worker, (cd)\n\n(bz): the two U1 pins keep what both engines share and name the row; 2.0's\nside is core-next l13a-testing.\nU16: /internals is one record per name; 13 signed entries, one per removal\nthe owner approved on 2026-11-03.\nRow (as) through /testing and row z through /worker: one diff scenario\neach, with signed entries naming each record, shared-part pins, and 2.0's\nside in core-next l13-gate-rows.\nRow (cd), \"Keep 2.0 silent in production (Recommended)\" (2026-11-27): a\nproduction pin of the shared part and 2.0's side in core-next.\nThe self-test diff/self/l13-gate.test.ts shows a nearby shape of each\nsigned scenario still fails.\n\n* conformance: pins for 1.35 behaviour the L13 reviews found unpinned\n\nrunTrackedSelector's keys for a spread copy, Object.create, a Proxy wrapper,\nObject.assign and a createTestSystem result; reads of system.derive inside a\nselector; a selector inside a derivation; a selector on one system reading\nanother; the shared tracker with a second system created, written or\nthrowing inside a derivation, a constraint's when or a resolver; a\nsynchronous listener; the worker batch fold's first prev. Each passes on\n1.35 and on 2.0.\n\n* conformance: a gate: L13 mutation run can mutate the five L13 subpath files (B3)\n\nmutation-score keys a file outside packages/core/src/core by its path under\npackages/core/src (fileKey), so the two files named adapter-utils.ts stay\napart. MUTATION.md gains the L13 row, mutation-nightly.yml the l13-subpaths\nshard (which a gate: L13 run also runs), and mutation-shards.test.ts checks\nthe five files against the Stryker config, the shard and the row.\n\n* conformance: current is L13; regenerate the layer files, the lock and the ratchet\n\nratchet --update: +25, none lost; v2-passing.json holds 3,173 tests.\n\n* conformance: the row z worker entries quote the approval as GATE-2 records it\n\nThe two entries' reasons now quote row z's own approval (2026-11-01: \"a\npending settle() resolves at stop or destroy, with no lingering timer and no\nlate rejection\"), as the L3 row z entries do. Reason text only; the lock is\nregenerated.\n\n* conformance: row (cg), a failed with-results batch under \"throw\" is reported once (L13 gate, run 2)\n\nPR seed 2 failed at L13 on a difference no row covered: when a batched\nresolver that returns per-item results fails under the \"throw\" strategy,\n1.35 calls onError and onErrorRecovery twice each for the one failure and\n2.0 once. The owner approved 2.0's behaviour on 2026-11-28 (\"Approve 2.0's:\nreport once (Recommended)\").\n\nFour signed fuzz entries (group row-cg), a pinned case, and one rule,\nreportedTwiceForm, in the form of row t's mispairedForm: a second report is\ncovered only where 1.35 made that exact record twice as often as 2.0 in the\nstep and phase, and a pairing with 2.0's next error only where 2.0's record\nequals 1.35's own unpaired record. compare.ts gains one optional field; the\npairing is unchanged. Self-tests: diff/self/l13-gate-run2.test.ts.\n\n* conformance: the production-silent row is (cf), not (cd) (L13 gate, run 2)\n\nRun 1 lettered the new \"unknown constraint id prints nothing in production\"\nrow (cd), which GATE-9 had already given to another row. It is (cf), the\nnext free letter after (ce). Renamed in the pin's comments and title, the\ncore-next l13-gate-rows describe, and the generated files. The real row\n(cd)'s tests and entries are unchanged.\n\n* conformance: GATE-13.md, the L13 gate record (runs 1 and 2)\n\nThe runs, the owner's words, the entries by row, row (cg), the letters\nintroduced at L13, the pins, seed 17 (the known pr17l), the deep seeds\n(three hard failures recorded as stops), sizes, the selector bench and the\nresults. The harness lock is regenerated for the new file.\n\n* conformance: rows (bx) and (be) in the deep seeds' forms (L13 gate, run 3)\n\nRun 2's three deep-seed hard failures were approved rows whose signed\nentries were too narrow. Three entries, each beside the entry it extends,\nwhich is unchanged:\n\n- (bx)'s knock-on: a compute one or more steps earlier on 2.0 under a\n  fact-including watch, before 1.35's next read (beforeRead), for a seed's\n  derivation, h0, z0 or z1.\n- (be): a back from past a closed changeset, 1.35 inside it and 2.0 on its\n  start, where 2.0's restore leaves the facts it held when the changeset\n  began (acrossChangeset).\n\n23 self-tests. GATE-13.md records run 3, the deep-seed reruns and the two\nnew stops (deep seed 1, deep seed 24301), for which nothing is signed.\n\n* conformance: row a's knock-on and row (be) from a changeset's end (L13 gate, run 4)\n\nRun 3's two deep-seed stops were approved rows in forms their signed\nentries did not reach. The owner approved a fourth run on 2026-11-30\n(\"Yes, run 4, sign both (Recommended)\"). Six entries, no existing entry\nchanged:\n\n- GATE-1 row a's knock-on: under \"retry\", the completion records of a run\n  2.0 cancelled in the pass after the write of the re-dispatched run\n  (afterRetryWrite, five record kinds).\n- Row (be): a back of two or more steps from a closed changeset's own end,\n  1.35 on its start and 2.0 the rest of the steps before it, where 2.0's\n  restore leaves the snapshot it took at that index (fromChangesetEnd).\n\n26 self-tests. GATE-13.md records run 4, the deep-seed reruns and two new\nstops (deep seeds 1 and 24301, each a new shape), for which nothing is\nsigned.\n\n* conformance: row (bx)'s two long-seed forms, and the L13 gate's finish (run 5)\n\nRun 4's two long-seed stops were triaged as knock-ons of approved row (bx)\n(a watch that includes facts also hears those facts on 2.0), not 2.0 bugs.\nThe owner decided on 2026-11-30: \"Sign both, merge on short seeds\n(Recommended)\". Four entries, no existing entry and no comparison rule\nchanged:\n\n- Long seed 1, test 1,302: a run of onDerivationInvalidate records that\n  2.0 opens with a derivation stale on 1.35, then 1.35's own (staleLed,\n  markStaleLed): the changed pair and the extra record, both or neither.\n- Long seed 24301, test 1,261: onError and onErrorRecovery changed at\n  $error.sourceId as the other half of a swap of reports with one message,\n  only where the opposite pair and the extra read's warning are covered\n  (swapOf).\n\n14 self-tests. Both run-4 specs replay with 0 unexplained; run 3's three\nstill do. GATE-13.md records the finish: all 21 PR seeds rerun (17 exits 1\non the known pr17l), no long seed rerun, the long seeds report nightly.\n\n* conformance: row (be) across a changeset reads the step's steps (L13 gate, review fix 1)\n\nThe review found l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset\nwider than row (be): acrossChangeset never read `steps`, so a 2.0 that\nstopped on the changeset's start and dropped the steps left was excused,\nand the right 2.0 (core-next pin l8-history-rows-ba-bc-be, goBack(3)) was\nnot.\n\nThe rule now computes where 2.0 must land, each step taken in turn and a\nclosed changeset as one step. Before the changeset's start, the restore\nmust equal the snapshot 2.0 took at that index. Four self-tests. No entry\nsigned or edited. GATE-13.md \"Review\" records the blocker, the fix and\nseven logged follow-ups.",
+          "timestamp": "2026-12-01T04:50:40-06:00",
+          "tree_id": "9dcf0bbb0429809593bc97796c1caf090d9eebfb",
+          "url": "https://github.com/directive-run/directive/commit/d358c03af28d372c37f591f3fcb4fdb683b11b7e"
+        },
+        "date": 1796122390194,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Directive",
+            "value": 103.76,
+            "unit": "ns/op",
+            "extra": "samples: 4818908, rme: ±0.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Zustand",
+            "value": 62.6,
+            "unit": "ns/op",
+            "extra": "samples: 7986822, rme: ±0.12%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Redux Toolkit",
+            "value": 54.98,
+            "unit": "ns/op",
+            "extra": "samples: 9093575, rme: ±0.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > MobX",
+            "value": 85.3,
+            "unit": "ns/op",
+            "extra": "samples: 5861757, rme: ±0.17%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Jotai",
+            "value": 132.3,
+            "unit": "ns/op",
+            "extra": "samples: 3779239, rme: ±0.80%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Preact Signals",
+            "value": 55.27,
+            "unit": "ns/op",
+            "extra": "samples: 9047026, rme: ±0.15%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > XState",
+            "value": 57.19,
+            "unit": "ns/op",
+            "extra": "samples: 8743412, rme: ±0.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Directive",
+            "value": 306.08,
+            "unit": "ns/op",
+            "extra": "samples: 1633536, rme: ±1.17%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Zustand",
+            "value": 114.64,
+            "unit": "ns/op",
+            "extra": "samples: 4361612, rme: ±1.24%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Redux Toolkit",
+            "value": 688.87,
+            "unit": "ns/op",
+            "extra": "samples: 725829, rme: ±0.65%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > MobX",
+            "value": 174.56,
+            "unit": "ns/op",
+            "extra": "samples: 2864372, rme: ±0.55%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Jotai",
+            "value": 639.9,
+            "unit": "ns/op",
+            "extra": "samples: 781373, rme: ±1.87%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Preact Signals",
+            "value": 63.02,
+            "unit": "ns/op",
+            "extra": "samples: 7933454, rme: ±0.11%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > XState",
+            "value": 1316.59,
+            "unit": "ns/op",
+            "extra": "samples: 379770, rme: ±0.95%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Directive",
+            "value": 182674.79,
+            "unit": "ns/op",
+            "extra": "samples: 2739, rme: ±0.95%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Zustand",
+            "value": 47144.08,
+            "unit": "ns/op",
+            "extra": "samples: 10606, rme: ±1.00%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Redux Toolkit",
+            "value": 662588.37,
+            "unit": "ns/op",
+            "extra": "samples: 755, rme: ±1.15%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > MobX",
+            "value": 149513.58,
+            "unit": "ns/op",
+            "extra": "samples: 3345, rme: ±0.95%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Jotai",
+            "value": 663635.22,
+            "unit": "ns/op",
+            "extra": "samples: 754, rme: ±1.34%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Preact Signals",
+            "value": 15750.54,
+            "unit": "ns/op",
+            "extra": "samples: 31745, rme: ±2.40%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > XState",
+            "value": 1342834.98,
+            "unit": "ns/op",
+            "extra": "samples: 373, rme: ±1.67%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Directive",
+            "value": 964.62,
+            "unit": "ns/op",
+            "extra": "samples: 518340, rme: ±0.36%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Zustand",
+            "value": 106.03,
+            "unit": "ns/op",
+            "extra": "samples: 4716164, rme: ±0.83%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Redux Toolkit",
+            "value": 646.87,
+            "unit": "ns/op",
+            "extra": "samples: 772956, rme: ±0.83%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > MobX",
+            "value": 313.12,
+            "unit": "ns/op",
+            "extra": "samples: 1596818, rme: ±0.63%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Jotai",
+            "value": 1970.42,
+            "unit": "ns/op",
+            "extra": "samples: 253753, rme: ±4.90%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Preact Signals",
+            "value": 74.95,
+            "unit": "ns/op",
+            "extra": "samples: 6671461, rme: ±0.14%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > XState",
+            "value": 1339.97,
+            "unit": "ns/op",
+            "extra": "samples: 373144, rme: ±0.88%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Directive",
+            "value": 6921.39,
+            "unit": "ns/op",
+            "extra": "samples: 72240, rme: ±0.57%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Zustand",
+            "value": 2273.96,
+            "unit": "ns/op",
+            "extra": "samples: 219900, rme: ±1.09%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Redux Toolkit",
+            "value": 28740.11,
+            "unit": "ns/op",
+            "extra": "samples: 17398, rme: ±1.14%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > MobX",
+            "value": 5653.7,
+            "unit": "ns/op",
+            "extra": "samples: 88438, rme: ±0.60%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Jotai",
+            "value": 27224.82,
+            "unit": "ns/op",
+            "extra": "samples: 18366, rme: ±1.35%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Preact Signals",
+            "value": 680.26,
+            "unit": "ns/op",
+            "extra": "samples: 735012, rme: ±3.02%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > XState",
+            "value": 69745.89,
+            "unit": "ns/op",
+            "extra": "samples: 7170, rme: ±2.37%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Directive",
+            "value": 72912.29,
+            "unit": "ns/op",
+            "extra": "samples: 6858, rme: ±14.36%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Zustand",
+            "value": 567.55,
+            "unit": "ns/op",
+            "extra": "samples: 880987, rme: ±0.65%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > MobX",
+            "value": 80911.1,
+            "unit": "ns/op",
+            "extra": "samples: 6188, rme: ±2.35%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Preact Signals",
+            "value": 815.57,
+            "unit": "ns/op",
+            "extra": "samples: 613065, rme: ±2.31%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Directive",
+            "value": 53259.91,
+            "unit": "ns/op",
+            "extra": "samples: 9388, rme: ±11.82%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Zustand",
+            "value": 54.03,
+            "unit": "ns/op",
+            "extra": "samples: 9254631, rme: ±0.23%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Redux Toolkit",
+            "value": 8227.08,
+            "unit": "ns/op",
+            "extra": "samples: 60775, rme: ±6.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > MobX",
+            "value": 2540.36,
+            "unit": "ns/op",
+            "extra": "samples: 196823, rme: ±1.79%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Jotai",
+            "value": 1144.93,
+            "unit": "ns/op",
+            "extra": "samples: 437766, rme: ±9.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Preact Signals",
+            "value": 47.72,
+            "unit": "ns/op",
+            "extra": "samples: 10477092, rme: ±0.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > XState",
+            "value": 6658.45,
+            "unit": "ns/op",
+            "extra": "samples: 75093, rme: ±7.80%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Directive",
+            "value": 853.35,
+            "unit": "ns/op",
+            "extra": "samples: 585927, rme: ±0.09%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Zustand",
+            "value": 408.62,
+            "unit": "ns/op",
+            "extra": "samples: 1223628, rme: ±0.11%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > MobX",
+            "value": 680.47,
+            "unit": "ns/op",
+            "extra": "samples: 734782, rme: ±0.09%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Preact Signals",
+            "value": 91.15,
+            "unit": "ns/op",
+            "extra": "samples: 5485458, rme: ±0.44%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Jotai",
+            "value": 861.26,
+            "unit": "ns/op",
+            "extra": "samples: 581172, rme: ±2.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Directive",
+            "value": 1250905.43,
+            "unit": "ns/op",
+            "extra": "samples: 400, rme: ±2.33%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Zustand",
+            "value": 476225.43,
+            "unit": "ns/op",
+            "extra": "samples: 1050, rme: ±2.55%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Redux Toolkit",
+            "value": 6448610.15,
+            "unit": "ns/op",
+            "extra": "samples: 78, rme: ±1.17%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > MobX",
+            "value": 1523039.97,
+            "unit": "ns/op",
+            "extra": "samples: 329, rme: ±3.77%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Jotai",
+            "value": 6814996.8,
+            "unit": "ns/op",
+            "extra": "samples: 74, rme: ±17.16%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Preact Signals",
+            "value": 150363.51,
+            "unit": "ns/op",
+            "extra": "samples: 3326, rme: ±2.70%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > XState",
+            "value": 14123211.08,
+            "unit": "ns/op",
+            "extra": "samples: 36, rme: ±2.36%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Directive",
+            "value": 18068.01,
+            "unit": "ns/op",
+            "extra": "samples: 27675, rme: ±0.36%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Zustand",
+            "value": 4681.61,
+            "unit": "ns/op",
+            "extra": "samples: 106801, rme: ±0.67%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Redux Toolkit",
+            "value": 61838.96,
+            "unit": "ns/op",
+            "extra": "samples: 8086, rme: ±0.81%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > MobX",
+            "value": 15137.4,
+            "unit": "ns/op",
+            "extra": "samples: 33031, rme: ±0.99%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Jotai",
+            "value": 67105.59,
+            "unit": "ns/op",
+            "extra": "samples: 7451, rme: ±1.95%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Preact Signals",
+            "value": 1737.4,
+            "unit": "ns/op",
+            "extra": "samples: 287786, rme: ±0.88%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > XState",
+            "value": 137591.57,
+            "unit": "ns/op",
+            "extra": "samples: 3634, rme: ±1.06%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Directive",
+            "value": 1870.94,
+            "unit": "ns/op",
+            "extra": "samples: 267246, rme: ±1.45%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > MobX",
+            "value": 659.07,
+            "unit": "ns/op",
+            "extra": "samples: 758651, rme: ±0.66%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Preact Signals",
+            "value": 122.72,
+            "unit": "ns/op",
+            "extra": "samples: 4074285, rme: ±0.27%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Jotai",
+            "value": 4121.31,
+            "unit": "ns/op",
+            "extra": "samples: 121321, rme: ±5.85%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations > single fact set",
+            "value": 333.79,
+            "unit": "ns/op",
+            "extra": "samples: 1497961, rme: ±0.75%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations > single fact read",
+            "value": 96.52,
+            "unit": "ns/op",
+            "extra": "samples: 5180196, rme: ±0.17%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations – Batch > 100 facts batched",
+            "value": 12185.23,
+            "unit": "ns/op",
+            "extra": "samples: 41034, rme: ±0.41%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations – Batch > 100 fact reads via proxy",
+            "value": 9661.91,
+            "unit": "ns/op",
+            "extra": "samples: 51750, rme: ±0.65%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > simple derivation (read after invalidate)",
+            "value": 1121.56,
+            "unit": "ns/op",
+            "extra": "samples: 445810, rme: ±1.72%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > 10 chained derivations (read after invalidate)",
+            "value": 6324.39,
+            "unit": "ns/op",
+            "extra": "samples: 79059, rme: ±3.96%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > 50 chained derivations (read after invalidate)",
+            "value": 25147.74,
+            "unit": "ns/op",
+            "extra": "samples: 19883, rme: ±1.19%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation > invalidate 20 derivations (1 fact change)",
+            "value": 1683.31,
+            "unit": "ns/op",
+            "extra": "samples: 297035, rme: ±1.24%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > chain of 20, unread",
+            "value": 388.93,
+            "unit": "ns/op",
+            "extra": "samples: 1285595, rme: ±0.14%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > chain of 500, unread",
+            "value": 399.33,
+            "unit": "ns/op",
+            "extra": "samples: 1252090, rme: ±0.16%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > 500 nodes / ~15k edges, unread",
+            "value": 382.49,
+            "unit": "ns/op",
+            "extra": "samples: 1307234, rme: ±0.15%"
+          },
+          {
+            "name": "core.bench.ts > Constraints > single constraint eval + reconcile",
+            "value": 74120.99,
+            "unit": "ns/op",
+            "extra": "samples: 6746, rme: ±11.57%"
+          },
+          {
+            "name": "core.bench.ts > Constraints > 10 constraints, 1 triggers",
+            "value": 98708.13,
+            "unit": "ns/op",
+            "extra": "samples: 5066, rme: ±7.77%"
+          },
+          {
+            "name": "core.bench.ts > Sync vs Async Resolvers > sync resolver (no Promise)",
+            "value": 82603.54,
+            "unit": "ns/op",
+            "extra": "samples: 6058, rme: ±8.79%"
+          },
+          {
+            "name": "core.bench.ts > Sync vs Async Resolvers > async resolver (returns Promise)",
+            "value": 65904.68,
+            "unit": "ns/op",
+            "extra": "samples: 7587, rme: ±8.62%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > no-op reconcile (nothing changed)",
+            "value": 46516.53,
+            "unit": "ns/op",
+            "extra": "samples: 10749, rme: ±10.24%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > minimal cycle (1 fact → 1 constraint → 1 resolver)",
+            "value": 68288.6,
+            "unit": "ns/op",
+            "extra": "samples: 7359, rme: ±8.82%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > medium system (5 facts → 3 constraints → 3 resolvers → 5 derivations)",
+            "value": 108655.12,
+            "unit": "ns/op",
+            "extra": "samples: 4602, rme: ±7.54%"
+          },
+          {
+            "name": "core.bench.ts > Real-World: Traffic Light > full cycle: red → green → yellow → red",
+            "value": 106370.48,
+            "unit": "ns/op",
+            "extra": "samples: 4701, rme: ±6.71%"
+          },
+          {
+            "name": "core.bench.ts > Real-World: Auth Flow > login → token → profile chain",
+            "value": 89254.94,
+            "unit": "ns/op",
+            "extra": "samples: 5602, rme: ±7.85%"
+          },
+          {
+            "name": "frame-loop.bench.ts > Frame loop – crossModuleDeps reader > 60 frames, independent reader",
+            "value": 903378.48,
+            "unit": "ns/op",
+            "extra": "samples: 554, rme: ±10.60%"
+          },
+          {
+            "name": "frame-loop.bench.ts > Frame loop – crossModuleDeps reader > 60 frames, reader declares crossModuleDeps",
+            "value": 704668.33,
+            "unit": "ns/op",
+            "extra": "samples: 710, rme: ±7.22%"
           }
         ]
       }
