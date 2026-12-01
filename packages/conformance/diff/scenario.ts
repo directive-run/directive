@@ -603,6 +603,31 @@ export interface Divergence {
    */
   afterRetryWrite?: true;
   /**
+   * Fuzz only, hook onDerivationInvalidate, op `changed` (path `args[0]`)
+   * or `extra`, with `when` "watchIncludesFacts" (the L13 gate's finish,
+   * row (bx)'s knock-on; deep seed 1): the entry covers only the two
+   * differences of a run of invalidations the engine opens with a
+   * derivation that is stale on 1.35 (`Difference.staleLed`,
+   * `markStaleLed`): the pair of 1.35's live derivation with the engine's
+   * stale-on-1.35 one, and the engine's own invalidation of 1.35's
+   * derivation later in the same run.
+   */
+  staleLed?: true;
+  /**
+   * Fuzz only, op `changed`, path `args[0].$error.sourceId`, hook onError
+   * or onErrorRecovery, with `when` "watchIncludesFacts" (the L13 gate's
+   * finish, row (bx)'s knock-on; deep seed 24301): the ids of row (bx)'s
+   * entries for the repaired pairing and for the extra read's warning. The
+   * entry covers a pair of two recoverable derivation errors with the same
+   * message, from one derivation to another, only where the same step
+   * holds the opposite pair of that kind (the engine's derivation on 1.35
+   * and 1.35's on the engine, the same message) that one of the listed
+   * `changed` entries covers, and an extra console warning that one of the
+   * listed `extra` entries covers (`swapped`). So the two pairs are one
+   * swap of records both engines made, around the extra read.
+   */
+  swapOf?: string[];
+  /**
    * Op `moved` only (L12 gate run 4): a path both records must hold equal,
    * such as a compute's id (`args[0]`, `event.id`), so a move between two
    * different records is never excused.
@@ -1659,6 +1684,10 @@ export function covers(
       (name === FUZZ_SCENARIO &&
         d.op === "missing" &&
         d.afterRetryWrite === true)) &&
+    (div.staleLed !== true ||
+      (name === FUZZ_SCENARIO &&
+        (d.op === "changed" || d.op === "extra") &&
+        d.staleLed === true)) &&
     (div.same === undefined ||
       (d.op === "moved" &&
         valueAt(d.reference, div.same) !== undefined &&
@@ -1735,6 +1764,17 @@ export function covers(
     (div.bound === undefined || admits(div.bound, d)) &&
     (div.requires === undefined ||
       (name === FUZZ_SCENARIO && meets(div.requires, d, context ?? []))) &&
+    (div.swapOf === undefined ||
+      (name === FUZZ_SCENARIO &&
+        swapped(
+          div,
+          name,
+          d,
+          triggers,
+          steps,
+          context ?? [],
+          entries ?? [],
+        ))) &&
     (div.afterOp === undefined ||
       (name === FUZZ_SCENARIO &&
         [...(steps ?? new Map<number, string>())].some(
@@ -1743,6 +1783,111 @@ export function covers(
               ? op === div.afterOp
               : div.afterOp?.includes(op) === true) && i < d.step,
         )))
+  );
+}
+
+/** The `$error` of an onError or onErrorRecovery record's first argument. */
+function reportedError(
+  record: Json | undefined,
+):
+  | { message?: Json; sourceId?: Json; source?: Json; recoverable?: Json }
+  | undefined {
+  const r = record as { k?: Json; args?: Json[] } | null | undefined;
+  if (r === null || typeof r !== "object" || r.k !== "hook") {
+    return undefined;
+  }
+  const first = r.args?.[0] as { $error?: Json } | null | undefined;
+  const error =
+    first === null || typeof first !== "object" ? undefined : first.$error;
+
+  return error === null || typeof error !== "object" || Array.isArray(error)
+    ? undefined
+    : (error as { message?: Json; sourceId?: Json });
+}
+
+/**
+ * Whether `d` is one half of a swap (`Divergence.swapOf`; the L13 gate's
+ * finish, deep seed 24301): a `changed` pair at `args[0].$error.sourceId`
+ * of two recoverable derivation errors with the same message and different
+ * derivations, where `context` holds, in the same step and of the same
+ * kind, the opposite pair (the engine's derivation on 1.35, 1.35's on the
+ * engine, that message) covered by a listed entry of op `changed`, and an
+ * extra console warning covered by a listed entry of op `extra`. A listed
+ * entry with `swapOf` of its own never counts.
+ */
+function swapped(
+  div: Divergence,
+  name: string,
+  d: Difference,
+  triggers: readonly string[] | undefined,
+  steps: ReadonlyMap<number, string> | undefined,
+  context: readonly Difference[],
+  entries: readonly Divergence[],
+): boolean {
+  const own = reportedError(d.record);
+  const theirs = reportedError(d.candidateRecord);
+  const derivationError = (e: ReturnType<typeof reportedError>) =>
+    e !== undefined &&
+    e.source === "derivation" &&
+    e.recoverable === true &&
+    typeof e.sourceId === "string" &&
+    typeof e.message === "string";
+  if (
+    d.op !== "changed" ||
+    d.path !== "args[0].$error.sourceId" ||
+    own === undefined ||
+    theirs === undefined ||
+    !derivationError(own) ||
+    !derivationError(theirs) ||
+    own.message !== theirs.message ||
+    own.sourceId === theirs.sourceId
+  ) {
+    return false;
+  }
+  const by = (x: Difference, op: Difference["op"]) =>
+    entries.some(
+      (e) =>
+        div.swapOf?.includes(e.id) === true &&
+        e.op === op &&
+        e.swapOf === undefined &&
+        covers(e, name, x, triggers, steps, context, entries),
+    );
+  const here = (x: Difference) =>
+    x !== d && x.engine === d.engine && x.step === d.step;
+  const opposite = context.some((x) => {
+    if (
+      !here(x) ||
+      x.op !== "changed" ||
+      x.stream !== d.stream ||
+      x.kind !== d.kind ||
+      x.path !== d.path
+    ) {
+      return false;
+    }
+    const a = reportedError(x.record);
+    const b = reportedError(x.candidateRecord);
+
+    return (
+      a !== undefined &&
+      b !== undefined &&
+      a.sourceId === theirs.sourceId &&
+      b.sourceId === own.sourceId &&
+      a.message === own.message &&
+      b.message === own.message &&
+      by(x, "changed")
+    );
+  });
+
+  return (
+    opposite &&
+    context.some(
+      (x) =>
+        here(x) &&
+        x.op === "extra" &&
+        x.stream === "console" &&
+        x.kind === "warn" &&
+        by(x, "extra"),
+    )
   );
 }
 
@@ -2616,6 +2761,89 @@ function derivationIdOf(e: Json | undefined): string | undefined {
 }
 
 /**
+ * Where each derivation of the reference trace became fresh (a compute) or
+ * stale (a thrown value, an error from it, or its registration), in trace
+ * order: what `markStale` and `markStaleLed` read.
+ */
+function staleTimeline(
+  reference: readonly TraceEntry[],
+): Map<string, [number, boolean][]> {
+  const timeline = new Map<string, [number, boolean][]>();
+  for (const [i, e] of reference.entries()) {
+    const ok =
+      e.k === "hook" && e.hook === "onDerivationCompute"
+        ? (e.args[0] as string)
+        : undefined;
+    const threw =
+      e.k === "notify" &&
+      e.value !== null &&
+      typeof e.value === "object" &&
+      "$throws" in (e.value as object)
+        ? e.id
+        : e.k === "hook" &&
+            e.hook === "onError" &&
+            (e.args[0] as { $error?: { source?: Json } })?.$error?.source ===
+              "derivation"
+          ? ((e.args[0] as { $error: { sourceId?: Json } }).$error.sourceId as
+              | string
+              | undefined)
+          : undefined;
+    // A compute counts at its observation, the record after its hook
+    // when there is one: the hook and the observation are one compute,
+    // so a missing observation is judged before both (PR seed 5).
+    const next = reference[i + 1];
+    const at =
+      ok !== undefined &&
+      next?.k === "observe" &&
+      (next.event as { type?: unknown; id?: unknown } | null)?.type ===
+        "derivation.compute" &&
+      (next.event as { id?: unknown }).id === ok
+        ? i + 1
+        : i;
+    // A derivation registered (again, after an unregister: deep seed 2,
+    // L12 gate run 5) is a new one: it has not computed since, so from
+    // its onDefinitionRegister it reads as never computed.
+    const registered =
+      e.k === "hook" &&
+      e.hook === "onDefinitionRegister" &&
+      e.args[0] === "derivation" &&
+      typeof e.args[1] === "string"
+        ? e.args[1]
+        : undefined;
+    for (const [who, fresh, where] of [
+      [ok, true, at],
+      [threw, false, i],
+      [registered, false, i],
+    ] as const) {
+      if (typeof who === "string") {
+        const list = timeline.get(who) ?? [];
+        list.push([where, fresh]);
+        timeline.set(who, list);
+      }
+    }
+  }
+
+  return timeline;
+}
+
+/** Whether `id` is fresh on the reference just before index `before`. */
+function freshBefore(
+  timeline: Map<string, [number, boolean][]>,
+  id: string,
+  before: number,
+): boolean {
+  let fresh = false;
+  for (const [i, f] of timeline.get(id) ?? []) {
+    if (i >= before) {
+      break;
+    }
+    fresh = f;
+  }
+
+  return fresh;
+}
+
+/**
  * Mark `Difference.stale` (L12 gate run 4, row (bx)'s re-tracked
  * derivation): a difference of a derivation's record whose derivation, on
  * the reference just before it (a missing or moved record: before its own
@@ -2634,72 +2862,102 @@ export function markStale(
     if (id === undefined) {
       continue;
     }
-    if (timeline === undefined) {
-      timeline = new Map();
-      for (const [i, e] of reference.entries()) {
-        const ok =
-          e.k === "hook" && e.hook === "onDerivationCompute"
-            ? (e.args[0] as string)
-            : undefined;
-        const threw =
-          e.k === "notify" &&
-          e.value !== null &&
-          typeof e.value === "object" &&
-          "$throws" in (e.value as object)
-            ? e.id
-            : e.k === "hook" &&
-                e.hook === "onError" &&
-                (e.args[0] as { $error?: { source?: Json } })?.$error
-                  ?.source === "derivation"
-              ? ((e.args[0] as { $error: { sourceId?: Json } }).$error
-                  .sourceId as string | undefined)
-              : undefined;
-        // A compute counts at its observation, the record after its hook
-        // when there is one: the hook and the observation are one compute,
-        // so a missing observation is judged before both (PR seed 5).
-        const next = reference[i + 1];
-        const at =
-          ok !== undefined &&
-          next?.k === "observe" &&
-          (next.event as { type?: unknown; id?: unknown } | null)?.type ===
-            "derivation.compute" &&
-          (next.event as { id?: unknown }).id === ok
-            ? i + 1
-            : i;
-        // A derivation registered (again, after an unregister: deep seed 2,
-        // L12 gate run 5) is a new one: it has not computed since, so from
-        // its onDefinitionRegister it reads as never computed.
-        const registered =
-          e.k === "hook" &&
-          e.hook === "onDefinitionRegister" &&
-          e.args[0] === "derivation" &&
-          typeof e.args[1] === "string"
-            ? e.args[1]
-            : undefined;
-        for (const [who, fresh, where] of [
-          [ok, true, at],
-          [threw, false, i],
-          [registered, false, i],
-        ] as const) {
-          if (typeof who === "string") {
-            const list = timeline.get(who) ?? [];
-            list.push([where, fresh]);
-            timeline.set(who, list);
-          }
-        }
-      }
-    }
+    timeline ??= staleTimeline(reference);
     const before =
       d.op === "extra" ? d.shared.reference + 1 : (d.at.reference as number);
-    let fresh = false;
-    for (const [i, f] of timeline.get(id) ?? []) {
-      if (i >= before) {
+    if (!freshBefore(timeline, id, before)) {
+      d.stale = true;
+    }
+  }
+
+  return differences;
+}
+
+/**
+ * Mark `Difference.staleLed` (the L13 gate's finish, row (bx)'s knock-on;
+ * deep seed 1, test 1,302): a watch that includes facts makes the engine
+ * read its snapshot again on a write of them, which computes, and so
+ * tracks again, a derivation that on 1.35 is stale (its last compute threw
+ * or it never computed). The next write of that derivation's facts then
+ * invalidates it on the engine and not on 1.35, and where the same batch
+ * also invalidates a derivation live on both, the engine's run of
+ * onDerivationInvalidate records opens with the stale one. The comparison
+ * pairs 1.35's record with the first of the engine's run. Marked, both or
+ * neither:
+ *
+ * 1. the `changed` difference at `args[0]` of an onDerivationInvalidate
+ *    pair whose engine id is a snapshot derivation stale on 1.35 just
+ *    before 1.35's record, and whose 1.35 id is one fresh there;
+ * 2. the `extra` difference of the engine's own invalidation of that 1.35
+ *    id, the first after the pair in the same run: nothing but
+ *    onDerivationInvalidate records lies between them on the engine, and
+ *    it is in the same step.
+ *
+ * So a pair with a derivation that is not stale on 1.35, a pair with no
+ * later invalidation of 1.35's derivation (the engine did not invalidate
+ * it), an extra of another id, and an extra with no such pair are never
+ * marked. Returns `differences`, marked in place. Self-tests:
+ * diff/self/l13-gate-run5.test.ts.
+ */
+export function markStaleLed(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  let timeline: Map<string, [number, boolean][]> | undefined;
+  const invalidated = (e: TraceEntry | undefined) =>
+    e !== undefined && e.k === "hook" && e.hook === "onDerivationInvalidate"
+      ? derivationIdOf(e as unknown as Json)
+      : undefined;
+  const isInvalidate = (e: TraceEntry | undefined) =>
+    e !== undefined && e.k === "hook" && e.hook === "onDerivationInvalidate";
+  for (const d of differences) {
+    const atRef = d.at.reference;
+    const atCand = d.at.candidate;
+    if (
+      d.op !== "changed" ||
+      d.stream !== "hook" ||
+      d.kind !== "onDerivationInvalidate" ||
+      d.path !== "args[0]" ||
+      atRef === undefined ||
+      atCand === undefined
+    ) {
+      continue;
+    }
+    const live = invalidated(reference[atRef]);
+    const led = invalidated(candidate[atCand]);
+    if (live === undefined || led === undefined || live === led) {
+      continue;
+    }
+    timeline ??= staleTimeline(reference);
+    if (
+      freshBefore(timeline, led, atRef) ||
+      !freshBefore(timeline, live, atRef)
+    ) {
+      continue;
+    }
+    let tail: number | undefined;
+    for (let i = atCand + 1; isInvalidate(candidate[i]); i++) {
+      if (invalidated(candidate[i]) === live) {
+        tail = i;
         break;
       }
-      fresh = f;
     }
-    if (!fresh) {
-      d.stale = true;
+    const extra =
+      tail === undefined
+        ? undefined
+        : differences.find(
+            (x) =>
+              x.op === "extra" &&
+              x.engine === d.engine &&
+              x.stream === "hook" &&
+              x.kind === "onDerivationInvalidate" &&
+              x.step === d.step &&
+              x.at.candidate === tail,
+          );
+    if (extra !== undefined) {
+      d.staleLed = true;
+      extra.staleLed = true;
     }
   }
 
@@ -4732,7 +4990,7 @@ export async function runScenario(
   const advisories: string[] = [];
   const steps = stepOps(first);
   for (const [engine, trace] of Object.entries(theirs)) {
-    const compared = markAfterRetryWrite(
+    const retried = markAfterRetryWrite(
       markAcrossChangeset(
         markReportedTwice(
           markMispaired(
@@ -4761,6 +5019,7 @@ export async function runScenario(
       first,
       trace,
     );
+    const compared = markStaleLed(retried, first, trace);
     const contractDiffs = fileMoves(
       def.name,
       compared,

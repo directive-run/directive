@@ -141,6 +141,16 @@ export interface Difference {
    */
   afterRetryWrite?: true;
   /**
+   * Set by `markStaleLed` (diff/scenario.ts; the L13 gate's finish, row
+   * (bx)'s knock-on; deep seed 1) on the two differences of one run of
+   * onDerivationInvalidate records in which the engine invalidates, before
+   * the derivation 1.35 invalidates, one that is stale on 1.35: the
+   * `changed` pair (1.35's live derivation against the engine's stale-on-
+   * 1.35 one) and the `extra` record of 1.35's derivation later in the
+   * same run. Only an entry with `staleLed` reads it.
+   */
+  staleLed?: true;
+  /**
    * Set by `markStale` (diff/scenario.ts) on a fuzz difference of a
    * derivation's record (its compute, invalidation or notify) when, on the
    * reference at that point, the derivation's last compute threw or it has

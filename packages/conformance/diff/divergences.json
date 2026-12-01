@@ -52520,5 +52520,203 @@
     "reason": "Row (be) in its second form (the L13 gate's run 4; deep seed 24301, spec diff-notes l13gate/r3/stops/r3deep24301b.json): a changeset counts as one of the steps of a goBack, and each step is taken in turn (GATE-7.md; core-next pin l8-history-rows-ba-bc-be; the entries l10-fuzz-be-hook-onFactsBatch-changed-back and l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset, which are unchanged). Here the `back` starts on a closed changeset's own end: a changeset over snapshots 5 to 8, then `back 2` from snapshot 8. 1.35 jumps to the changeset's start, snapshot 5, and stops there; 2.0 takes the changeset as one step and one more plain step, to snapshot 4. The run-3 entry does not cover it: there 1.35 lands inside the changeset and 2.0 on its start. This covers a pair of restore batches (`pair` restoreBatches) in a `back` step (`during` \"back\") only in that form (`fromChangesetEnd`, diff/scenario.ts `markAcrossChangeset`): both engines navigate once, from the same snapshot, the end of a changeset that closed before, the same on both by its snapshot ids; the step asks for n steps, two or more; 1.35 lands on the changeset's start and 2.0 n - 1 snapshots before it (the first snapshot at most); and the facts 2.0's restore leaves equal the snapshot 2.0 itself took at the index it lands on (its onSnapshot record), with no other fact written. It ends the comparison there (`ends`): every later record reads the other snapshot. A `back` with no changeset, one from past the end or from inside, a `back 1`, a `goTo`, a `forward`, 1.35 landing elsewhere, 2.0 landing on another index, or a 2.0 that lands there with a fact that differs from its snapshot still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
     "approvedBy": "Jason Comes",
     "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-bx-hook-onDerivationInvalidate-stale-led-changed",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "engine": "v2",
+    "when": ["watchIncludesFacts"],
+    "group": "row-bx",
+    "kind": "onDerivationInvalidate",
+    "op": "changed",
+    "path": "args[0]",
+    "staleLed": true,
+    "bound": {
+      "match": [
+        {
+          "path": "args[0]",
+          "from": {
+            "$like": "snapshotDerivation"
+          },
+          "to": {
+            "$like": "snapshotDerivation"
+          },
+          "record": {
+            "k": "hook",
+            "hook": "onDerivationInvalidate",
+            "args": [
+              {
+                "$like": "snapshotDerivation"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reason": "Row (bx)'s knock-on (the L13 gate's finish, run 5): a watched distributable snapshot that includes facts (`when` watchIncludesFacts) also subscribes to them, and on a fact write 2.0 reads the snapshot again, which computes the derivations it holds; 1.35's watch hears derivations only. Found by long seed 1 (plugins phase, test 1,302; spec diff-notes l13gate/r4/stops/r4deep1.json, public-API probe l13gate/tri5a/repro-deep1b.mjs: with the watch's facts empty the engines agree, and with an explicit read of the derivations before the batch 1.35 gives 2.0's order). A derivation whose last compute threw stays stale on 1.35; 2.0's extra read computes it, so 2.0 tracks it again (the entries l12-fuzz-bx-*-retracked-extra, which are unchanged). The next batch writes a fact of that derivation and then a fact of a derivation live on both engines: 2.0 invalidates the re-tracked ones first (d1, d2) and then the live one (d0), in write order, and 1.35 invalidates the live one only. The comparison pairs 1.35's one record with the first of 2.0's run, so the re-tracked derivation's extra invalidation shows as onDerivationInvalidate changed at args[0] (d0 on 1.35, d1 on 2.0) and 2.0's own invalidation of the live derivation as an extra record later in the same run. This covers the pair. It covers that difference only in that form (`staleLed`, diff/scenario.ts `markStaleLed`), both differences or neither: the pair's 2.0 id is a fuzz derivation that on 1.35, just before 1.35's record, last threw or has never computed, and its 1.35 id is one that is fresh there; 2.0 invalidates 1.35's derivation itself later in the same run of onDerivationInvalidate records, in the same step, with nothing but invalidations between, and that record is the extra one. A case with no fact-including watch, a pair whose 2.0 derivation is not stale on 1.35, a pair 2.0 never follows with 1.35's derivation, an extra invalidation of another derivation, and an extra one with no such pair still fail (diff/self/l13-gate-run5.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked how the gate should finish, given that run 4's two new long-seed failures were both triaged as knock-ons of approved row (bx) (a watch that includes facts also hears those facts on 2.0) and not 2.0 bugs, he answered \"Sign both, merge on short seeds (Recommended)\" (2026-11-30), with his earlier \"Yes, widen (bx) to its knock-on effects (Recommended)\" (2026-11-22), next to (bx)'s own approval, the L12 RFC's decision (bx), \"Option taken: approved, in L12a\", under \"I approve you for to do everything\" (2026-11-15).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-bx-hook-onDerivationInvalidate-stale-led-extra",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "engine": "v2",
+    "when": ["watchIncludesFacts"],
+    "group": "row-bx",
+    "kind": "onDerivationInvalidate",
+    "op": "extra",
+    "staleLed": true,
+    "requires": {
+      "stream": "hook",
+      "kind": "onDerivationInvalidate",
+      "op": "changed",
+      "bound": {
+        "match": [
+          {
+            "path": "args[0]",
+            "from": {
+              "$like": "snapshotDerivation"
+            },
+            "to": {
+              "$like": "snapshotDerivation"
+            },
+            "record": {
+              "k": "hook",
+              "hook": "onDerivationInvalidate",
+              "args": [
+                {
+                  "$like": "snapshotDerivation"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onDerivationInvalidate",
+          "args": [
+            {
+              "$like": "snapshotDerivation"
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "Row (bx)'s knock-on (the L13 gate's finish, run 5): a watched distributable snapshot that includes facts (`when` watchIncludesFacts) also subscribes to them, and on a fact write 2.0 reads the snapshot again, which computes the derivations it holds; 1.35's watch hears derivations only. Found by long seed 1 (plugins phase, test 1,302; spec diff-notes l13gate/r4/stops/r4deep1.json, public-API probe l13gate/tri5a/repro-deep1b.mjs: with the watch's facts empty the engines agree, and with an explicit read of the derivations before the batch 1.35 gives 2.0's order). A derivation whose last compute threw stays stale on 1.35; 2.0's extra read computes it, so 2.0 tracks it again (the entries l12-fuzz-bx-*-retracked-extra, which are unchanged). The next batch writes a fact of that derivation and then a fact of a derivation live on both engines: 2.0 invalidates the re-tracked ones first (d1, d2) and then the live one (d0), in write order, and 1.35 invalidates the live one only. The comparison pairs 1.35's one record with the first of 2.0's run, so the re-tracked derivation's extra invalidation shows as onDerivationInvalidate changed at args[0] (d0 on 1.35, d1 on 2.0) and 2.0's own invalidation of the live derivation as an extra record later in the same run. This covers 2.0's own invalidation of the live derivation, the extra record, and only in a case that holds such a pair at or before it (`requires`). It covers that difference only in that form (`staleLed`, diff/scenario.ts `markStaleLed`), both differences or neither: the pair's 2.0 id is a fuzz derivation that on 1.35, just before 1.35's record, last threw or has never computed, and its 1.35 id is one that is fresh there; 2.0 invalidates 1.35's derivation itself later in the same run of onDerivationInvalidate records, in the same step, with nothing but invalidations between, and that record is the extra one. A case with no fact-including watch, a pair whose 2.0 derivation is not stale on 1.35, a pair 2.0 never follows with 1.35's derivation, an extra invalidation of another derivation, and an extra one with no such pair still fail (diff/self/l13-gate-run5.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked how the gate should finish, given that run 4's two new long-seed failures were both triaged as knock-ons of approved row (bx) (a watch that includes facts also hears those facts on 2.0) and not 2.0 bugs, he answered \"Sign both, merge on short seeds (Recommended)\" (2026-11-30), with his earlier \"Yes, widen (bx) to its knock-on effects (Recommended)\" (2026-11-22), next to (bx)'s own approval, the L12 RFC's decision (bx), \"Option taken: approved, in L12a\", under \"I approve you for to do everything\" (2026-11-15).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-bx-hook-onError-swapped-changed",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "engine": "v2",
+    "when": ["watchIncludesFacts"],
+    "group": "row-bx",
+    "kind": "onError",
+    "op": "changed",
+    "path": "args[0].$error.sourceId",
+    "swapOf": [
+      "l12-fuzz-bx-hook-onError-repaired-changed",
+      "l12-fuzz-bx-console-warn-distributable-skip-extra"
+    ],
+    "bound": {
+      "match": [
+        {
+          "path": "args[0].$error.sourceId",
+          "from": {
+            "$like": "derivation"
+          },
+          "to": {
+            "$like": "derivation"
+          },
+          "record": {
+            "k": "hook",
+            "hook": "onError",
+            "args": [
+              {
+                "$error": {
+                  "name": "DirectiveError",
+                  "message": {
+                    "$like": "derivationThrownMessage"
+                  },
+                  "context": {
+                    "$undefined": true
+                  },
+                  "recoverable": true,
+                  "source": "derivation",
+                  "sourceId": {
+                    "$like": "derivation"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "reason": "Row (bx)'s knock-on (the L13 gate's finish, run 5): a watched distributable snapshot that includes facts (`when` watchIncludesFacts) also subscribes to them, and on a fact write 2.0 reads the snapshot again, which computes the derivations it holds; 1.35's watch hears derivations only. Found by long seed 24301 (plugins phase, test 1,261; spec diff-notes l13gate/r4/stops/r4deep24301.json, public-API probe l13gate/tri5b/repro-deep24301.mjs: with the watch's facts empty the engines agree). d0 throws and d1, which reads d0, fails with d0's error, so every snapshot read reports the same message for d0, d0 and d1 in turn. 2.0's extra read at the end of the write adds one more such group and its two \"Skipping derivation\" warnings (the entries l12-fuzz-bx-hook-onError-extra and l12-fuzz-bx-console-warn-distributable-skip-extra, which are unchanged). With one group more on 2.0 the comparison pairs the reports one place apart: a d0 report of 1.35 with a d1 report of 2.0 (the entry l12-fuzz-bx-hook-onError-repaired-changed, unchanged, which needs 2.0's unpaired extra report equal to 1.35's half) and, further on, a d1 report of 1.35 with a d0 report of 2.0, where 2.0 has no unpaired d1 report left for that entry to read. This covers only that second pair, onError changed at $error.sourceId from one fuzz derivation to another in a recoverable derivation error (`record`) with the same message on both sides, and only as the other half of a swap (`swapOf`, diff/scenario.ts `swapped`): the same step holds the opposite pair of the same hook (2.0's derivation on 1.35 and 1.35's on 2.0, the same message) that the repaired-pairing entry covers by its own conditions, and an extra warning that the extra read's warning entry covers. A case with no fact-including watch, a pair with no opposite pair in its step, one with no extra-read warning, an error of another source, and a pair whose messages differ still fail (diff/self/l13-gate-run5.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked how the gate should finish, given that run 4's two new long-seed failures were both triaged as knock-ons of approved row (bx) (a watch that includes facts also hears those facts on 2.0) and not 2.0 bugs, he answered \"Sign both, merge on short seeds (Recommended)\" (2026-11-30), with his earlier \"Yes, widen (bx) to its knock-on effects (Recommended)\" (2026-11-22), next to (bx)'s own approval, the L12 RFC's decision (bx), \"Option taken: approved, in L12a\", under \"I approve you for to do everything\" (2026-11-15).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-bx-hook-onErrorRecovery-swapped-changed",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "engine": "v2",
+    "when": ["watchIncludesFacts"],
+    "group": "row-bx",
+    "kind": "onErrorRecovery",
+    "op": "changed",
+    "path": "args[0].$error.sourceId",
+    "swapOf": [
+      "l12-fuzz-bx-hook-onErrorRecovery-repaired-changed",
+      "l12-fuzz-bx-console-warn-distributable-skip-extra"
+    ],
+    "bound": {
+      "match": [
+        {
+          "path": "args[0].$error.sourceId",
+          "from": {
+            "$like": "derivation"
+          },
+          "to": {
+            "$like": "derivation"
+          },
+          "record": {
+            "k": "hook",
+            "hook": "onErrorRecovery",
+            "args": [
+              {
+                "$error": {
+                  "name": "DirectiveError",
+                  "message": {
+                    "$like": "derivationThrownMessage"
+                  },
+                  "context": {
+                    "$undefined": true
+                  },
+                  "recoverable": true,
+                  "source": "derivation",
+                  "sourceId": {
+                    "$like": "derivation"
+                  }
+                }
+              },
+              "skip"
+            ]
+          }
+        }
+      ]
+    },
+    "reason": "Row (bx)'s knock-on (the L13 gate's finish, run 5): a watched distributable snapshot that includes facts (`when` watchIncludesFacts) also subscribes to them, and on a fact write 2.0 reads the snapshot again, which computes the derivations it holds; 1.35's watch hears derivations only. Found by long seed 24301 (plugins phase, test 1,261; spec diff-notes l13gate/r4/stops/r4deep24301.json, public-API probe l13gate/tri5b/repro-deep24301.mjs: with the watch's facts empty the engines agree). d0 throws and d1, which reads d0, fails with d0's error, so every snapshot read reports the same message for d0, d0 and d1 in turn. 2.0's extra read at the end of the write adds one more such group and its two \"Skipping derivation\" warnings (the entries l12-fuzz-bx-hook-onErrorRecovery-extra and l12-fuzz-bx-console-warn-distributable-skip-extra, which are unchanged). With one group more on 2.0 the comparison pairs the reports one place apart: a d0 report of 1.35 with a d1 report of 2.0 (the entry l12-fuzz-bx-hook-onErrorRecovery-repaired-changed, unchanged, which needs 2.0's unpaired extra report equal to 1.35's half) and, further on, a d1 report of 1.35 with a d0 report of 2.0, where 2.0 has no unpaired d1 report left for that entry to read. This covers only that second pair, onErrorRecovery changed at $error.sourceId from one fuzz derivation to another in a recoverable derivation error (`record`) with the same message on both sides, and only as the other half of a swap (`swapOf`, diff/scenario.ts `swapped`): the same step holds the opposite pair of the same hook (2.0's derivation on 1.35 and 1.35's on 2.0, the same message) that the repaired-pairing entry covers by its own conditions, and an extra warning that the extra read's warning entry covers. A case with no fact-including watch, a pair with no opposite pair in its step, one with no extra-read warning, an error of another source, and a pair whose messages differ still fail (diff/self/l13-gate-run5.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked how the gate should finish, given that run 4's two new long-seed failures were both triaged as knock-ons of approved row (bx) (a watch that includes facts also hears those facts on 2.0) and not 2.0 bugs, he answered \"Sign both, merge on short seeds (Recommended)\" (2026-11-30), with his earlier \"Yes, widen (bx) to its knock-on effects (Recommended)\" (2026-11-22), next to (bx)'s own approval, the L12 RFC's decision (bx), \"Option taken: approved, in L12a\", under \"I approve you for to do everything\" (2026-11-15).",
+    "approvedBy": "Jason Comes",
+    "date": "2026-11-30"
   }
 ]

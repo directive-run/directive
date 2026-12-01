@@ -904,6 +904,8 @@ export interface DivergenceEntry {
   acrossChangeset?: unknown;
   fromChangesetEnd?: unknown;
   afterRetryWrite?: unknown;
+  staleLed?: unknown;
+  swapOf?: unknown;
   stale?: unknown;
   afterMet?: unknown;
   afterError?: unknown;
@@ -963,7 +965,9 @@ const DIVERGENCE_OPTIONAL = [
   "secondReportOf",
   "snapshotFollows",
   "stale",
+  "staleLed",
   "step",
+  "swapOf",
   "when",
 ];
 const STREAMS = [
@@ -1279,6 +1283,66 @@ export function checkDivergences(
     ) {
       fail(
         `${label} afterRetryWrite must be true, on a fuzz entry of op "missing" with when "resolverRetry" and no ends, for a run's completion record (external wrote, onResolverComplete, resolver.complete, onRequirementMet or requirement.met) only: it covers the completion of a run the engine cancelled in the pass after the write of row a's re-dispatched run`,
+      );
+    }
+    if (
+      e.staleLed !== undefined &&
+      (e.staleLed !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.stream !== "hook" ||
+        e.kind !== "onDerivationInvalidate" ||
+        !(e.op === "extra" || (e.op === "changed" && e.path === "args[0]")) ||
+        e.ends !== undefined ||
+        e.stale !== undefined ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("watchIncludesFacts"))
+    ) {
+      fail(
+        `${label} staleLed must be true, on a fuzz entry for hook onDerivationInvalidate of op "extra" or op "changed" at args[0], with when "watchIncludesFacts" and no ends or stale: it covers the two differences of a run of invalidations 2.0 opens with a derivation that is stale on 1.35`,
+      );
+    }
+    if (
+      e.swapOf !== undefined &&
+      (!Array.isArray(e.swapOf) ||
+        e.swapOf.length === 0 ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.op !== "changed" ||
+        e.path !== "args[0].$error.sourceId" ||
+        e.stream !== "hook" ||
+        !["onError", "onErrorRecovery"].includes(e.kind as string) ||
+        e.ends !== undefined ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("watchIncludesFacts") ||
+        !(e.swapOf as unknown[]).every((id) => {
+          const named = entries.find(
+            (x) => (x as Partial<DivergenceEntry> | null)?.id === id,
+          ) as Partial<DivergenceEntry> | undefined;
+
+          return (
+            named !== undefined &&
+            named.group === e.group &&
+            named.swapOf === undefined &&
+            ((named.op === "changed" &&
+              named.stream === e.stream &&
+              named.kind === e.kind) ||
+              (named.op === "extra" &&
+                named.stream === "console" &&
+                named.kind === "warn"))
+          );
+        }) ||
+        !["changed", "extra"].every((op) =>
+          (e.swapOf as unknown[]).some(
+            (id) =>
+              (
+                entries.find(
+                  (x) => (x as Partial<DivergenceEntry> | null)?.id === id,
+                ) as Partial<DivergenceEntry> | undefined
+              )?.op === op,
+          ),
+        ))
+    ) {
+      fail(
+        `${label} swapOf must list entries of its own group, at least one of op "changed" for its own hook and one of op "extra" for a console warning, none with swapOf, on a fuzz entry of op "changed" at args[0].$error.sourceId for hook onError or onErrorRecovery with when "watchIncludesFacts" and no ends: it covers one half of a swap whose other half a listed entry covers`,
       );
     }
     if (

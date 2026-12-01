@@ -475,6 +475,101 @@ established.
   `onInit` hook extra on 2.0 in step 0 (`$G/r4/deep/r-24301/case-5.json`).
   Run 3's hard failure had ended the seed before it.
 
+## Run 5: the finish
+
+**The owner's decision.** Run 4 ended with two new long-seed hard failures
+and nothing signed for them. Both were then triaged (`$G/tri5a/`,
+`$G/tri5b/`, each with a plain script on the public API and its outputs on
+both engines) as knock-ons of approved row (bx): a watch that includes
+facts also hears those facts on 2.0. Neither is a 2.0 bug. On 2026-11-30
+the owner was asked how the gate should finish and answered: "Sign both,
+merge on short seeds (Recommended)". That option was: sign narrow (bx)
+entries for both cases with self-tests, replay the two failing specs to 0
+unexplained, rerun the checks and the short seeds, and run no more long
+seeds for the gate. Under the 2026-11-09 rule the long seeds run nightly
+and report; a real 2.0 bug they find still blocks at once.
+
+Four entries are signed on that instruction and quote it, all in group
+`row-bx` with `when` watchIncludesFacts. No existing entry changed and the
+comparison (`compareContract`) did not change. Nothing else was signed.
+
+**Long seed 1, test 1,302: a run of invalidations that 2.0 opens with a
+derivation stale on 1.35.** `d1` throws once, so on 1.35 it stays stale.
+2.0's watch hears the next write of `f1`, reads its snapshot again and so
+computes `d1` and `d2` (the `retracked-extra` entries). The next batch
+writes `f1` and then `f0`: 2.0 invalidates `d1`, `d2`, then `d0`; 1.35
+invalidates `d0` only. The comparison pairs 1.35's `d0` with 2.0's `d1`,
+which leaves a `changed` at `args[0]` and an extra `d0`. The probe
+(`$G/tri5a/repro-deep1b.mjs`) shows the same on the public API; with the
+watch's facts empty the engines agree, and with an explicit read of `d1`
+and `d2` before the batch 1.35 gives 2.0's order.
+
+- `l13-fuzz-bx-hook-onDerivationInvalidate-stale-led-changed`: the pair,
+  where 2.0's id is a fuzz derivation stale on 1.35 just before 1.35's
+  record and 1.35's id is fresh there.
+- `l13-fuzz-bx-hook-onDerivationInvalidate-stale-led-extra`: 2.0's own
+  invalidation of 1.35's id later in the same run of invalidations, in the
+  same step; it also `requires` the pair.
+
+Both read the new mark `staleLed` (`markStaleLed`, diff/scenario.ts), set
+on both differences or neither. The pair is also not marked when 2.0 never
+invalidates 1.35's derivation in that run, so a 2.0 that dropped a live
+invalidation still fails. `markStale`'s timeline moved into a function
+both marks read (`staleTimeline`); its rule is unchanged. There is no
+observe twin: neither engine observes an invalidation.
+
+**Long seed 24301, test 1,261: the other half of a swap of error
+reports.** `d0` throws and `d1` reads `d0`, so every snapshot read reports
+one message three times (`d0`, `d0`, `d1`). 2.0's extra read at the end of
+the write adds one more group and two "Skipping derivation" warnings
+(probe `$G/tri5b/repro-deep24301.mjs`: nine reports on 2.0, six on 1.35,
+six on both with the watch's facts empty). The comparison pairs the
+reports one place apart: 1.35's `d0` with 2.0's `d1`, which the run-5 L12
+entries `repaired-changed` cover, and further on 1.35's `d1` with 2.0's
+`d0`, where 2.0 has no unpaired `d1` report left for those entries to
+read.
+
+- `l13-fuzz-bx-hook-onError-swapped-changed` and
+  `l13-fuzz-bx-hook-onErrorRecovery-swapped-changed`: a `changed` at
+  `args[0].$error.sourceId` between two fuzz derivations, in a recoverable
+  derivation error with the same message on both sides, only where the
+  same step holds the opposite pair of that hook covered by the
+  `repaired-changed` entry and an extra warning covered by
+  `l12-fuzz-bx-console-warn-distributable-skip-extra` (the new field
+  `swapOf`, `swapped` in diff/scenario.ts). A `swapOf` entry never counts
+  as the cover of the opposite pair.
+
+**Self-tests** (`diff/self/l13-gate-run5.test.ts`, 14; the seed-24301
+tests read the seed's own two traces up to the failing step,
+`l13-gate-run5.seed24301.json`, because the pairing depends on the whole
+case before it). Each of these still fails: no fact-including watch; a
+2.0 id that is not stale on 1.35; an extra invalidation of a different
+id; the pair with no later invalidation of 1.35's id; the extra record
+without the pair. For the swap: no fact-including watch; no opposite
+pair; the opposite pair in another step; an opposite pair no listed entry
+covers; no extra-read warning; another error source; a different message.
+The census checks both fields' shapes (lib/census.ts).
+
+**Replays.** `r4deep1` and `r4deep24301`: 0 unexplained each (2 each
+before). Run 3's `r3deep1`, `r3deep24301`, `r3deep24301b`: still 0
+(`$G/r5/replay/`).
+
+**The gate merges on the short seeds.** All 21 PR seeds were rerun on the
+final harness (Results). No long seed was rerun, by the owner's decision.
+The long seeds run nightly and report. Their reported, untriaged cases at
+the time of the merge:
+
+- Seed 1: reported cases 1/6 to 1/14 (in run 4's numbering, cases 1317,
+  1981, 102, 651, 976, 1150, 1234, 1369 and 133).
+- Seed 2: reported cases 2/8 to 2/11 (2/8 is described under "The deep
+  seeds"; the others under "Run 3: the deep seeds").
+- Seed 24301: case 797 (an `onInit` hook extra on 2.0 in step 0; "Run 4:
+  the deep seeds").
+
+Whether the long seeds now run clean past tests 1,302 and 1,261 is not
+known: the two specs replay clean, and the nightly run will say what
+comes after them.
+
 ## The letters introduced at L13
 
 A self-check: every row letter first used at L13, and where it is defined.
@@ -682,6 +777,22 @@ is called closed.
 
 ## Results
 
+**Run 5, on the final tree** (`$G/logs/r5c/status.txt` before the seeds;
+`$G/logs/r5d/status.txt` after this file's edit; seeds
+`$G/seeds/pr5-seeds.exit`, `slow5-seeds.exit`):
+
+| Check | Exit | Notes |
+| --- | --- | --- |
+| Diff self-tests (`diff/self`) | 0 | 651 tests in 38 files: run 4's 637, none changed, and 14 new |
+| `test:checks`, `check:expects`, census, `oracle:guard` | 0 each | 257 checks; census 456 fuzz cases, all on 2.0 too |
+| Conformance typecheck, root biome | 0 each | |
+| `ratchet --update` | 0 | No change; 3,173 |
+| `oracle:update` | 0 | Last |
+| The 21 PR seeds | 0, but 17 | d, 1 to 16, 18 to 20 exit 0 (7, 9, 11: 386, 614, 864 s; the rest 33 to 113 s). **17 exits 1** on `pr17l`: its spec equals run 4's, byte for byte |
+| Deep seeds | — | Not rerun, by the owner's decision ("Run 5: the finish") |
+| Replays | 0 | `r4deep1`, `r4deep24301`, `r3deep1`, `r3deep24301`, `r3deep24301b`: 0 unexplained each |
+| `selector-1000` | — | Not rerun (load 6 to 11) |
+
 **Run 4, on the final tree** (`$G/logs/r4a/status.txt` before the seeds;
 `$G/logs/r4b/status.txt` after this file's edit; seeds
 `$G/seeds/pr4-seeds.exit`, `$G/r4/deep/exits.txt`):
@@ -760,18 +871,14 @@ closed: the owner approved a fourth run on 2026-11-30 ("Yes, run 4, sign
 both (Recommended)") and run 4 signed them as row a's knock-on and row
 (be)'s second form.
 
-Open after run 4:
+Run 4's stops, the two new long-seed hard failures, are closed: both
+were triaged as row (bx) knock-ons, and on 2026-11-30 the owner answered
+"Sign both, merge on short seeds (Recommended)". Run 5 signed four narrow
+entries for them ("Run 5: the finish").
 
-1. **Deep seed 1's new hard failure** ("Run 4: the deep seeds", stop 1):
-   the order and count of derivation invalidations in a two-fact batch,
-   under a fact-including watch after a `replay`. Untriaged.
-2. **Deep seed 24301's new hard failure** (stop 2): which derivation an
-   error report names (`sourceId`) after a distributable snapshot skips a
-   throwing derivation. Untriaged.
-
-Neither is signed. Each could be a row (bx) knock-on, a 2.0 bug or a
-harness pairing effect; that is not known. Deep runs report and do not
-gate (A2), so the PR-seed gate is met. A fifth run is the owner's call.
+Open after run 5: none that gates. The long seeds were not rerun; they
+report nightly, and their untriaged reported cases are listed under "Run
+5: the finish".
 
 No engine code was changed in any run.
 

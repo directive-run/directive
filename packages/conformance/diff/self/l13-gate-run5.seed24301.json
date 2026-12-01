@@ -1,0 +1,1754 @@
+{
+  "reference": [
+    {
+      "k": "hook",
+      "hook": "onInit",
+      "args": []
+    },
+    {
+      "k": "step",
+      "i": 0,
+      "step": {
+        "op": "run",
+        "label": "listen for history changes"
+      }
+    },
+    {
+      "k": "async",
+      "i": 0
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "system.init"
+      }
+    },
+    {
+      "k": "step",
+      "i": 1,
+      "step": {
+        "op": "start"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onFactsBatch",
+      "args": [
+        [
+          {
+            "key": "f0",
+            "origin": "authored",
+            "prev": {
+              "$undefined": true
+            },
+            "type": "set",
+            "value": 0
+          },
+          {
+            "key": "f1",
+            "origin": "authored",
+            "prev": {
+              "$undefined": true
+            },
+            "type": "set",
+            "value": 0
+          }
+        ]
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "key": "f0",
+        "next": 0,
+        "origin": "authored",
+        "prev": {
+          "$undefined": true
+        },
+        "type": "fact.change"
+      }
+    },
+    {
+      "k": "observe",
+      "event": {
+        "key": "f1",
+        "next": 0,
+        "origin": "authored",
+        "prev": {
+          "$undefined": true
+        },
+        "type": "fact.change"
+      }
+    },
+    {
+      "k": "notify",
+      "id": "f0",
+      "value": 0
+    },
+    {
+      "k": "notify",
+      "id": "f1",
+      "value": 0
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationCompute",
+      "args": ["d0", 0, ["f1"]]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "id": "d0",
+        "type": "derivation.compute",
+        "value": 0
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationCompute",
+      "args": ["d1", 0, ["f0", "derive.d0"]]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "id": "d1",
+        "type": "derivation.compute",
+        "value": 0
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onStart",
+      "args": []
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "system.start"
+      }
+    },
+    {
+      "k": "async",
+      "i": 1
+    },
+    {
+      "k": "hook",
+      "hook": "onSnapshot",
+      "args": [
+        {
+          "facts": {
+            "f0": 0,
+            "f1": 0
+          },
+          "id": 1,
+          "trigger": "facts-changed:f0,f1",
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileStart",
+      "args": [
+        {
+          "get": {
+            "$fn": true
+          },
+          "has": {
+            "$fn": true
+          }
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "reconcile.start"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileEnd",
+      "args": [
+        {
+          "canceled": [],
+          "completed": [],
+          "inflight": [],
+          "unmet": []
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "resolversCanceled": 0,
+        "resolversCompleted": 0,
+        "type": "reconcile.end"
+      }
+    },
+    {
+      "k": "step",
+      "i": 2,
+      "step": {
+        "op": "run",
+        "label": "watch a distributable snapshot"
+      }
+    },
+    {
+      "k": "async",
+      "i": 2
+    },
+    {
+      "k": "step",
+      "i": 3,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"replay\"}"
+      }
+    },
+    {
+      "k": "external",
+      "data": [
+        "history",
+        {
+          "changes": 1,
+          "ids": [1],
+          "index": 0,
+          "length": 1,
+          "ordered": true,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "k": "async",
+      "i": 3
+    },
+    {
+      "k": "step",
+      "i": 4,
+      "step": {
+        "ms": 1,
+        "op": "advance"
+      }
+    },
+    {
+      "k": "async",
+      "i": 4
+    },
+    {
+      "k": "step",
+      "i": 5,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"publish\",\"event\":\"own\",\"value\":0}"
+      }
+    },
+    {
+      "k": "async",
+      "i": 5
+    },
+    {
+      "k": "step",
+      "i": 6,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"dispatch\",\"module\":0,\"event\":0,\"value\":0}"
+      }
+    },
+    {
+      "k": "async",
+      "i": 6
+    },
+    {
+      "k": "step",
+      "i": 7,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"dispatch\",\"module\":0,\"event\":0,\"value\":6}"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationInvalidate",
+      "args": ["d0"]
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationInvalidate",
+      "args": ["d1"]
+    },
+    {
+      "k": "hook",
+      "hook": "onFactsBatch",
+      "args": [
+        [
+          {
+            "key": "f1",
+            "origin": "authored",
+            "prev": 0,
+            "type": "set",
+            "value": 6
+          }
+        ]
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "key": "f1",
+        "next": 6,
+        "origin": "authored",
+        "prev": 0,
+        "type": "fact.change"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] derivation \"d0\" threw: a.d0 throws at 6. The default error strategy skips it silently. Configure errorBoundary.onDerivationError (or errorBoundary.onError) to handle it; this warning shows once per source and only in development."
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "notify",
+      "id": "d0",
+      "value": {
+        "$throws": {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d0\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] derivation \"d1\" threw: a.d0 throws at 6. The default error strategy skips it silently. Configure errorBoundary.onDerivationError (or errorBoundary.onError) to handle it; this warning shows once per source and only in development."
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d1\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "external",
+      "data": [
+        "watch",
+        {
+          "createdAt": 1,
+          "data": {
+            "f1": 6
+          },
+          "version": "62ee5af8"
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "notify",
+      "id": "d1",
+      "value": {
+        "$throws": {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d0\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d1\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "notify",
+      "id": "f1",
+      "value": 6
+    },
+    {
+      "k": "async",
+      "i": 7
+    },
+    {
+      "k": "hook",
+      "hook": "onSnapshot",
+      "args": [
+        {
+          "facts": {
+            "f0": 0,
+            "f1": 6
+          },
+          "id": 2,
+          "trigger": "facts-changed:f1",
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileStart",
+      "args": [
+        {
+          "get": {
+            "$fn": true
+          },
+          "has": {
+            "$fn": true
+          }
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "reconcile.start"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileEnd",
+      "args": [
+        {
+          "canceled": [],
+          "completed": [],
+          "inflight": [],
+          "unmet": []
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "resolversCanceled": 0,
+        "resolversCompleted": 0,
+        "type": "reconcile.end"
+      }
+    }
+  ],
+  "candidate": [
+    {
+      "k": "hook",
+      "hook": "onInit",
+      "args": []
+    },
+    {
+      "k": "step",
+      "i": 0,
+      "step": {
+        "op": "run",
+        "label": "listen for history changes"
+      }
+    },
+    {
+      "k": "async",
+      "i": 0
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "system.init"
+      }
+    },
+    {
+      "k": "step",
+      "i": 1,
+      "step": {
+        "op": "start"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onFactsBatch",
+      "args": [
+        [
+          {
+            "key": "f0",
+            "origin": "authored",
+            "prev": {
+              "$undefined": true
+            },
+            "type": "set",
+            "value": 0
+          },
+          {
+            "key": "f1",
+            "origin": "authored",
+            "prev": {
+              "$undefined": true
+            },
+            "type": "set",
+            "value": 0
+          }
+        ]
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "key": "f0",
+        "next": 0,
+        "origin": "authored",
+        "prev": {
+          "$undefined": true
+        },
+        "type": "fact.change"
+      }
+    },
+    {
+      "k": "observe",
+      "event": {
+        "key": "f1",
+        "next": 0,
+        "origin": "authored",
+        "prev": {
+          "$undefined": true
+        },
+        "type": "fact.change"
+      }
+    },
+    {
+      "k": "notify",
+      "id": "f0",
+      "value": 0
+    },
+    {
+      "k": "notify",
+      "id": "f1",
+      "value": 0
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationCompute",
+      "args": ["d0", 0, ["f1"]]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "id": "d0",
+        "type": "derivation.compute",
+        "value": 0
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationCompute",
+      "args": ["d1", 0, ["f0", "derive.d0"]]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "id": "d1",
+        "type": "derivation.compute",
+        "value": 0
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onStart",
+      "args": []
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "system.start"
+      }
+    },
+    {
+      "k": "async",
+      "i": 1
+    },
+    {
+      "k": "hook",
+      "hook": "onSnapshot",
+      "args": [
+        {
+          "facts": {
+            "f0": 0,
+            "f1": 0
+          },
+          "id": 1,
+          "trigger": "facts-changed:f0,f1",
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileStart",
+      "args": [
+        {
+          "get": {
+            "$fn": true
+          },
+          "has": {
+            "$fn": true
+          }
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "reconcile.start"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileEnd",
+      "args": [
+        {
+          "canceled": [],
+          "completed": [],
+          "inflight": [],
+          "unmet": []
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "resolversCanceled": 0,
+        "resolversCompleted": 0,
+        "type": "reconcile.end"
+      }
+    },
+    {
+      "k": "step",
+      "i": 2,
+      "step": {
+        "op": "run",
+        "label": "watch a distributable snapshot"
+      }
+    },
+    {
+      "k": "async",
+      "i": 2
+    },
+    {
+      "k": "step",
+      "i": 3,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"replay\"}"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onHistoryNavigate",
+      "args": [0, 0]
+    },
+    {
+      "k": "external",
+      "data": [
+        "history",
+        {
+          "changes": 2,
+          "ids": [1],
+          "index": 0,
+          "length": 1,
+          "ordered": true,
+          "paused": false
+        }
+      ]
+    },
+    {
+      "k": "async",
+      "i": 3
+    },
+    {
+      "k": "step",
+      "i": 4,
+      "step": {
+        "ms": 1,
+        "op": "advance"
+      }
+    },
+    {
+      "k": "async",
+      "i": 4
+    },
+    {
+      "k": "step",
+      "i": 5,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"publish\",\"event\":\"own\",\"value\":0}"
+      }
+    },
+    {
+      "k": "async",
+      "i": 5
+    },
+    {
+      "k": "step",
+      "i": 6,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"dispatch\",\"module\":0,\"event\":0,\"value\":0}"
+      }
+    },
+    {
+      "k": "async",
+      "i": 6
+    },
+    {
+      "k": "step",
+      "i": 7,
+      "step": {
+        "op": "run",
+        "label": "{\"op\":\"dispatch\",\"module\":0,\"event\":0,\"value\":6}"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationInvalidate",
+      "args": ["d0"]
+    },
+    {
+      "k": "hook",
+      "hook": "onDerivationInvalidate",
+      "args": ["d1"]
+    },
+    {
+      "k": "hook",
+      "hook": "onFactsBatch",
+      "args": [
+        [
+          {
+            "key": "f1",
+            "origin": "authored",
+            "prev": 0,
+            "type": "set",
+            "value": 6
+          }
+        ]
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "key": "f1",
+        "next": 6,
+        "origin": "authored",
+        "prev": 0,
+        "type": "fact.change"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] derivation \"d0\" threw: a.d0 throws at 6. The default error strategy skips it silently. Configure errorBoundary.onDerivationError (or errorBoundary.onError) to handle it; this warning shows once per source and only in development."
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "notify",
+      "id": "d0",
+      "value": {
+        "$throws": {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d0\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] derivation \"d1\" threw: a.d0 throws at 6. The default error strategy skips it silently. Configure errorBoundary.onDerivationError (or errorBoundary.onError) to handle it; this warning shows once per source and only in development."
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d1\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "external",
+      "data": [
+        "watch",
+        {
+          "createdAt": 1,
+          "data": {
+            "f1": 6
+          },
+          "version": "62ee5af8"
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "notify",
+      "id": "d1",
+      "value": {
+        "$throws": {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d0\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d1\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "notify",
+      "id": "f1",
+      "value": 6
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d0\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d0"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onError",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onErrorRecovery",
+      "args": [
+        {
+          "$error": {
+            "name": "DirectiveError",
+            "message": "a.d0 throws at 6",
+            "context": {
+              "$undefined": true
+            },
+            "recoverable": true,
+            "source": "derivation",
+            "sourceId": "d1"
+          }
+        },
+        "skip"
+      ]
+    },
+    {
+      "k": "console",
+      "level": "warn",
+      "args": [
+        "[Directive] getDistributableSnapshot: Skipping derivation \"d1\" due to error:",
+        {
+          "$error": {
+            "name": "Error",
+            "message": "a.d0 throws at 6"
+          }
+        }
+      ]
+    },
+    {
+      "k": "async",
+      "i": 7
+    },
+    {
+      "k": "hook",
+      "hook": "onSnapshot",
+      "args": [
+        {
+          "facts": {
+            "f0": 0,
+            "f1": 6
+          },
+          "id": 2,
+          "trigger": "facts-changed:f1",
+          "ordered": true
+        }
+      ]
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileStart",
+      "args": [
+        {
+          "get": {
+            "$fn": true
+          },
+          "has": {
+            "$fn": true
+          }
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "type": "reconcile.start"
+      }
+    },
+    {
+      "k": "hook",
+      "hook": "onReconcileEnd",
+      "args": [
+        {
+          "canceled": [],
+          "completed": [],
+          "inflight": [],
+          "unmet": []
+        }
+      ]
+    },
+    {
+      "k": "observe",
+      "event": {
+        "resolversCanceled": 0,
+        "resolversCompleted": 0,
+        "type": "reconcile.end"
+      }
+    }
+  ]
+}
