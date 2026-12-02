@@ -208,16 +208,8 @@ describe("stub exports", () => {
   });
 });
 
+// A non-object entry is accepted as 1.35 accepts it (l13-parity-plugins.test.ts).
 describe("plugins: [undefined]", () => {
-  it.each([undefined, null, 42, "logging"])(
-    "a plugin entry %s is a clear error with code E_INVALID_PLUGIN",
-    (entry) => {
-      const error = thrown(() => build({ plugins: [entry] }));
-      expect(error.code).toBe("E_INVALID_PLUGIN");
-      expect(error.message).toContain(String(entry));
-    },
-  );
-
   it("a plugin object still registers", () => {
     const onStart = vi.fn();
     const system = build({ plugins: [{ name: "p", onStart }] });
