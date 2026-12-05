@@ -280,4 +280,8 @@ export type { SignalClock } from "./api/clock.js";
 // subpath (`@directive-run/core/inspect`, …); the root has no feature.
 export { FEATURE, hasFeature } from "./api/feature.js";
 export type { Feature } from "./api/feature.js";
-export type { FeatureName, Missing } from "./types/features.js";
+export type {
+  FeatureMembers,
+  FeatureName,
+  Missing,
+} from "./types/features.js";
