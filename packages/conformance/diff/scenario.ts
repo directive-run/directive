@@ -603,6 +603,17 @@ export interface Divergence {
    */
   afterRetryWrite?: true;
   /**
+   * Fuzz only, with `when` "navigatedPaused" (row (ay)'s thrown form;
+   * nightly seed 282449414, the owner's "Extend (ay), sign it
+   * (Recommended)", 2026-12-05): the entry covers a difference only in a
+   * step after a navigation step that threw on both engines while a
+   * `pause` step's pause was set, with no `resume`, `destroy`, `twin` or
+   * `restore` step between them (`Difference.afterPausedThrow`,
+   * `markAfterPausedThrow`). A navigation that did not throw, or threw on
+   * one engine only, marks nothing.
+   */
+  afterPausedThrow?: true;
+  /**
    * Fuzz only, hook onDerivationInvalidate, op `changed` (path `args[0]`)
    * or `extra`, with `when` "watchIncludesFacts" (the L13 gate's finish,
    * row (bx)'s knock-on; deep seed 1): the entry covers only the two
@@ -1684,6 +1695,8 @@ export function covers(
       (name === FUZZ_SCENARIO &&
         d.op === "missing" &&
         d.afterRetryWrite === true)) &&
+    (div.afterPausedThrow !== true ||
+      (name === FUZZ_SCENARIO && d.afterPausedThrow === true)) &&
     (div.staleLed !== true ||
       (name === FUZZ_SCENARIO &&
         (d.op === "changed" || d.op === "extra") &&
@@ -4389,6 +4402,93 @@ const FACT_WRITE_HOOKS: readonly string[] = [
  * Returns `differences`, marked in place. Self-tests:
  * diff/self/l13-gate-run4.test.ts.
  */
+/**
+ * Mark `Difference.afterPausedThrow` (row (ay)'s thrown form; nightly seed
+ * 282449414): a navigation that throws while history is paused. Both
+ * engines throw from the restore (an import turned a Date fact into an ISO
+ * string, so the restore fails validation); 1.35's restore clears the
+ * pause in its finally even so, and 2.0 keeps it (row (ay)). After that,
+ * 1.35's next write takes a snapshot 2.0 does not, and a later navigation
+ * can throw on 1.35 only. Marked: each difference in a step after a
+ * navigation step (`NAVIGATION_OPS`) at which both traces hold a `threw`
+ * record of that step (`where` "step i") and a `pause` step's pause was
+ * set (no `resume` since it), with no `resume`, `destroy`, `twin` or
+ * `restore` step after the navigation up to and including the
+ * difference's step. A navigation that did not throw, or threw on one
+ * engine only, marks nothing. Returns `differences`, marked in place.
+ * Self-test: diff/self/l13-ay-throw-while-paused.test.ts.
+ */
+export function markAfterPausedThrow(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  const threw = (trace: readonly TraceEntry[]) =>
+    new Set(
+      trace.flatMap((e) =>
+        e.k === "threw" && /^step \d+$/.test(e.where)
+          ? [Number(e.where.slice(5))]
+          : [],
+      ),
+    );
+  const both = threw(reference);
+  if (both.size === 0) {
+    return differences;
+  }
+  const theirs = threw(candidate);
+  const ops = [...stepOps(reference as TraceEntry[])].sort(
+    (a, b) => a[0] - b[0],
+  );
+  // The steps from which a difference is marked: each paused navigation
+  // that threw on both, until a step that ends what it explains.
+  const from: number[] = [];
+  let paused = false;
+  for (const [i, op] of ops) {
+    if (op === "pause") {
+      paused = true;
+    } else if (op === "resume") {
+      paused = false;
+    }
+    if (
+      op === "resume" ||
+      op === "destroy" ||
+      op === "twin" ||
+      op === "restore"
+    ) {
+      from.push(-i - 1);
+    } else if (
+      paused &&
+      NAVIGATION_OPS.has(op) &&
+      both.has(i) &&
+      theirs.has(i)
+    ) {
+      from.push(i);
+    }
+  }
+  if (!from.some((i) => i >= 0)) {
+    return differences;
+  }
+  for (const d of differences) {
+    let open = false;
+    for (const i of from) {
+      const at = i >= 0 ? i : -i - 1;
+      if (at >= d.step) {
+        break;
+      }
+      open = i >= 0;
+    }
+    // A reset at the difference's own step closes it too.
+    if (open && from.some((i) => i < 0 && -i - 1 === d.step)) {
+      open = false;
+    }
+    if (open) {
+      d.afterPausedThrow = true;
+    }
+  }
+
+  return differences;
+}
+
 export function markAfterRetryWrite(
   differences: Difference[],
   reference: readonly TraceEntry[],
@@ -5053,14 +5153,18 @@ export async function runScenario(
   const advisories: string[] = [];
   const steps = stepOps(first);
   for (const [engine, trace] of Object.entries(theirs)) {
-    const retried = markAfterRetryWrite(
-      markAcrossChangeset(
-        markReportedTwice(
-          markMispaired(
-            markAfterCancel(
-              markAfterError(
-                markAfterMet(
-                  markStale(compareContract(first, trace, engine), first),
+    const retried = markAfterPausedThrow(
+      markAfterRetryWrite(
+        markAcrossChangeset(
+          markReportedTwice(
+            markMispaired(
+              markAfterCancel(
+                markAfterError(
+                  markAfterMet(
+                    markStale(compareContract(first, trace, engine), first),
+                    first,
+                    trace,
+                  ),
                   first,
                   trace,
                 ),

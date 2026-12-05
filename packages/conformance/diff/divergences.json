@@ -41726,6 +41726,43 @@
     }
   },
   {
+    "id": "l13-fuzz-ay-hook-onSnapshot-missing-after-paused-throw",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "kind": "onSnapshot",
+    "engine": "v2",
+    "op": "missing",
+    "ends": true,
+    "when": ["navigatedPaused"],
+    "afterPausedThrow": true,
+    "group": "row-ay",
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onSnapshot",
+          "args": [
+            {
+              "$like": "snapshot"
+            }
+          ]
+        },
+        {
+          "k": "hook",
+          "hook": "onSnapshot",
+          "args": [
+            {
+              "$like": "snapshotDynamic"
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "Row (ay)'s thrown form (nightly run 47541619149, seed 282449414, phase \"across every layer\", case 773). Row (ay) (L8; owner-approved 2026-11-10, \"Approve all as recommended (Recommended)\"): a navigation puts back the pause it found, so after pause() a goBack, goForward, goTo or replay leaves the history paused, and the next write takes no snapshot until resume(). 1.35's restore sets the pause for the restore and clears it in its finally, whatever it was before (the L8 RFC's N5, probe H5; U4). The finally runs when the restore throws too: an import(export()) turns a Date fact into an ISO string in the snapshot, so a later navigation to it fails validation (\"Validation failed for \\\"when\\\"\") on both engines, and 1.35 leaves the history unpaused while 2.0 keeps the pause. Because the navigation threw, the fuzz model writes no history record after it, so the paused difference that l8-fuzz-ay-hook-onSnapshot-missing requires (data[1].paused, false on 1.35 and true on 2.0) never shows, and its unannounced twin covers the snapshot without ending the case. From there the two histories differ by the snapshot the kept pause skips: a later navigation lands on another snapshot, restores on one engine only, or throws on 1.35 only (shrunk forms: a goBack(1) that throws on 1.35 and records history on 2.0; a forward(1) or forward(3) that restores on 2.0 only), differently for each seed. This covers the onSnapshot call of the next write, which 1.35 makes and 2.0 does not (missing on 2.0), a snapshot of fuzz facts with 1.35's pass label (`$like` snapshot), or of an L10 case's facts too (`$like` snapshotDynamic, as l10-fuzz-ay-hook-onSnapshot-missing bounds it; shrunk form 3 registers a derivation), only in a case with a navigation under a pause (`when` navigatedPaused), and only in a step after a navigation step that threw on both engines while a pause step's pause was set, with no resume, destroy, twin or restore step since (`afterPausedThrow`, markAfterPausedThrow in diff/scenario.ts). A navigation that did not throw, or threw on one engine only, marks nothing, so this entry never covers a snapshot after one; those stay with the row's other entries. It ends the fuzz case (`ends`), as l8-fuzz-ay-hook-onSnapshot-missing does; a snapshot only 1.35 takes after a later resume is still compared (`resumedAfterStop`). It sits before the unannounced twin so its stop is the one taken. Self-test: diff/self/l13-ay-throw-while-paused.test.ts. Signed 2026-12-05 on the owner's instruction: asked how to finish seed 282449414, he answered \"Extend (ay), sign it (Recommended)\" (Jason, 2026-12-05), and asked Claude to sign for him.",
+    "approvedBy": "Jason Comes",
+    "date": "2026-12-05"
+  },
+  {
     "id": "l8-fuzz-av-nav-external-start-missing",
     "scenario": "fuzz",
     "stream": "external",

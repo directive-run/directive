@@ -141,6 +141,14 @@ export interface Difference {
    */
   afterRetryWrite?: true;
   /**
+   * Set by `markAfterPausedThrow` (diff/scenario.ts; nightly seed
+   * 282449414, row (ay)'s thrown form) on a fuzz difference in a step after
+   * a navigation step that threw on both engines while a `pause` step's
+   * pause was set, with no `resume`, `destroy`, `twin` or `restore` step
+   * since. Only an entry with `afterPausedThrow` reads it.
+   */
+  afterPausedThrow?: true;
+  /**
    * Set by `markStaleLed` (diff/scenario.ts; the L13 gate's finish, row
    * (bx)'s knock-on; deep seed 1) on the two differences of one run of
    * onDerivationInvalidate records in which the engine invalidates, before
