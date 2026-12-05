@@ -95,7 +95,7 @@ describe("row (ay): a navigation that throws while paused", () => {
   });
 
   const passesByEntry = async (n: number) => {
-    const result = await runScenario(toScenario(SPECS[n]));
+    const result = await runScenario(toScenario(SPECS[n] as FuzzSpec));
     expect(result.unexplained).toEqual([]);
     expect(result.ok).toBe(true);
     if (engines().some((e) => e.name === "v2")) {
@@ -106,8 +106,8 @@ describe("row (ay): a navigation that throws while paused", () => {
     // Without the roundtrip the Date fact stays a Date and no restore
     // throws, so nothing is marked and the row's other entries decide.
     const quiet = {
-      ...SPECS[n],
-      steps: SPECS[n].steps.filter((s) => s.op !== "roundtrip"),
+      ...(SPECS[n] as FuzzSpec),
+      steps: (SPECS[n] as FuzzSpec).steps.filter((s) => s.op !== "roundtrip"),
     } as FuzzSpec;
     const result = await runScenario(toScenario(quiet));
     expect(result.used).not.toContain(ID);
