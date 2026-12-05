@@ -475,6 +475,7 @@ describe("core-next public API surface", () => {
     expect(nextAdds.map((c) => c.export).sort()).toEqual([
       ". FEATURE",
       ". Feature",
+      ". FeatureMembers",
       ". FeatureName",
       ". Missing",
       ". hasFeature",

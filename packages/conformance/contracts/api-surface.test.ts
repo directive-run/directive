@@ -184,13 +184,13 @@ describe("public API surface", () => {
   // (the B6 feature exports) was reported stale here.
   it('an engine "next" addition is ignored in the workspace: never stale, excusing nothing', () => {
     const adds = nextOnly.filter((c) => !("change" in c));
-    expect(adds).toHaveLength(7);
+    expect(adds).toHaveLength(8);
     for (const c of adds) {
       const exp = (c as { export: string }).export;
       const [entry = "", name = ""] = exp.split(" ");
       expect(local[entry]?.[name], exp).toBeUndefined();
     }
-    // Pass: the workspace lacks all seven and none is stale.
+    // Pass: the workspace lacks all eight and none is stale.
     expect(checkSurface(frozen, local, changes)).toEqual([]);
     // Without engine, the same entry is stale here.
     const hasFeature = adds.find(

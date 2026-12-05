@@ -159,6 +159,14 @@
     },
     {
       "kind": "add",
+      "export": ". FeatureMembers",
+      "engine": "next",
+      "reason": "core-next only (B6-0, RFC B5 row F15): the inferred members a feature adds to a system, exported because adapters' inferred return types reference it (TS4058). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
       "export": ". Missing",
       "engine": "next",
       "reason": "core-next only (B6-0, RFC B5 rows F15/F16): the type of a system member whose feature is not configured; not callable, and its property names the import to add (\"pass <name>() from \\\"@directive-run/core/<name>\\\" to createSystem\"). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
