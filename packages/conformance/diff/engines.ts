@@ -29,6 +29,7 @@ import {
   v1Entries,
   v2Entries,
 } from "../lib/core-entries.js";
+import { type V2Target, applyV2Features } from "../lib/v2-features.js";
 
 export type CoreApi = typeof Core;
 
@@ -81,23 +82,32 @@ export function engineAt(
     ? join(file, "../plugins/index.ts")
     : undefined,
   entryFiles: Record<string, string> = {},
+  /**
+   * Temporary (RFC Q7): delete before the beta tag. A v2 engine's root gets
+   * every feature it provides (lib/v2-features.ts); unset for v1 and local.
+   */
+  v2Features?: V2Target,
 ): EngineHandle {
   return {
     name,
     file,
     async load() {
       vi.resetModules();
+      const core = (await import(/* @vite-ignore */ file)) as CoreApi;
 
-      return (await import(/* @vite-ignore */ file)) as CoreApi;
+      return v2Features ? applyV2Features(core, ".", v2Features) : core;
     },
     async loadEntries() {
       const out: Record<string, Record<string, any>> = {};
       for (const [subpath, entryFile] of Object.entries(entryFiles)) {
         if (existsSync(entryFile)) {
-          out[subpath] = (await import(/* @vite-ignore */ entryFile)) as Record<
+          const mod = (await import(/* @vite-ignore */ entryFile)) as Record<
             string,
             any
           >;
+          out[subpath] = v2Features
+            ? await applyV2Features(mod, subpath, v2Features)
+            : mod;
         }
       }
 
@@ -186,7 +196,7 @@ export function v2Status(): { present: boolean; reason: string } {
 export function engines(): EngineHandle[] {
   const out = [handle("v1"), handle("local")];
   if (v2Status().present) {
-    out.push(engineAt("v2", V2_ENTRY, undefined, v2EntryFiles()));
+    out.push(engineAt("v2", V2_ENTRY, undefined, v2EntryFiles(), "src"));
   }
 
   return out;
