@@ -37,6 +37,12 @@ export function engineAlias(
       find: exact("#is-development"),
       replacement: join(root, "packages/core-next/src/dev-true.ts"),
     },
+    // B6-1: `inspect` is a core-next feature import with no 1.35 subpath, so
+    // the v1-derived entries below cannot supply it.
+    {
+      find: exact("@directive-run/core/inspect"),
+      replacement: join(root, "packages/core-next/src/api/inspect.ts"),
+    },
     // Subpaths first: the bare name is anchored, but order keeps it obvious.
     ...entries
       .filter((e) => e.subpath !== ".")

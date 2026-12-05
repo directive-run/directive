@@ -9,6 +9,7 @@
 import { createModule, createSystem, t } from "@directive-run/core";
 import { describe, expect, it, vi } from "vitest";
 import { sourceFromSupabaseChannel } from "../supabase.js";
+import { inspectFeature } from "./engine-features.js";
 
 interface FakeChannel {
   bindings: Array<{
@@ -180,7 +181,10 @@ describe("sourceFromSupabaseChannel", () => {
         f.open = true;
       },
     });
-    const system = createSystem({ modules: { game, lobby } });
+    const system = createSystem({
+      modules: { game, lobby },
+      ...inspectFeature,
+    });
     system.start();
     fake.lastChannel?.fireEvent("games", "UPDATE", { snapshot: "live-2" });
     expect(system.facts.game.snapshot).toBe("live-2");
