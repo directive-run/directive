@@ -196,6 +196,62 @@ describe("internal consumers (§1.1)", () => {
     full.destroy();
   });
 
+  it("a plugin's onInit sees the slots through createSystem's plugins: (B1)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const seen: boolean[] = [];
+    const probe = {
+      name: "probe",
+      onInit: (s: unknown) => {
+        seen.push(hasFeature(s, "inspect"));
+      },
+    };
+    const full = createSystem({
+      module: counter(),
+      inspect: inspect(),
+      plugins: [probe as never, clobberLoopPlugin().plugin as never],
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seen).toEqual([true]);
+    const pluginErrors = () =>
+      error.mock.calls.filter((c) => String(c[0]).includes("Plugin error"));
+    expect(pluginErrors()).toHaveLength(0);
+    full.destroy();
+
+    const bare = createSystem({
+      module: counter(),
+      plugins: [clobberLoopPlugin().plugin as never],
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(pluginErrors()).toHaveLength(1);
+    expect(pluginErrors()[0]![1]).toMatchObject({
+      plugin: "clobber-loop",
+      hook: "onInit",
+      error: {
+        code: FEATURE_MISSING,
+        feature: "inspect",
+        by: "clobberLoopPlugin",
+      },
+    });
+    bare.destroy();
+    error.mockRestore();
+  });
+
+  it("createTestSystem's copy keeps an empty slot's featureMissing getters (F3)", () => {
+    const system = createTestSystem({ module: counter() });
+    expect(thrown(() => system.getDistributableSnapshot())).toMatchObject({
+      code: FEATURE_MISSING,
+      feature: "distributable",
+    });
+    const named = createTestSystem({ modules: { c: counter() } });
+    expect(
+      thrown(() => (named as any).watchDistributableSnapshot(() => {})),
+    ).toMatchObject({ code: FEATURE_MISSING, feature: "distributable" });
+    system.destroy();
+    named.destroy();
+  });
+
   it("createTestSystem installs inspect when the options lack it, and keeps a caller's own", async () => {
     const system = createTestSystem({ module: counter() });
     system.start();

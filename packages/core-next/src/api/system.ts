@@ -26,7 +26,7 @@ import { withDefaults } from "./defaults.js";
 import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
-import { slotPart, slotsPart } from "./feature.js";
+import { slotListPart, slotPart, slotsPart } from "./feature.js";
 import { withHistory } from "./history.js";
 import { withMeta } from "./meta.js";
 import { createNamespacedSystem } from "./namespaced.js";
@@ -85,6 +85,8 @@ export function createSystem<
   const slot = (name: string) =>
     slotPart(options as Record<string, unknown>, name, slots);
   const parts: SystemPart[] = [
+    // B6: the slot list, before any part a plugin's onInit can see (B1).
+    slotListPart(slots),
     // L11: first, so the parts after it read its hooks at registration.
     withPredicates,
     // L9a: every 1.35 system has `meta`; it freezes the definitions' meta.

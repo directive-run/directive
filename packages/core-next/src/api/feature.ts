@@ -89,17 +89,27 @@ export const slotPart =
   };
 
 /**
- * The last part: records `slots` on the system, and gives each member of an
- * empty slot a getter that throws `featureMissing`.
+ * The first part: records `slots` (filled as each slot part installs) on the
+ * system, so `hasFeature` answers inside a plugin's onInit, which
+ * `withPlugins` runs before the last part.
+ */
+export const slotListPart =
+  (slots: Set<string>): SystemPart =>
+  ({ system }) => {
+    // Enumerable, so a copy of the system (`{ ...system }`, as
+    // createTestSystem makes) keeps it.
+    Object.defineProperty(system, SLOTS, { value: slots, enumerable: true });
+  };
+
+/**
+ * The last part: gives each member of an empty slot a getter that throws
+ * `featureMissing`.
  */
 export const slotsPart =
   (slots: Set<string>): SystemPart =>
   ({ system }) => {
     // No constraints and no resolvers: no requirement to explain (1.35).
     system.explain ??= () => null;
-    // Enumerable, so a copy of the system (`{ ...system }`, as
-    // createTestSystem makes) keeps it.
-    Object.defineProperty(system, SLOTS, { value: slots, enumerable: true });
     for (const slot of Object.keys(MEMBERS)) {
       if (!slots.has(slot)) {
         for (const member of MEMBERS[slot]!) {
@@ -111,3 +121,18 @@ export const slotsPart =
       }
     }
   };
+
+/**
+ * Copies `system`'s featureMissing getters onto `copy`: a spread
+ * (`{ ...system }`) drops them, as they are not enumerable.
+ */
+export const copyFeatureGetters = (system: object, copy: object): void => {
+  for (const slot of Object.keys(MEMBERS)) {
+    for (const member of MEMBERS[slot]!) {
+      const own = Object.getOwnPropertyDescriptor(system, member);
+      if (own?.get && !own.enumerable && !(member in copy)) {
+        Object.defineProperty(copy, member, own);
+      }
+    }
+  }
+};

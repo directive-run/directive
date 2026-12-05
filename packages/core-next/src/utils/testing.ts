@@ -17,7 +17,7 @@
  * - Pending requirements tracking
  */
 
-import { requireFeature } from "../api/feature.js";
+import { copyFeatureGetters, requireFeature } from "../api/feature.js";
 import { inspect } from "../api/inspect.js";
 import { createSystem } from "../api/system.js";
 import type {
@@ -515,6 +515,8 @@ function liveFlags<T extends object>(
   testSystem: T,
   system: { isRunning: boolean; isInitialized: boolean; isSettled: boolean },
 ): T {
+  // An empty slot's members throw featureMissing on the copy too (F3).
+  copyFeatureGetters(system, testSystem);
   for (const flag of ["isRunning", "isInitialized", "isSettled"] as const) {
     Object.defineProperty(testSystem, flag, {
       get: () => system[flag],
