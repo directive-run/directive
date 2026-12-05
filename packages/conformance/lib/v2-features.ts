@@ -68,6 +68,8 @@ export const V2_SHIM_USERS: readonly string[] = [
   "contracts/lib/golden.ts",
   "self/engine-identity.test.ts",
   "vitest.config.ts",
+  // The census models the shim's aliases (V2_WRAPPED), so it reads them.
+  "lib/census.ts",
 ];
 
 /**
