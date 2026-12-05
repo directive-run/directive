@@ -143,7 +143,7 @@ Shorthand for creating controllers:
 ## Documentation
 
 - [Lit Adapter Guide](https://directive.run/docs/adapters/lit)
-- [API Reference](https://directive.run/docs/api)
+- [API Reference](https://directive.run/docs/api/core)
 
 ## License
 
