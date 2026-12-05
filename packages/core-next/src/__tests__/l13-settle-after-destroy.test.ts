@@ -14,7 +14,7 @@
 import { expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
-import { createSystem } from "../api/system.js";
+import { createSystem } from "./with-features.js";
 
 type Any = any;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

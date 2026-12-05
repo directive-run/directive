@@ -19,6 +19,7 @@
  */
 
 import { compareClauses } from "../api/doctor.js";
+import { requireFeature } from "../api/feature.js";
 import { type LeafClause, flattenPredicate } from "../api/rules-diff.js";
 import type {
   FactPredicate,
@@ -651,6 +652,8 @@ export function clobberLoopPlugin<M extends ModuleSchema>(
   const plugin: Plugin<M> = {
     name: "clobber-loop",
     onInit(system) {
+      // Requires inspect (F18): checked at attach, outside the cache's try.
+      requireFeature(system, "inspect", "clobberLoopPlugin");
       systemRef = system;
       secondWindowStart = Date.now();
       refreshWhenSpecCache();

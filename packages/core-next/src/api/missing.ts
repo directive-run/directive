@@ -1,12 +1,11 @@
 /**
- * What 2.0 has not built yet says so (slice P3-F3): a `/plugins` or
- * `/testing` export 2.0 has not built is a stub with 1.35's name and
- * signature that throws `featureMissing` when called. (The members 1.35
- * always provides are all built: L12a built the last two, the distributable
- * snapshot calls, and with them went the development-only `withMissing`.)
+ * The error for a feature slot a system was built without (F16 of the
+ * feature-imports RFC): reading `system.inspect` with no `inspect()` passed
+ * to `createSystem`, or an entry (a plugin, a test helper) that needs a slot
+ * the system lacks. The development text names the import to add; production
+ * carries the code and the slot's name only.
  *
- * The error's `code` is stable: assert it, not the wording. The full text is
- * development only; production carries the code and the member's name.
+ * The error's `code` is stable: assert it, not the wording.
  */
 
 import isDevelopment from "#is-development";
@@ -15,17 +14,16 @@ import isDevelopment from "#is-development";
 export const FEATURE_MISSING = "E_FEATURE_MISSING";
 
 /**
- * Throws the error for `name` (a member or an export), which arrives in
- * `layer`: an Error named FeatureMissingError with `code`, `feature` and
- * `layer`.
+ * Throws the error for slot `name`: an Error with `code` and `feature`, and
+ * `by` when an entry (`by`) needs the slot.
  */
-export const featureMissing = (name: string, layer: number): never => {
+export const featureMissing = (name: string, by?: string): never => {
   throw Object.assign(
     new Error(
       isDevelopment
-        ? `[Directive] ${name} is not in 2.0.0-alpha yet: it arrives in layer ${layer} of the 2.0 engine.`
+        ? `[Directive] ${name} is not configured: pass ${name}() from "@directive-run/core/${name}" to createSystem${by ? ` (${by} needs it)` : ""}.`
         : `[Directive] ${FEATURE_MISSING} ${name}`,
     ),
-    { code: FEATURE_MISSING, feature: name, layer },
+    { code: FEATURE_MISSING, feature: name, by },
   );
 };

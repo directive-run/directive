@@ -15,6 +15,8 @@
  * The types below are 1.35's, as packages/conformance/contracts/api-surface.json
  * records them.
  */
+import { distributable } from "../api/distributable.js";
+import { inspect } from "../api/inspect.js";
 import type { FactChange } from "../types/facts.js";
 import type { Requirement } from "../types/requirements.js";
 import type { ModuleSchema } from "../types/schema.js";
@@ -813,10 +815,14 @@ async function createWorkerSystem(config: WorkerSystemConfig) {
     },
   };
 
+  // The worker protocol exposes inspect and the distributable snapshot, so
+  // the worker installs both features (§1.1).
   const system = createSystem({
     modules: modules as any,
     plugins: [trackingPlugin],
     history: config.history,
+    inspect: inspect(),
+    distributable: distributable(),
   });
 
   return {

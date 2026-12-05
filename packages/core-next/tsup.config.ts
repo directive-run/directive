@@ -85,6 +85,10 @@ const entry = {
   testing: "src/utils/testing.ts",
   "adapter-utils": "src/adapter-utils.ts",
   worker: "src/adapters/worker.ts",
+  // B6: the feature imports (feature-imports RFC §2.1), built with the root
+  // so each shares the engine's chunks.
+  inspect: "src/inspect.ts",
+  distributable: "src/distributable.ts",
 };
 
 // The entry that shares no state with the engine, built on its own so the

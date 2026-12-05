@@ -9,6 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
+import { distributable } from "../api/distributable.js";
 import { FEATURE_MISSING, featureMissing } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
@@ -104,8 +105,8 @@ describe.each(["single", "namespaced"])("%s system", (form) => {
     }
   });
 
-  it("no member is left unbuilt: L12a built the distributable snapshot calls", () => {
-    const system = build({}, form);
+  it("no member is left unbuilt: L12a built the distributable snapshot calls (an import since B6-1)", () => {
+    const system = build({ distributable: distributable() }, form);
     // L10b built registerModule and unregisterModule.
     expect(typeof system.getDistributableSnapshot()).toBe("object");
     expect(typeof system.watchDistributableSnapshot({}, () => {})).toBe(
@@ -197,14 +198,15 @@ describe("stub exports", () => {
     await expect(testing.flushAsync()).resolves.toBeUndefined();
   });
 
-  it("featureMissing, which the other L13 entries' stubs still call, throws the code, the name and the layer", () => {
-    const error = thrown(() => featureMissing("createWorkerClient", 13));
-    expect(error).toMatchObject({
-      code: FEATURE_MISSING,
-      feature: "createWorkerClient",
-      layer: 13,
-    });
-    expect(error.message).toContain("2.0.0-alpha");
+  it("featureMissing throws the code and the slot, and its text names the import (F16)", () => {
+    const error = thrown(() => featureMissing("inspect"));
+    expect(error).toMatchObject({ code: FEATURE_MISSING, feature: "inspect" });
+    expect(error.message).toBe(
+      '[Directive] inspect is not configured: pass inspect() from "@directive-run/core/inspect" to createSystem.',
+    );
+    const by = thrown(() => featureMissing("inspect", "settleWithFakeTimers"));
+    expect(by).toMatchObject({ by: "settleWithFakeTimers" });
+    expect(by.message).toContain("(settleWithFakeTimers needs it)");
   });
 });
 

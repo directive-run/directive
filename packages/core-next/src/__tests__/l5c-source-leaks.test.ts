@@ -17,8 +17,8 @@ import { withInspect } from "../api/inspect.js";
 import { withPlugins } from "../api/plugins.js";
 import { t } from "../api/schema-builders.js";
 import { withSources } from "../api/sources.js";
-import { createSystem } from "../api/system.js";
 import { createVirtualClock } from "../clock.js";
+import { createSystem } from "./with-features.js";
 
 afterEach(() => {
   vi.restoreAllMocks();

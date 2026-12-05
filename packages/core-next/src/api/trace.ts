@@ -342,10 +342,13 @@ export const withTrace =
     context.trace_ = true;
     const read = () => (cache ??= Object.freeze(entries.slice(head)));
     Object.defineProperty(system, "trace", { get: read });
-    const inspect = system.inspect as () => Rec;
-    system.inspect = () => ({
-      ...inspect(),
-      traceEnabled: true,
-      trace: structuredClone(read()),
-    });
+    // Without the inspect feature there is no inspect() to extend (B6-1).
+    const inspect = system.inspect as (() => Rec) | undefined;
+    if (inspect) {
+      system.inspect = () => ({
+        ...inspect(),
+        traceEnabled: true,
+        trace: structuredClone(read()),
+      });
+    }
   };

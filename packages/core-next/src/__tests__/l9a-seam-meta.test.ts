@@ -16,7 +16,7 @@ import { withObserve } from "../api/observe.js";
 import { withPlugins } from "../api/plugins.js";
 import { withReconcile } from "../api/reconcile.js";
 import { t } from "../api/schema-builders.js";
-import { createSystem } from "../api/system.js";
+import { createSystem } from "./with-features.js";
 
 type Rec = { at: string; [key: string]: unknown };
 /** A part that keeps every record of kind `at` from the kernel's stream. */
