@@ -1808,9 +1808,12 @@ export function createSystemCore<const M extends ModuleSchema>(
       () => Object.keys(eventDefs),
       // As 1.35 (system.ts:1190): any name that is not blocked reads as a
       // dispatcher, and an unknown one's dispatch is the unknown-event
-      // warning and nothing else.
+      // warning and nothing else. `then` reads as undefined, silently: the
+      // view is not a thenable, so `await system.events` resolves to the
+      // view. An event literally named "then" still dispatches through
+      // system.dispatch({ type: "then" }).
       (name) =>
-        typeof name !== "string" || BLOCKED_PROPS.has(name)
+        typeof name !== "string" || BLOCKED_PROPS.has(name) || name === "then"
           ? undefined
           : (payload?: Record<string, unknown>) =>
               system.dispatch({ type: name, ...payload }),
