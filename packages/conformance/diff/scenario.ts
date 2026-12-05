@@ -574,9 +574,10 @@ export interface Divergence {
    */
   beforeRead?: true;
   /**
-   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
-   * gate's run 3, row (be)): the entry covers only a restore's batch in a
-   * `back` that crosses a closed changeset (`Difference.acrossChangeset`,
+   * Fuzz only, op `changed`, hook onFactsBatch (or onHistoryNavigate at
+   * `args[1]`, seed 282449414), `during` "back" (the L13 gate's run 3, row
+   * (be)): the entry covers only a restore's batch (or the navigate call's
+   * landing index) in a `back` that crosses a closed changeset (`Difference.acrossChangeset`,
    * `markAcrossChangeset`): from at or past the changeset's end, 1.35
    * lands inside it and the engine on its start, and the facts the
    * engine's restore leaves equal the facts it held when the changeset
@@ -584,9 +585,11 @@ export interface Divergence {
    */
   acrossChangeset?: true;
   /**
-   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
+   * Fuzz only, op `changed`, hook onFactsBatch (or onHistoryNavigate at
+   * `args[1]`, seed 282449414's case 2056), `during` "back" (the L13
    * gate's run 4, row (be)'s second form): the entry covers only a
-   * restore's batch in a `back` of two or more steps that starts on a
+   * restore's batch (or the navigate call's landing index) in a `back` of
+   * two or more steps that starts on a
    * closed changeset's own end (`Difference.fromChangesetEnd`,
    * `markAcrossChangeset`): 1.35 lands on the changeset's start and the
    * engine the rest of the steps before it, and the facts the engine's
@@ -4129,9 +4132,18 @@ function snapshotFacts(
  *    fact. So an engine that lands on the right index with a wrong fact
  *    still fails.
  *
+ * The same forms mark a `changed` onHistoryNavigate difference at `args[1]`
+ * (the landing index) in that `back` step (seed 282449414's case 2056,
+ * `navigatedAcross`): where the two landing snapshots hold the same facts
+ * the restore batches are equal and the navigate call is the first
+ * difference. It is judged at the step's restore batches, so the same
+ * landing and fact checks apply; a navigate difference whose landing the
+ * rule does not predict is not marked.
+ *
  * A `back` with no changeset, one that does not cross it, a `forward` or a
  * `goTo` is never marked. Returns `differences`, marked in place.
- * Self-tests: diff/self/l13-gate-run3.test.ts.
+ * Self-tests: diff/self/l13-gate-run3.test.ts,
+ * diff/self/l13-be-navigate-first.test.ts.
  */
 export function markAcrossChangeset(
   differences: Difference[],
@@ -4144,24 +4156,33 @@ export function markAcrossChangeset(
     if (
       d.op !== "changed" ||
       d.stream !== "hook" ||
-      d.kind !== "onFactsBatch" ||
+      (d.kind !== "onFactsBatch" &&
+        (d.kind !== "onHistoryNavigate" || d.path !== "args[1]")) ||
       d.at.reference === undefined ||
       d.at.candidate === undefined
     ) {
       continue;
     }
-    const key = `${d.at.reference}|${d.at.candidate}`;
+    const key = `${d.kind}|${d.at.reference}|${d.at.candidate}`;
     if (!judged.has(key)) {
       views ??= [historyView(reference), historyView(candidate)];
       judged.set(
         key,
-        acrossChangeset(
-          reference,
-          candidate,
-          views,
-          d.at.reference,
-          d.at.candidate,
-        ),
+        d.kind === "onFactsBatch"
+          ? acrossChangeset(
+              reference,
+              candidate,
+              views,
+              d.at.reference,
+              d.at.candidate,
+            )
+          : navigatedAcross(
+              reference,
+              candidate,
+              views,
+              d.at.reference,
+              d.at.candidate,
+            ),
       );
     }
     const form = judged.get(key);
@@ -4175,15 +4196,69 @@ export function markAcrossChangeset(
   return differences;
 }
 
+/**
+ * `markAcrossChangeset` for a `changed` onHistoryNavigate difference at
+ * `args[1]` (seed 282449414's case 2056): the landing differs, and the
+ * restore's batches are equal (the two landing snapshots hold the same
+ * facts), so the navigate call is the first difference. Judged as the
+ * step's restore batch would be (`acrossChangeset`): read at the step's
+ * restore onFactsBatch on each engine when both have one; when neither
+ * has one (the restore wrote nothing), at the navigate call itself, with
+ * no write to check. One engine with a restore batch and the other without
+ * is not marked.
+ */
+function navigatedAcross(
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+  views: [HistoryView, HistoryView],
+  r: number,
+  c: number,
+): "across" | "fromEnd" | undefined {
+  const navigate = (e: TraceEntry | undefined) =>
+    e?.k === "hook" && e.hook === "onHistoryNavigate";
+  if (!navigate(reference[r]) || !navigate(candidate[c])) {
+    return undefined;
+  }
+  const batchOf = (
+    trace: readonly TraceEntry[],
+    view: HistoryView,
+    at: number,
+  ): number | undefined => {
+    const span = view.spans.find((s) => s.from < at && at < s.to);
+    for (let i = span?.from ?? at; i < (span?.to ?? at); i++) {
+      if (restoreChanges(trace[i]) !== undefined) {
+        return i;
+      }
+    }
+
+    return undefined;
+  };
+  const theirs = batchOf(reference, views[0], r);
+  const ours = batchOf(candidate, views[1], c);
+  if (theirs !== undefined && ours !== undefined) {
+    return acrossChangeset(reference, candidate, views, theirs, ours);
+  }
+
+  return theirs === undefined && ours === undefined
+    ? acrossChangeset(reference, candidate, views, r, c, [])
+    : undefined;
+}
+
 function acrossChangeset(
   reference: readonly TraceEntry[],
   candidate: readonly TraceEntry[],
   [ref, cand]: [HistoryView, HistoryView],
   r: number,
   c: number,
+  noBatch?: [],
 ): "across" | "fromEnd" | undefined {
-  const restored = restoreChanges(candidate[c]);
-  if (restoreChanges(reference[r]) === undefined || restored === undefined) {
+  // `noBatch`: neither engine's restore wrote a batch (`navigatedAcross`);
+  // `r` and `c` are the navigate calls and the restore wrote nothing.
+  const restored = noBatch ?? restoreChanges(candidate[c]);
+  if (
+    (noBatch === undefined && restoreChanges(reference[r]) === undefined) ||
+    restored === undefined
+  ) {
     return undefined;
   }
   const theirs = backOf(reference, ref, r);
@@ -4377,32 +4452,6 @@ const FACT_WRITE_HOOKS: readonly string[] = [
 ];
 
 /**
- * Mark `Difference.afterRetryWrite` (the L13 gate's run 4, GATE-1 row a's
- * knock-on; deep seed 1): a `missing` completion record of a resolver's
- * run, one 1.35 made and the engine lacks ("wrote", onResolverComplete,
- * resolver.complete, onRequirementMet or requirement.met), where
- *
- * 1. the record is of run `m` of resolver X on 1.35: its "wrote" record
- *    says so, and for the others the nearest record of X's runs before it
- *    on 1.35 is that "wrote";
- * 2. the engine never reports run `m`'s write, and in the difference's own
- *    step it cancels X (onResolverCancel) while run `m` is the last it
- *    started;
- * 3. that cancel is in the pass right after another resolver's write: going
- *    back from the cancel, one onReconcileStart, no onReconcileEnd and no
- *    fact record (onFactSet, onFactsBatch, onFactDelete) come before the
- *    nearest "wrote", which is of run `n` of a resolver R other than X;
- * 4. run `n` of R is row a's re-dispatch: `n` is 2 or more, the engine
- *    started it after it reported R's failure (onResolverError), and 1.35,
- *    which reports that failure too, never starts run `n`.
- *
- * So a completion the engine lacks with no cancel, with a cancel a step's
- * own write or 1.35's own run caused, or of a run the engine did finish, is
- * never marked. The case's boundary ("retry") is the entry's `when`.
- * Returns `differences`, marked in place. Self-tests:
- * diff/self/l13-gate-run4.test.ts.
- */
-/**
  * Mark `Difference.afterPausedThrow` (row (ay)'s thrown form; nightly seed
  * 282449414): a navigation that throws while history is paused. Both
  * engines throw from the restore (an import turned a Date fact into an ISO
@@ -4489,6 +4538,32 @@ export function markAfterPausedThrow(
   return differences;
 }
 
+/**
+ * Mark `Difference.afterRetryWrite` (the L13 gate's run 4, GATE-1 row a's
+ * knock-on; deep seed 1): a `missing` completion record of a resolver's
+ * run, one 1.35 made and the engine lacks ("wrote", onResolverComplete,
+ * resolver.complete, onRequirementMet or requirement.met), where
+ *
+ * 1. the record is of run `m` of resolver X on 1.35: its "wrote" record
+ *    says so, and for the others the nearest record of X's runs before it
+ *    on 1.35 is that "wrote";
+ * 2. the engine never reports run `m`'s write, and in the difference's own
+ *    step it cancels X (onResolverCancel) while run `m` is the last it
+ *    started;
+ * 3. that cancel is in the pass right after another resolver's write: going
+ *    back from the cancel, one onReconcileStart, no onReconcileEnd and no
+ *    fact record (onFactSet, onFactsBatch, onFactDelete) come before the
+ *    nearest "wrote", which is of run `n` of a resolver R other than X;
+ * 4. run `n` of R is row a's re-dispatch: `n` is 2 or more, the engine
+ *    started it after it reported R's failure (onResolverError), and 1.35,
+ *    which reports that failure too, never starts run `n`.
+ *
+ * So a completion the engine lacks with no cancel, with a cancel a step's
+ * own write or 1.35's own run caused, or of a run the engine did finish, is
+ * never marked. The case's boundary ("retry") is the entry's `when`.
+ * Returns `differences`, marked in place. Self-tests:
+ * diff/self/l13-gate-run4.test.ts.
+ */
 export function markAfterRetryWrite(
   differences: Difference[],
   reference: readonly TraceEntry[],

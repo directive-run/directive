@@ -113,8 +113,10 @@ export interface Difference {
   beforeRead?: true;
   /**
    * Set by `markAcrossChangeset` (diff/scenario.ts; the L13 gate's run 3,
-   * row (be)) on a `changed` difference of a restore's onFactsBatch in a
-   * `back` step that crosses a closed changeset: 1.35 lands inside the
+   * row (be)) on a `changed` difference of a restore's onFactsBatch, or of
+   * the onHistoryNavigate call's landing index (`args[1]`; seed
+   * 282449414's case 2056's twin), in a `back` step that crosses a closed
+   * changeset: 1.35 lands inside the
    * changeset, the engine on its start, and the facts the engine's restore
    * leaves equal the facts it held when the changeset began. Only an entry
    * with `acrossChangeset` reads it.
@@ -123,7 +125,9 @@ export interface Difference {
   /**
    * Set by `markAcrossChangeset` (diff/scenario.ts; the L13 gate's run 4,
    * row (be)'s second form) on a `changed` difference of a restore's
-   * onFactsBatch in a `back` step that starts on a closed changeset's own
+   * onFactsBatch, or of the onHistoryNavigate call's landing index
+   * (`args[1]`; seed 282449414's case 2056), in a `back` step that starts
+   * on a closed changeset's own
    * end: 1.35 lands on the changeset's start, the engine the rest of the
    * steps before it, and the facts the engine's restore leaves equal the
    * snapshot it took at the index it lands on. Only an entry with
