@@ -94,30 +94,40 @@ describe("row (ay): a navigation that throws while paused", () => {
     }
   });
 
-  for (const [n, spec] of SPECS.entries()) {
-    it(`seed 282449414's case, shrunk form ${n + 1}, passes by the entry`, async () => {
-      const result = await runScenario(toScenario(spec));
-      expect(result.unexplained).toEqual([]);
-      expect(result.ok).toBe(true);
-      if (engines().some((e) => e.name === "v2")) {
-        expect(result.used).toContain(ID);
-      }
-    });
+  const passesByEntry = async (n: number) => {
+    const result = await runScenario(toScenario(SPECS[n]));
+    expect(result.unexplained).toEqual([]);
+    expect(result.ok).toBe(true);
+    if (engines().some((e) => e.name === "v2")) {
+      expect(result.used).toContain(ID);
+    }
+  };
+  const coversNothing = async (n: number) => {
+    // Without the roundtrip the Date fact stays a Date and no restore
+    // throws, so nothing is marked and the row's other entries decide.
+    const quiet = {
+      ...SPECS[n],
+      steps: SPECS[n].steps.filter((s) => s.op !== "roundtrip"),
+    } as FuzzSpec;
+    const result = await runScenario(toScenario(quiet));
+    expect(result.used).not.toContain(ID);
+    expect(result.differences.some((d) => d.afterPausedThrow === true)).toBe(
+      false,
+    );
+  };
 
-    it(`shrunk form ${n + 1} without the import: the entry covers nothing`, async () => {
-      // Without the roundtrip the Date fact stays a Date and no restore
-      // throws, so nothing is marked and the row's other entries decide.
-      const quiet = {
-        ...spec,
-        steps: spec.steps.filter((s) => s.op !== "roundtrip"),
-      } as FuzzSpec;
-      const result = await runScenario(toScenario(quiet));
-      expect(result.used).not.toContain(ID);
-      expect(result.differences.some((d) => d.afterPausedThrow === true)).toBe(
-        false,
-      );
-    });
-  }
+  it("seed 282449414's case, shrunk form 1, passes by the entry", () =>
+    passesByEntry(0));
+  it("shrunk form 1 without the import: the entry covers nothing", () =>
+    coversNothing(0));
+  it("seed 282449414's case, shrunk form 2, passes by the entry", () =>
+    passesByEntry(1));
+  it("shrunk form 2 without the import: the entry covers nothing", () =>
+    coversNothing(1));
+  it("seed 282449414's case, shrunk form 3, passes by the entry", () =>
+    passesByEntry(2));
+  it("shrunk form 3 without the import: the entry covers nothing", () =>
+    coversNothing(2));
 });
 
 describe("markAfterPausedThrow", () => {

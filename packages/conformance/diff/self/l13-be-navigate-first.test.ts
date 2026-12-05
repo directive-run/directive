@@ -83,19 +83,17 @@ describe("row (be): the navigate call as the first difference", () => {
     }
   });
 
-  for (const [name, spec, id] of [
-    ["case 2056 (from the changeset's end)", CASE_2056, FROM_END],
-    ["its across twin", TWIN, ACROSS],
-  ] as const) {
-    it(`${name} passes by the entry`, async () => {
-      const result = await runScenario(toScenario(spec));
-      expect(result.unexplained).toEqual([]);
-      expect(result.ok).toBe(true);
-      if (hasV2()) {
-        expect(result.used).toContain(id);
-      }
-    });
-  }
+  const passesByEntry = async (spec: FuzzSpec, id: string) => {
+    const result = await runScenario(toScenario(spec));
+    expect(result.unexplained).toEqual([]);
+    expect(result.ok).toBe(true);
+    if (hasV2()) {
+      expect(result.used).toContain(id);
+    }
+  };
+  it("case 2056 (from the changeset's end) passes by the entry", () =>
+    passesByEntry(CASE_2056, FROM_END));
+  it("its across twin passes by the entry", () => passesByEntry(TWIN, ACROSS));
 
   it("a back that does not cross a changeset marks nothing", async () => {
     for (const spec of [CASE_2056, TWIN]) {
