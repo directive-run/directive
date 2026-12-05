@@ -8,7 +8,6 @@ import {
   useHistory,
   useInspect,
 } from "../index";
-import { inspectFeature } from "./engine-features";
 
 // ============================================================================
 // Helpers
@@ -50,7 +49,7 @@ function createTestSystem() {
       },
     },
   });
-  const system = createSystem({ module: mod, ...inspectFeature });
+  const system = createSystem({ module: mod });
   system.start();
 
   return system;
@@ -70,7 +69,6 @@ function createHistorySystem() {
   const system = createSystem({
     module: mod,
     history: { maxSnapshots: 50 },
-    ...inspectFeature,
   });
   system.start();
 
@@ -88,7 +86,7 @@ function createNoHistorySystem() {
       facts.count = 0;
     },
   });
-  const system = createSystem({ module: mod, ...inspectFeature });
+  const system = createSystem({ module: mod });
   system.start();
 
   return system;
@@ -164,7 +162,7 @@ describe("useInspect", () => {
       },
       // No resolver registered for LOAD_DATA — requirement stays unmet
     });
-    const system = createSystem({ module: mod, ...inspectFeature });
+    const system = createSystem({ module: mod });
     system.start();
 
     const { result, unmount } = renderHook(() => useInspect(system));
@@ -329,7 +327,7 @@ describe("useInspect", () => {
         },
       },
     });
-    const system = createSystem({ module: mod, ...inspectFeature });
+    const system = createSystem({ module: mod });
     system.start();
 
     const { result, unmount } = renderHook(() => useInspect(system));
@@ -604,7 +602,7 @@ describe("useExplain", () => {
       },
       // No resolver — requirement stays unmet and explainable
     });
-    const system = createSystem({ module: mod, ...inspectFeature });
+    const system = createSystem({ module: mod });
     system.start();
 
     // Wait for reconciliation so the requirement is produced
@@ -666,7 +664,7 @@ describe("useExplain", () => {
         },
       },
     });
-    const system = createSystem({ module: mod, ...inspectFeature });
+    const system = createSystem({ module: mod });
     system.start();
 
     // Wait for the requirement to appear
@@ -721,7 +719,7 @@ describe("useExplain", () => {
         },
       },
     });
-    const system = createSystem({ module: mod, ...inspectFeature });
+    const system = createSystem({ module: mod });
     system.start();
 
     await vi.waitFor(() => {
