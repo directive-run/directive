@@ -49,43 +49,49 @@ describe("plugins: a non-object entry (1.35)", () => {
     ['""', ""],
     ['"str"', "str"],
     ["true", true],
-  ])("%s is accepted; init stops at it and the failure is logged", async (_label, entry) => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const seen: string[] = [];
-    const system = createSystem({
-      module: mod(),
-      plugins: [entry, realPlugin(seen)],
-    } as any);
-    await flush();
-    system.start();
-    system.facts.a = 1;
-    expect(system.facts.a).toBe(1);
-    // onInit never reached `real`: the entry before it ended the pass.
-    expect(seen).toEqual(["start", "set:a"]);
-    expect(errors.mock.calls.map((call) => call[0])).toEqual([
-      "[Directive] Plugin emitInit failure",
-    ]);
-    system.destroy();
-  });
+  ])(
+    "%s is accepted; init stops at it and the failure is logged",
+    async (_label, entry) => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const seen: string[] = [];
+      const system = createSystem({
+        module: mod(),
+        plugins: [entry, realPlugin(seen)],
+      } as any);
+      await flush();
+      system.start();
+      system.facts.a = 1;
+      expect(system.facts.a).toBe(1);
+      // onInit never reached `real`: the entry before it ended the pass.
+      expect(seen).toEqual(["start", "set:a"]);
+      expect(errors.mock.calls.map((call) => call[0])).toEqual([
+        "[Directive] Plugin emitInit failure",
+      ]);
+      system.destroy();
+    },
+  );
 
   it.each([
     ["an array", []],
     ["an uncalled factory", () => ({ name: "x" })],
-  ])("%s is a plain entry: no error, every hook runs", async (_label, entry) => {
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const seen: string[] = [];
-    const system = createSystem({
-      module: mod(),
-      plugins: [entry, realPlugin(seen)],
-    } as any);
-    await flush();
-    system.start();
-    system.facts.a = 1;
-    expect(seen).toEqual(["init", "start", "set:a"]);
-    expect(errors).not.toHaveBeenCalled();
-    system.destroy();
-  });
+  ])(
+    "%s is a plain entry: no error, every hook runs",
+    async (_label, entry) => {
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      const seen: string[] = [];
+      const system = createSystem({
+        module: mod(),
+        plugins: [entry, realPlugin(seen)],
+      } as any);
+      await flush();
+      system.start();
+      system.facts.a = 1;
+      expect(seen).toEqual(["init", "start", "set:a"]);
+      expect(errors).not.toHaveBeenCalled();
+      system.destroy();
+    },
+  );
 
   it("two falsy entries: the second replaces the first under the name undefined", () => {
     const warns = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -99,19 +105,22 @@ describe("plugins: a non-object entry (1.35)", () => {
   it.each([
     ["null", null],
     ["undefined", undefined],
-  ])("%s throws the TypeError reading 'name': at create beside another plugin, at start alone", async (label, entry) => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(() =>
-      createSystem({
-        module: mod(),
-        plugins: [entry, { name: "real" }],
-      } as any),
-    ).toThrow(`Cannot read properties of ${label} (reading 'name')`);
-    const lone = createSystem({ module: mod(), plugins: [entry] } as any);
-    await flush();
-    expect(() => lone.start()).toThrow(
-      `Cannot read properties of ${label} (reading 'name')`,
-    );
-  });
+  ])(
+    "%s throws the TypeError reading 'name': at create beside another plugin, at start alone",
+    async (label, entry) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect(() =>
+        createSystem({
+          module: mod(),
+          plugins: [entry, { name: "real" }],
+        } as any),
+      ).toThrow(`Cannot read properties of ${label} (reading 'name')`);
+      const lone = createSystem({ module: mod(), plugins: [entry] } as any);
+      await flush();
+      expect(() => lone.start()).toThrow(
+        `Cannot read properties of ${label} (reading 'name')`,
+      );
+    },
+  );
 });

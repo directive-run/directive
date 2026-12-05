@@ -16,7 +16,10 @@ import { createSystem } from "../api/system.js";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
-function systems(reader: "effect" | "constraint" | "derivation", alsoOwnEffect = false) {
+function systems(
+  reader: "effect" | "constraint" | "derivation",
+  alsoOwnEffect = false,
+) {
   const B: any = createSystem({
     module: createModule("b", {
       schema: {
@@ -49,7 +52,10 @@ function systems(reader: "effect" | "constraint" | "derivation", alsoOwnEffect =
     module: createModule("a", {
       schema: {
         facts: { z: t.number(), other: t.number() },
-        derivations: reader === "derivation" ? { d: t.number(), x: t.number() } : { d: t.number() },
+        derivations:
+          reader === "derivation"
+            ? { d: t.number(), x: t.number() }
+            : { d: t.number() },
         events: {},
         requirements: { R: {} },
       },
@@ -57,11 +63,22 @@ function systems(reader: "effect" | "constraint" | "derivation", alsoOwnEffect =
         f.z = 70;
         f.other = 0;
       },
-      derive: reader === "derivation" ? { d: (f: any) => f.z, x: () => read() } : { d: (f: any) => f.z },
+      derive:
+        reader === "derivation"
+          ? { d: (f: any) => f.z, x: () => read() }
+          : { d: (f: any) => f.z },
       effects,
       constraints:
         reader === "constraint"
-          ? { c: { when: () => (read(), false), require: { type: "R" } } }
+          ? {
+              c: {
+                when: () => {
+                  read();
+                  return false;
+                },
+                require: { type: "R" },
+              },
+            }
           : {},
       resolvers: { r: { requirement: "R", resolve: async () => {} } },
     } as any),

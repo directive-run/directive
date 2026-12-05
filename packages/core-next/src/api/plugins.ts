@@ -167,6 +167,7 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
       if (hook) {
         for (const plugin of plugins) {
           // 1.35's broadcast reads `name` off each plugin on every hook.
+          // biome-ignore lint/style/noCommaOperator: the read is the parity point; minified output is unchanged
           if ((plugin.name, plugin.event_ || plugin[hook])) {
             return true;
           }
