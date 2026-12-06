@@ -479,31 +479,36 @@ export interface HistoryFeature extends Feature<"history"> {
  * The `history` feature (F1): `createSystem({ …, history: history({
  * maxSnapshots }) })`. Adds `system.history` and `system.onHistoryChange`.
  */
-export const history = (options: HistoryConfig = {}): HistoryFeature => ({
-  [FEATURE]: "history",
-  options_: options,
-  install: (context) => {
-    if (isDevelopment) {
-      // 1.35's snapshotModules checks (system.ts:271–280, 1116–1122), here
-      // since B6-3 (RFC §7): only the namespaced form's module has `ns_`,
-      // whose second entry is the modules map.
-      const listed = options.snapshotModules;
-      const ns = (context.module as { ns_?: [unknown, object] }).ns_;
-      if (listed && !ns) {
-        console.warn(
-          "[Directive] history.snapshotModules has no effect in single-module mode. Use history.snapshotEvents on the module definition instead, or switch to createSystem({ modules: { ... } }) for multi-module filtering.",
-        );
-      } else if (listed) {
-        const names = Object.keys(ns![1]);
-        for (const name of listed) {
-          if (!names.includes(name)) {
-            console.warn(
-              `[Directive] history.snapshotModules entry "${name}" doesn't match any module. Available modules: ${names.join(", ")}`,
-            );
+export const history = (config?: HistoryConfig | null): HistoryFeature => {
+  // history(null) is history(): the defaults, not a TypeError on its reads.
+  const options = config ?? {};
+
+  return {
+    [FEATURE]: "history",
+    options_: options,
+    install: (context) => {
+      if (isDevelopment) {
+        // 1.35's snapshotModules checks (system.ts:271–280, 1116–1122), here
+        // since B6-3 (RFC §7): only the namespaced form's module has `ns_`,
+        // whose second entry is the modules map.
+        const listed = options.snapshotModules;
+        const ns = (context.module as { ns_?: [unknown, object] }).ns_;
+        if (listed && !ns) {
+          console.warn(
+            "[Directive] history.snapshotModules has no effect in single-module mode. Use history.snapshotEvents on the module definition instead, or switch to createSystem({ modules: { ... } }) for multi-module filtering.",
+          );
+        } else if (listed) {
+          const names = Object.keys(ns![1]);
+          for (const name of listed) {
+            if (!names.includes(name)) {
+              console.warn(
+                `[Directive] history.snapshotModules entry "${name}" doesn't match any module. Available modules: ${names.join(", ")}`,
+              );
+            }
           }
         }
       }
-    }
-    withHistory(options)(context);
-  },
-});
+      withHistory(options)(context);
+    },
+  };
+};
