@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796522736447,
+  "lastUpdate": 1796598280050,
   "repoUrl": "https://github.com/directive-run/directive",
   "entries": {
     "@directive-run/core": [
@@ -41610,6 +41610,576 @@ window.BENCHMARK_DATA = {
             "value": 490519.91,
             "unit": "ns/op",
             "extra": "samples: 1020, rme: ±6.22%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jasonwcomes@gmail.com",
+            "name": "Jason Comes",
+            "username": "jasoncomes"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c536495b27f3fb052e99632ed706567743ec670a",
+          "message": "feat(core-next): history as an import (B6-3) (#467)\n\n* feat(core-next): feature seam + inspect and distributable as imports (B6-0, B6-1)\n\nRFC B5 rows F5, F10, F15, F16, F17, F21 (inspect part), approved by the\nowner 2026-12-05: \"Approve all as recommended (Recommended)\".\n\n- api/feature.ts: FEATURE, Feature, hasFeature, requireFeature, getter\n  table; featureMissing text names the import.\n- /inspect and /distributable entries; createSystem installs them only\n  when passed.\n- devtools detects inspect; clobber-loop, settleWithFakeTimers,\n  createCoverageTracker, computeInspectState require it; createTestSystem\n  and the worker install it.\n- minimal 45,103 -> 44,365 B gzip; all-in budget 95,525 -> 96,041 B\n  (inside the A1 96,678 B cap, reason appended); DEV_STRINGS_MIN 182 -> 187.\n\nConformance v2 needs the temporary feature shim (RFC Q7) merged first.\n\n* fix(core-next): feature slots visible to plugins' onInit; test-system copy keeps feature getters; tighten minimal\n\n* test(react,sources): pass inspect() where the engine has it (B6-1)\n\n* test: v2 package suites get every feature through one temporary wrapper (RFC Q7)\n\n* feat(core-next): observe and meta as imports (B6-2)\n\n* fix(core-next): devtools detects meta; v2 aliases for /meta and /observe; test-system copy keeps meta getter\n\n* feat(core-next): history as an import (B6-3)\n\n* fix(core-next): createSystemWithStatus passes feature options; worker history test; history(null)\n\n* fix(core-next): the feature slots record is not enumerable (hydration-scope parity)\n\n* conformance: record history as an import (RFC F1–F3, Q10) (#471)\n\n* conformance: temporary v2 feature shim (RFC Q7)\n\nOn the v2 projects, the diff harness's v2 engine and the v2 golden\nengines, createSystem and createTestSystem get every feature core-next\nprovides (lib/v2-features.ts V2_FEATURES: inspect, distributable), as if\nthe app had imported them all. The ported 1.35 tests stay unchanged.\n\n- lib/v2-root.ts and lib/v2-testing.ts: the v2 alias targets; re-export\n  core-next's entry and wrap the one export.\n- A no-op until core-next exports FEATURE and ships the feature entries:\n  the engine's own createSystem passes through untouched.\n- engine-identity allows exactly these wrappers (V2_WRAPPED), checks a\n  wrapper is present exactly when the engine provides a feature, and that\n  only the listed files import the shim.\n\nTemporary (RFC Q7): delete before the beta tag; replaced by codemod\noutput in v2/tests.\n\n* conformance: temporary v2 feature shim (RFC Q7)\n\nOn the v2 projects, the diff harness's v2 engine and the v2 golden\nengines, createSystem and createTestSystem get every feature core-next\nprovides (lib/v2-features.ts V2_FEATURES: inspect, distributable), as if\nthe app had imported them all. The ported 1.35 tests stay unchanged.\n\n- lib/v2-root.ts and lib/v2-testing.ts: the v2 alias targets; re-export\n  core-next's entry and wrap the one export.\n- A no-op until core-next exports FEATURE and ships the feature entries:\n  the engine's own createSystem passes through untouched.\n- engine-identity allows exactly these wrappers (V2_WRAPPED), checks a\n  wrapper is present exactly when the engine provides a feature, and that\n  only the listed files import the shim.\n\nTemporary (RFC Q7): delete before the beta tag; replaced by codemod\noutput in v2/tests.\n\n* conformance: record the B6-0/B6-1 feature exports (RFC F15/F16)\n\n* conformance: census expectations for the v2 feature shim\n\n* conformance: the census may import the v2 feature shim\n\n* conformance: record FeatureMembers (RFC F15)\n\n* conformance: record observe and meta as imports (RFC F6/F7)\n\n* conformance: type contract fixtures pass every feature on core-next (RFC Q7)\n\n* conformance: record history as an import (RFC F1-F3; F2 pins per the owner)",
+          "timestamp": "2026-12-06T17:02:12-06:00",
+          "tree_id": "b546a417e77dbbc6dfb2a6f9774e5b0627999b98",
+          "url": "https://github.com/directive-run/directive/commit/c536495b27f3fb052e99632ed706567743ec670a"
+        },
+        "date": 1796598278992,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Directive",
+            "value": 122.72,
+            "unit": "ns/op",
+            "extra": "samples: 4074417, rme: ±0.18%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Zustand",
+            "value": 60.09,
+            "unit": "ns/op",
+            "extra": "samples: 8321226, rme: ±0.14%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Redux Toolkit",
+            "value": 61.37,
+            "unit": "ns/op",
+            "extra": "samples: 8147614, rme: ±0.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > MobX",
+            "value": 99.44,
+            "unit": "ns/op",
+            "extra": "samples: 5028365, rme: ±0.11%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Jotai",
+            "value": 166.3,
+            "unit": "ns/op",
+            "extra": "samples: 3006686, rme: ±0.80%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Preact Signals",
+            "value": 62.22,
+            "unit": "ns/op",
+            "extra": "samples: 8036276, rme: ±0.16%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > XState",
+            "value": 62.91,
+            "unit": "ns/op",
+            "extra": "samples: 7948328, rme: ±0.09%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Directive",
+            "value": 484.66,
+            "unit": "ns/op",
+            "extra": "samples: 1031642, rme: ±2.26%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Zustand",
+            "value": 136.9,
+            "unit": "ns/op",
+            "extra": "samples: 3652370, rme: ±1.05%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Redux Toolkit",
+            "value": 1005.21,
+            "unit": "ns/op",
+            "extra": "samples: 497410, rme: ±0.28%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > MobX",
+            "value": 248.42,
+            "unit": "ns/op",
+            "extra": "samples: 2012735, rme: ±1.17%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Jotai",
+            "value": 849.29,
+            "unit": "ns/op",
+            "extra": "samples: 588730, rme: ±1.69%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Preact Signals",
+            "value": 67.17,
+            "unit": "ns/op",
+            "extra": "samples: 7443571, rme: ±0.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > XState",
+            "value": 2055.97,
+            "unit": "ns/op",
+            "extra": "samples: 243194, rme: ±1.41%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Directive",
+            "value": 247467.77,
+            "unit": "ns/op",
+            "extra": "samples: 2021, rme: ±0.79%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Zustand",
+            "value": 70022.81,
+            "unit": "ns/op",
+            "extra": "samples: 7141, rme: ±1.40%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Redux Toolkit",
+            "value": 936623.23,
+            "unit": "ns/op",
+            "extra": "samples: 534, rme: ±1.53%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > MobX",
+            "value": 187753.76,
+            "unit": "ns/op",
+            "extra": "samples: 2664, rme: ±0.84%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Jotai",
+            "value": 924445.68,
+            "unit": "ns/op",
+            "extra": "samples: 542, rme: ±2.21%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Preact Signals",
+            "value": 19977.77,
+            "unit": "ns/op",
+            "extra": "samples: 25028, rme: ±2.26%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > XState",
+            "value": 2095815.67,
+            "unit": "ns/op",
+            "extra": "samples: 239, rme: ±2.36%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Directive",
+            "value": 1437.68,
+            "unit": "ns/op",
+            "extra": "samples: 347784, rme: ±0.71%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Zustand",
+            "value": 187.79,
+            "unit": "ns/op",
+            "extra": "samples: 2662563, rme: ±5.91%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Redux Toolkit",
+            "value": 1023.36,
+            "unit": "ns/op",
+            "extra": "samples: 488588, rme: ±0.95%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > MobX",
+            "value": 523.69,
+            "unit": "ns/op",
+            "extra": "samples: 954772, rme: ±4.78%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Jotai",
+            "value": 2534.03,
+            "unit": "ns/op",
+            "extra": "samples: 197314, rme: ±6.03%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Preact Signals",
+            "value": 89.99,
+            "unit": "ns/op",
+            "extra": "samples: 5556441, rme: ±0.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > XState",
+            "value": 2096.85,
+            "unit": "ns/op",
+            "extra": "samples: 238453, rme: ±1.35%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Directive",
+            "value": 9886.39,
+            "unit": "ns/op",
+            "extra": "samples: 50576, rme: ±0.85%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Zustand",
+            "value": 3267.83,
+            "unit": "ns/op",
+            "extra": "samples: 153007, rme: ±1.48%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Redux Toolkit",
+            "value": 46286.48,
+            "unit": "ns/op",
+            "extra": "samples: 10803, rme: ±1.49%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > MobX",
+            "value": 8222.48,
+            "unit": "ns/op",
+            "extra": "samples: 60809, rme: ±1.05%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Jotai",
+            "value": 35611.46,
+            "unit": "ns/op",
+            "extra": "samples: 14041, rme: ±2.32%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Preact Signals",
+            "value": 838.03,
+            "unit": "ns/op",
+            "extra": "samples: 596636, rme: ±2.69%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > XState",
+            "value": 103196.82,
+            "unit": "ns/op",
+            "extra": "samples: 4851, rme: ±2.73%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Directive",
+            "value": 112484.38,
+            "unit": "ns/op",
+            "extra": "samples: 4469, rme: ±16.56%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Zustand",
+            "value": 689.73,
+            "unit": "ns/op",
+            "extra": "samples: 725015, rme: ±1.04%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > MobX",
+            "value": 167449.99,
+            "unit": "ns/op",
+            "extra": "samples: 2986, rme: ±2.50%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Preact Signals",
+            "value": 1097.93,
+            "unit": "ns/op",
+            "extra": "samples: 455403, rme: ±1.20%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Directive",
+            "value": 87787.32,
+            "unit": "ns/op",
+            "extra": "samples: 5696, rme: ±10.98%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Zustand",
+            "value": 67.36,
+            "unit": "ns/op",
+            "extra": "samples: 7422855, rme: ±0.23%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Redux Toolkit",
+            "value": 10998.22,
+            "unit": "ns/op",
+            "extra": "samples: 45462, rme: ±7.40%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > MobX",
+            "value": 3173.35,
+            "unit": "ns/op",
+            "extra": "samples: 157563, rme: ±2.49%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Jotai",
+            "value": 1480.16,
+            "unit": "ns/op",
+            "extra": "samples: 338604, rme: ±12.29%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Preact Signals",
+            "value": 51.71,
+            "unit": "ns/op",
+            "extra": "samples: 9669151, rme: ±0.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > XState",
+            "value": 12198.14,
+            "unit": "ns/op",
+            "extra": "samples: 40990, rme: ±26.52%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Directive",
+            "value": 959.86,
+            "unit": "ns/op",
+            "extra": "samples: 520909, rme: ±0.09%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Zustand",
+            "value": 396.6,
+            "unit": "ns/op",
+            "extra": "samples: 1260702, rme: ±0.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > MobX",
+            "value": 668.29,
+            "unit": "ns/op",
+            "extra": "samples: 748177, rme: ±0.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Preact Signals",
+            "value": 74.67,
+            "unit": "ns/op",
+            "extra": "samples: 6695833, rme: ±0.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Jotai",
+            "value": 993.44,
+            "unit": "ns/op",
+            "extra": "samples: 503302, rme: ±0.99%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Directive",
+            "value": 2002783.54,
+            "unit": "ns/op",
+            "extra": "samples: 250, rme: ±0.61%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Zustand",
+            "value": 615778.35,
+            "unit": "ns/op",
+            "extra": "samples: 812, rme: ±0.97%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Redux Toolkit",
+            "value": 9445465.83,
+            "unit": "ns/op",
+            "extra": "samples: 53, rme: ±0.56%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > MobX",
+            "value": 1658861.15,
+            "unit": "ns/op",
+            "extra": "samples: 302, rme: ±0.75%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Jotai",
+            "value": 7172313.77,
+            "unit": "ns/op",
+            "extra": "samples: 70, rme: ±9.18%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Preact Signals",
+            "value": 170076.94,
+            "unit": "ns/op",
+            "extra": "samples: 2940, rme: ±0.73%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > XState",
+            "value": 19084606.15,
+            "unit": "ns/op",
+            "extra": "samples: 27, rme: ±0.57%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Directive",
+            "value": 27462.79,
+            "unit": "ns/op",
+            "extra": "samples: 18207, rme: ±0.47%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Zustand",
+            "value": 6802.67,
+            "unit": "ns/op",
+            "extra": "samples: 73501, rme: ±0.91%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Redux Toolkit",
+            "value": 94544.59,
+            "unit": "ns/op",
+            "extra": "samples: 5289, rme: ±1.05%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > MobX",
+            "value": 19405.44,
+            "unit": "ns/op",
+            "extra": "samples: 25766, rme: ±0.55%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Jotai",
+            "value": 85890.64,
+            "unit": "ns/op",
+            "extra": "samples: 5822, rme: ±1.66%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Preact Signals",
+            "value": 2308.2,
+            "unit": "ns/op",
+            "extra": "samples: 216620, rme: ±0.66%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > XState",
+            "value": 192349.68,
+            "unit": "ns/op",
+            "extra": "samples: 2600, rme: ±0.76%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Directive",
+            "value": 2848.62,
+            "unit": "ns/op",
+            "extra": "samples: 175524, rme: ±1.47%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > MobX",
+            "value": 816.15,
+            "unit": "ns/op",
+            "extra": "samples: 612632, rme: ±0.73%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Preact Signals",
+            "value": 140.99,
+            "unit": "ns/op",
+            "extra": "samples: 3546407, rme: ±0.21%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Jotai",
+            "value": 5382.44,
+            "unit": "ns/op",
+            "extra": "samples: 92895, rme: ±6.90%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations > single fact set",
+            "value": 530.75,
+            "unit": "ns/op",
+            "extra": "samples: 942063, rme: ±0.92%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations > single fact read",
+            "value": 123.52,
+            "unit": "ns/op",
+            "extra": "samples: 4047954, rme: ±0.11%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations – Batch > 100 facts batched",
+            "value": 11884.86,
+            "unit": "ns/op",
+            "extra": "samples: 42071, rme: ±3.65%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations – Batch > 100 fact reads via proxy",
+            "value": 9317.91,
+            "unit": "ns/op",
+            "extra": "samples: 53661, rme: ±0.45%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > simple derivation (read after invalidate)",
+            "value": 1528.04,
+            "unit": "ns/op",
+            "extra": "samples: 327216, rme: ±0.81%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > 10 chained derivations (read after invalidate)",
+            "value": 7790,
+            "unit": "ns/op",
+            "extra": "samples: 64185, rme: ±1.31%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > 50 chained derivations (read after invalidate)",
+            "value": 34649.36,
+            "unit": "ns/op",
+            "extra": "samples: 14431, rme: ±1.01%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation > invalidate 20 derivations (1 fact change)",
+            "value": 2270.96,
+            "unit": "ns/op",
+            "extra": "samples: 220172, rme: ±1.05%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > chain of 20, unread",
+            "value": 668.63,
+            "unit": "ns/op",
+            "extra": "samples: 747800, rme: ±0.12%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > chain of 500, unread",
+            "value": 658.85,
+            "unit": "ns/op",
+            "extra": "samples: 758895, rme: ±0.13%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > 500 nodes / ~15k edges, unread",
+            "value": 664.4,
+            "unit": "ns/op",
+            "extra": "samples: 752564, rme: ±0.11%"
+          },
+          {
+            "name": "core.bench.ts > Constraints > single constraint eval + reconcile",
+            "value": 179927.79,
+            "unit": "ns/op",
+            "extra": "samples: 2779, rme: ±13.82%"
+          },
+          {
+            "name": "core.bench.ts > Constraints > 10 constraints, 1 triggers",
+            "value": 211352.37,
+            "unit": "ns/op",
+            "extra": "samples: 2366, rme: ±9.53%"
+          },
+          {
+            "name": "core.bench.ts > Sync vs Async Resolvers > sync resolver (no Promise)",
+            "value": 203158.02,
+            "unit": "ns/op",
+            "extra": "samples: 2475, rme: ±10.76%"
+          },
+          {
+            "name": "core.bench.ts > Sync vs Async Resolvers > async resolver (returns Promise)",
+            "value": 186156.84,
+            "unit": "ns/op",
+            "extra": "samples: 2700, rme: ±13.14%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > no-op reconcile (nothing changed)",
+            "value": 116265.26,
+            "unit": "ns/op",
+            "extra": "samples: 4301, rme: ±13.43%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > minimal cycle (1 fact → 1 constraint → 1 resolver)",
+            "value": 154048.06,
+            "unit": "ns/op",
+            "extra": "samples: 3246, rme: ±8.49%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > medium system (5 facts → 3 constraints → 3 resolvers → 5 derivations)",
+            "value": 227292.23,
+            "unit": "ns/op",
+            "extra": "samples: 2200, rme: ±7.32%"
+          },
+          {
+            "name": "core.bench.ts > Real-World: Traffic Light > full cycle: red → green → yellow → red",
+            "value": 190573.64,
+            "unit": "ns/op",
+            "extra": "samples: 2624, rme: ±5.64%"
+          },
+          {
+            "name": "core.bench.ts > Real-World: Auth Flow > login → token → profile chain",
+            "value": 174043.93,
+            "unit": "ns/op",
+            "extra": "samples: 2873, rme: ±7.06%"
+          },
+          {
+            "name": "frame-loop.bench.ts > Frame loop – crossModuleDeps reader > 60 frames, independent reader",
+            "value": 840974.94,
+            "unit": "ns/op",
+            "extra": "samples: 595, rme: ±7.14%"
+          },
+          {
+            "name": "frame-loop.bench.ts > Frame loop – crossModuleDeps reader > 60 frames, reader declares crossModuleDeps",
+            "value": 670777.69,
+            "unit": "ns/op",
+            "extra": "samples: 746, rme: ±6.52%"
           }
         ]
       }
