@@ -13,6 +13,13 @@ import { FEATURE_MISSING } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
 import { createModule, createSystem } from "../api/system.js";
 import { batch } from "../batch.js";
+import type {
+  BatchConfig,
+  DynamicResolverDef,
+  ResolverDef,
+  Schema,
+  TypedResolver,
+} from "../types/index.js";
 import { createTestSystem } from "../utils/testing.js";
 
 beforeEach(() => {
@@ -381,5 +388,84 @@ describe("internal consumers pass batch() through (h)", () => {
         } as never),
       ).code,
     ).toBe(FEATURE_MISSING);
+  });
+});
+
+describe("the resolver types require batch() for an enabled batch (B6-5 review)", () => {
+  // A typed `batch:` admits batch(…), a disabled config and undefined; 1.35's
+  // plain enabled config is a type error as it is a runtime featureMissing.
+  // `pnpm typecheck` checks each @ts-expect-error below.
+  type Def = ResolverDef<Schema>["batch"];
+  type Typed = TypedResolver<Schema>["batch"];
+  type Dynamic = DynamicResolverDef["batch"];
+
+  it("each resolver type: batch(), enabled: false and undefined type-check", () => {
+    const wrapped: [Def, Typed, Dynamic] = [
+      batch({ windowMs: 10 }),
+      batch(),
+      batch({ enabled: false }),
+    ];
+    const off: [Def, Typed, Dynamic] = [
+      { enabled: false },
+      { enabled: false, windowMs: 10 },
+      undefined,
+    ];
+    expect(wrapped.every((value) => value && FEATURE in value)).toBe(true);
+    expect(off.every((value) => !value?.enabled)).toBe(true);
+  });
+
+  it("each resolver type: an unwrapped enabled config is a type error", () => {
+    // @ts-expect-error 1.35's `{ enabled: true }`: wrap it in batch()
+    const def: Def = { enabled: true, windowMs: 10 };
+    // @ts-expect-error 1.35's `{ enabled: true }`: wrap it in batch()
+    const typed: Typed = { enabled: true, windowMs: 10 };
+    // @ts-expect-error 1.35's `{ enabled: true }`: wrap it in batch()
+    const dynamic: Dynamic = { enabled: true, windowMs: 10 };
+    const config: BatchConfig = { enabled: true, windowMs: 10 };
+    // @ts-expect-error a 1.35 BatchConfig value: wrap it in batch()
+    const fromConfig: Def = config;
+    expect([def, typed, dynamic, fromConfig]).toHaveLength(4);
+  });
+
+  it("createModule: a typed resolver's unwrapped enabled batch is a type error and throws", () => {
+    const schema = {
+      facts: { n: t.number() },
+      derivations: {},
+      events: {},
+      requirements: { LOAD: { id: t.string() } },
+    };
+    const wrapped = createModule("w", {
+      schema,
+      init: (f) => {
+        f.n = 0;
+      },
+      resolvers: {
+        load: {
+          requirement: "LOAD",
+          batch: batch({ windowMs: 10 }),
+          resolveBatch: async () => {},
+        },
+      },
+    });
+    expect(() => createSystem({ module: wrapped })).not.toThrow();
+    const error = missing(() =>
+      createSystem({
+        module: createModule("u", {
+          schema,
+          init: (f) => {
+            f.n = 0;
+          },
+          resolvers: {
+            load: {
+              requirement: "LOAD",
+              // @ts-expect-error 1.35's `{ enabled: true }`: wrap it in batch()
+              batch: { enabled: true, windowMs: 10 },
+              resolveBatch: async () => {},
+            },
+          },
+        }),
+      }),
+    );
+    expect(error.code).toBe(FEATURE_MISSING);
   });
 });

@@ -293,7 +293,14 @@ const build = (
 };
 
 /** A resolver's `batch:` value from batch(): its config and the batching part. */
-export interface BatchFeature extends Feature<"batch">, BatchConfig {}
+export interface BatchFeature extends Feature<"batch">, BatchConfig {
+  /**
+   * Type only, no runtime key: a plain `{ enabled: true, … }` lacks it, so
+   * the type error at a resolver's `batch:` names the import (as
+   * `Missing<K>` names it for a system member).
+   */
+  readonly 'Directive: wrap in batch() from "@directive-run/core/batch"': true;
+}
 
 /**
  * The `batch` feature (F12): a resolver's `batch: batch({ windowMs: 10,
@@ -301,10 +308,11 @@ export interface BatchFeature extends Feature<"batch">, BatchConfig {}
  * true, … }` does. `enabled` defaults to true (`enabled: false` stays off)
  * and `windowMs` to 50, 1.35's default. batch(batch(x)) is batch(x).
  */
-export const batch = (config: Partial<BatchConfig> = {}): BatchFeature => ({
-  enabled: true,
-  windowMs: 50,
-  ...config,
-  [FEATURE]: "batch",
-  install: withBatch,
-});
+export const batch = (config: Partial<BatchConfig> = {}): BatchFeature =>
+  ({
+    enabled: true,
+    windowMs: 50,
+    ...config,
+    [FEATURE]: "batch",
+    install: withBatch,
+  }) as BatchFeature;

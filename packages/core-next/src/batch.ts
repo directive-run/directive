@@ -6,3 +6,4 @@
  */
 export { batch } from "./api/batch.js";
 export type { BatchFeature } from "./api/batch.js";
+export type { BatchOff, BatchOption } from "./types/resolvers.js";

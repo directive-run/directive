@@ -134,6 +134,8 @@ export type {
 export type {
   AnySystem,
   BatchConfig,
+  BatchOff,
+  BatchOption,
   ClauseResult,
   CreateSystemOptionsNamed,
   CreateSystemOptionsSingle,

@@ -18,7 +18,7 @@ import type {
   PatchSpec,
 } from "./predicate.js";
 import type {
-  BatchConfig,
+  BatchOption,
   BatchResolveResults,
   RetryPolicy,
 } from "./resolvers.js";
@@ -525,8 +525,8 @@ export interface TypedResolverDef<
   retry?: RetryPolicy;
   /** Timeout for resolver execution (ms) */
   timeout?: number;
-  /** Batch configuration */
-  batch?: BatchConfig;
+  /** Batch configuration: batch() from "@directive-run/core/batch" */
+  batch?: BatchOption;
   /** Resolve function for single requirement */
   resolve?: (req: ExtractRequirement<M, T>, ctx: Ctx) => Promise<void>;
   /** Resolve batched requirements as a group (all-or-nothing). Receives the full array collected during the batch window. If this throws, all items in the batch are considered failed. */

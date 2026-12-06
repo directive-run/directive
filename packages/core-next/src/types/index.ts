@@ -114,6 +114,8 @@ export type {
   ShouldRetryContext,
   JitterStrategy,
   BatchConfig,
+  BatchOff,
+  BatchOption,
   BatchItemResult,
   BatchResolveResults,
   ResolverContext,
