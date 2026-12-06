@@ -480,6 +480,8 @@ describe("core-next public API surface", () => {
       ". Missing",
       ". hasFeature",
       "./distributable distributable",
+      "./history HistoryFeature",
+      "./history history",
       "./inspect inspect",
       "./meta meta",
       "./observe observe",
