@@ -868,8 +868,17 @@ export function createNamespacedSystem(
         let view = eventViews.get(ns);
         if (!view) {
           view = hardened({
-            get: (name) => (payload?: Rec) =>
-              system.dispatch({ type: ns + SEPARATOR + name, ...payload }),
+            // Not a thenable: `then` reads as undefined, so awaiting a
+            // namespace view resolves to it. An event literally named "then"
+            // still dispatches through system.dispatch({ type: "ns::then" }).
+            get: (name) =>
+              name === "then"
+                ? undefined
+                : (payload?: Rec) =>
+                    system.dispatch({
+                      type: ns + SEPARATOR + name,
+                      ...payload,
+                    }),
           });
           eventViews.set(ns, view);
         }

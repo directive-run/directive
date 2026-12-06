@@ -287,8 +287,9 @@ describe("the watched set keeps only what a reader still reads (1.35)", () => {
     // membership of `d`, which nothing changes before L10.
     expect(log).toEqual([
       "a=1",
-      // `d`, computed at start, goes stale once; nothing watches it after.
-      "d in pass",
+      // `d`, computed at start, goes stale, but no reader has read its value
+      // here, so the pass does not carry it (1.35 reports only the observed).
+      "-",
       "a=2",
       "-",
       "a=3",

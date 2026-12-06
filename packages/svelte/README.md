@@ -122,7 +122,7 @@ Auto-tracking selector over facts and derivations. Returns a `Readable` store:
 ## Documentation
 
 - [Svelte Adapter Guide](https://directive.run/docs/adapters/svelte)
-- [API Reference](https://directive.run/docs/api)
+- [API Reference](https://directive.run/docs/api/core)
 
 ## License
 

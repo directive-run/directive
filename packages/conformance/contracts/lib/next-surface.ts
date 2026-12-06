@@ -18,7 +18,12 @@
  * - An `engine: "next"` removal (core-next only) fails as stale while
  *   core-next exports the name. The workspace check ignores such an entry.
  * - A name 1.35 lacks fails, unless a signed api-changes.json addition covers
- *   it. `pending-gate` does not count here, and an agent never signs.
+ *   it. `pending-gate` does not count here, and an agent signs only on the
+ *   owner's instruction, quoting it.
+ * - An `engine: "next"` addition (core-next only; the workspace check ignores
+ *   it) holds the ledger rules here: a reason, a date, and a signature or
+ *   `pending-gate`. It must name a core-next-only name: it fails as stale
+ *   while core-next lacks the name, and fails when 1.35 exports it.
  * - Signature drift fails unless contracts/next-drift.json lists it: a shared
  *   name whose printed declaration differs from 1.35's apart from the type
  *   bundler's `$N` renames. The list is hand-maintained and tighten-only: a
@@ -180,7 +185,42 @@ export function checkNextSurface(
   const signedRemove = new Set<string>();
   for (const c of changes) {
     if (!("change" in c)) {
-      if (c.kind === "add" && isSigned(c)) {
+      if (c.kind !== "add") {
+        continue;
+      }
+      if (c.engine === "next") {
+        // checkSurface ignores these, so their ledger rules are held here.
+        const label = `api-changes.json: ${c.export} (added, engine "next")`;
+        const space = c.export.indexOf(" ");
+        const entry = c.export.slice(0, space);
+        const name = c.export.slice(space + 1);
+        if (typeof c.reason !== "string" || c.reason.trim() === "") {
+          result.failures.push(`${label} has no reason`);
+        }
+        if (typeof c.date !== "string" || c.date.trim() === "") {
+          result.failures.push(`${label} has no date`);
+        }
+        if (
+          !isSigned(c) &&
+          !(c.approvedBy === null && c.status === "pending-gate")
+        ) {
+          result.failures.push(
+            `${label} has no approvedBy and is not pending-gate`,
+          );
+        }
+        if (space <= 0 || name.startsWith(REF_PREFIX)) {
+          result.failures.push(`${label}: export must be "<entry> <name>"`);
+        } else if (name in (frozen[entry] ?? {})) {
+          result.failures.push(
+            `${label}: 1.35 exports ${c.export}, so it is not a core-next-only name`,
+          );
+        } else if (!(name in (next[entry] ?? {}))) {
+          result.failures.push(
+            `${label} is stale: core-next does not export ${c.export}`,
+          );
+        }
+      }
+      if (isSigned(c)) {
         signedAdd.add(c.export);
       }
       continue;
@@ -191,7 +231,7 @@ export function checkNextSurface(
       const label = `api-changes.json: ${key} (${c.change}, engine "next")`;
       if (c.change !== "removed") {
         result.failures.push(
-          `${label}: only a removal may carry engine "next"`,
+          `${label}: only a removal or an addition may carry engine "next"`,
         );
       }
       if (typeof c.reason !== "string" || c.reason.trim() === "") {
