@@ -23,6 +23,8 @@
     "tests/core/l11-predicate-pins-oracle-production.test.ts",
     "tests/core/l11-predicate-pins-oracle.test.ts",
     "tests/core/l11-sweep-under-oracle.test.ts",
+    "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts",
+    "tests/core/l12-plugins-non-object-pins-oracle.test.ts",
     "tests/core/l12-plugins-pins-oracle-production.test.ts",
     "tests/core/l12-plugins-pins-oracle.test.ts",
     "tests/core/l13-adapter-utils-pins-oracle-production.test.ts",
@@ -31,6 +33,7 @@
     "tests/core/l2-constraints-oracle-state.test.ts",
     "tests/core/l2-controls-nullish-pins-oracle-production.test.ts",
     "tests/core/l2-controls-nullish-pins-oracle.test.ts",
+    "tests/core/l2-cross-system-derive-pins-oracle.test.ts",
     "tests/core/l2-own-keys-pins-oracle.test.ts",
     "tests/core/l2-requirements-oracle.test.ts",
     "tests/core/l2-resolvers-oracle.test.ts",
@@ -85,6 +88,8 @@
     "tests/core/l11-predicate-pins-oracle-production.test.ts": [],
     "tests/core/l11-predicate-pins-oracle.test.ts": [],
     "tests/core/l11-sweep-under-oracle.test.ts": [],
+    "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts": [],
+    "tests/core/l12-plugins-non-object-pins-oracle.test.ts": [],
     "tests/core/l12-plugins-pins-oracle-production.test.ts": [],
     "tests/core/l12-plugins-pins-oracle.test.ts": [],
     "tests/core/l13-adapter-utils-pins-oracle-production.test.ts": [],
@@ -96,6 +101,7 @@
     ],
     "tests/core/l2-controls-nullish-pins-oracle-production.test.ts": [],
     "tests/core/l2-controls-nullish-pins-oracle.test.ts": [],
+    "tests/core/l2-cross-system-derive-pins-oracle.test.ts": [],
     "tests/core/l2-own-keys-pins-oracle.test.ts": ["member .inspect"],
     "tests/core/l2-requirements-oracle.test.ts": ["member .inspect"],
     "tests/core/l2-resolvers-oracle.test.ts": [
@@ -157,6 +163,8 @@
     "tests/core/l11-predicate-pins-oracle-production.test.ts": [],
     "tests/core/l11-predicate-pins-oracle.test.ts": [],
     "tests/core/l11-sweep-under-oracle.test.ts": [],
+    "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts": [],
+    "tests/core/l12-plugins-non-object-pins-oracle.test.ts": [],
     "tests/core/l12-plugins-pins-oracle-production.test.ts": [],
     "tests/core/l12-plugins-pins-oracle.test.ts": [],
     "tests/core/l13-adapter-utils-pins-oracle-production.test.ts": [],
@@ -165,6 +173,7 @@
     "tests/core/l2-constraints-oracle-state.test.ts": [],
     "tests/core/l2-controls-nullish-pins-oracle-production.test.ts": [],
     "tests/core/l2-controls-nullish-pins-oracle.test.ts": [],
+    "tests/core/l2-cross-system-derive-pins-oracle.test.ts": [],
     "tests/core/l2-own-keys-pins-oracle.test.ts": [],
     "tests/core/l2-requirements-oracle.test.ts": [],
     "tests/core/l2-resolvers-oracle.test.ts": [],
@@ -593,6 +602,22 @@
       "sweepUnder — API shape > exposes the expected SweepReport shape": "L11",
       "sweepUnder — API shape > exports MAX_SWEEP_POINTS as a public constant": "L11"
     },
+    "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts": {
+      "non-object plugins entries (L13 parity, production) > after a real plugin: it gets every hook in order": "L3",
+      "non-object plugins entries (L13 parity, production) > before a real plugin: it misses onInit and gets every later hook in order": "L3",
+      "non-object plugins entries (L13 parity, production) > an uncalled factory before a real plugin does not stop the init pass": "L3",
+      "non-object plugins entries (L13 parity, production) > a second nameless entry warns that it replaces the first": "L3",
+      "non-object plugins entries (L13 parity, production) > a lone falsy entry: the system runs": "L3",
+      "non-object plugins entries (L13 parity, production) > null or undefined next to a real plugin throws a TypeError at createSystem": "L3"
+    },
+    "tests/core/l12-plugins-non-object-pins-oracle.test.ts": {
+      "non-object plugins entries (L13 parity) > after a real plugin: it gets every hook in order": "L3",
+      "non-object plugins entries (L13 parity) > before a real plugin: it misses onInit and gets every later hook in order": "L3",
+      "non-object plugins entries (L13 parity) > an uncalled factory before a real plugin does not stop the init pass": "L3",
+      "non-object plugins entries (L13 parity) > a second nameless entry warns that it replaces the first": "L3",
+      "non-object plugins entries (L13 parity) > a lone falsy entry: the system runs": "L3",
+      "non-object plugins entries (L13 parity) > null or undefined next to a real plugin throws a TypeError at createSystem": "L3"
+    },
     "tests/core/l12-plugins-pins-oracle-production.test.ts": {
       "L12 probe pins (production) > U3: a watch with nothing to watch returns a no-op, never calls and is silent": "L12",
       "L12 probe pins (production) > U4: unknown keys are ignored silently": "L12",
@@ -688,6 +713,10 @@
       "\"a %s definition\" > as an effect: createSystem throws a TypeError": "L0",
       "\"a %s definition\" > as a constraint: createSystem throws a TypeError": "L2",
       "a module with whole effects and resolvers is built": "L2"
+    },
+    "tests/core/l2-cross-system-derive-pins-oracle.test.ts": {
+      "a read of another system's derivation (L13 parity) > \"a %s reading B.derive.d, A owning its own d (A's d read: %s)\"": "L2",
+      "a read of another system's derivation (L13 parity) > \"a %s reading B.derive.d, A with no d of its own, runs once\"": "L2"
     },
     "tests/core/l2-own-keys-pins-oracle.test.ts": {
       "an inherited object shaped like a resolver handles nothing": "L2",
@@ -936,7 +965,7 @@
       "redactSnapshot and a navigation (U11) > a navigation writes the redacted value into the live fact": "L8",
       "the members of system.history (U12) > carries takeSnapshot, restore, refreshLatestSnapshot, isEnabled and isRestoring": "L8",
       "the members of system.history (U12) > takeSnapshot takes one snapshot now, with the trigger it is given": "L8",
-      "the members of system.history (U12) > is null when history is not asked for": "L8",
+      "the members of system.history (U12) > is not available when history is not asked for": "L8",
       "pause() inside a changeset (U18) > records no range when the only write was paused, so goBack moves one snapshot": "L8",
       "pause() inside a changeset (U18) > a later goBack from two snapshots past it still moves one snapshot, not to the changeset's start": "L8",
       "resume() after a navigation under a pause > clears the pause, and each later write takes a snapshot": "L8",

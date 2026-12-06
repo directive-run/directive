@@ -1,51 +1,59 @@
-# `createAuditLedger` – tamper-evident audit, built-in
+# `createAuditLedger` – hash-chained audit log, built-in
 
-> An append-only, queryable, hash-chained (djb2 32-bit; SHA-256 reserved for v2)
-> log of every state change a Directive system makes. The auditor's
+> An append-only, queryable, hash-chained (unkeyed 32-bit djb2) log of every
+> state change a Directive system makes. The auditor's
 > "why did this user get that decision?" question now has a one-line
 > answer.
 
 ## Threat model
 
-The v1 ledger is a **detection-only**, in-process **tamper-evident**
-record. Read this before deploying it as evidence:
+The ledger is a hash-chained log that can reveal **accidental corruption in
+the middle of a log**. It is **not** evidence against anyone with write access
+to the sink, and it says nothing reliable about the most recent entries.
+Do not present it as proof for compliance or in a dispute.
 
-- **What it catches.** Any in-place mutation of an entry after write –
-  changing `kind`, swapping `prior`/`next`, removing an entry, replacing
-  one – breaks the `prevHash` link of the next entry and surfaces in
-  `verify()` with the broken index, expected hash, and actual hash.
-- **What it does NOT catch.** A determined attacker with write access to
-  the sink can recompute the entire chain after their edit (djb2 is
-  unkeyed and 32-bit). The detection guarantee is against accidental
-  mutation, library bugs, and casual probing – not against a
-  capable adversary. **Pair with append-only filesystem, WORM storage,
-  signed off-site copies, or an external trusted timestamping
-  authority for evidentiary use.**
-- **Hash function is 32-bit djb2 (not SHA-256).** Collision-prone at
-  scale. SHA-256 is reserved for v2 (`verify({ strong: true })`
-  THROWS today – there is no silent fallback).
-- **No per-subject erasure in v1 export reach.** `ledger.erase(filter)`
-  replaces matching entries with tombstones in the in-memory sink only.
-  Any persisted external copy (`toJSON()` dumps, downstream sinks)
-  must be erased by the application. Sink-level erase is a v2 promise.
-- **No signing keys in v1.** No HMAC, no Ed25519, no key rotation.
-  Anyone with write access to the sink can rewrite history. Keyed
-  signing is a v2 promise.
-- **Sink-level tombstone forgery.** An attacker holding a
-  `sink.write()` reference can ATTEMPT to forge `system.entry-erased`
-  tombstones to hide tampering – without the sentinel defense, a
-  swapped payload could be hand-replaced with a `kind:
-  "system.entry-erased"` entry and `verify()` would treat the chain
-  break as legitimate erasure. `verify()` defends via an internal
-  sentinel that ONLY `ledger.erase()` can stamp. Forged tombstones
-  (written directly via `sink.write({ kind: "system.entry-erased",
-  … })`) are detected as tamper with `reason: "tombstone forgery
-  detected – missing internal sentinel."`. The sentinel is stripped
-  from every public read path (`query`, `recent`, `toJSON`, `forFact`,
-  `forConstraint`) so consumers cannot see or copy it. Use
-  `ledger.erase()` for legitimate erasure; sink-level WORM storage or
-  write ACLs remain the primary defense; the sentinel is
-  defense-in-depth.
+The hash is `hashObject` (`packages/core/src/utils/utils.ts`): 32-bit djb2 over
+the entry's canonical JSON, with no key and no secret. `verify()` checks one
+thing: each entry's `prevHash` against the hash of the entry before it. There
+is no signed head, no external anchor, no MAC, and no trusted entry count.
+
+### What `verify()` detects and does not detect
+
+| What happened to the log | Result | Why |
+| --- | --- | --- |
+| Edit a middle entry, leave the rest | **Detected** (`valid: false`), unless a 32-bit collision is found | The next entry's `prevHash` no longer matches |
+| Edit the **last** entry | **Not detected** | Nothing follows it, so nothing hashes it |
+| Drop entries from the **end** (tail) | **Not detected** | The walk ends cleanly at the new last entry |
+| Drop entries from the **start** (prefix) | **Flagged, not failed**: `valid: true` with `windowStartSeq` set; `truncationExplained: false` when no runtime truncation marker is present | The walk starts from the first surviving entry's own recorded `prevHash` |
+| Relabel an entry as `system.entry-erased` | **Flagged, not failed**: `valid: true`, the seq is listed in `erasedSeqs` (and in `unmarkedTombstoneSeqs` when the runtime's in-memory marks are available) | A break at a tombstone is treated as an erasure |
+| Rewrite any entry and recompute every later `prevHash` | **Not detected** | The hash is unkeyed, so anyone can recompute it |
+
+Removing a middle entry breaks the next entry's link and is detected. Removing
+the last entry, or several from the end, is not. A hash chain on its own cannot
+show that nothing was removed from its end: each link only vouches for the
+entry before it, so completeness needs a fact held outside the log.
+
+- **Hash function is 32-bit djb2 (not SHA-256).** Collision-prone at scale.
+  `verify({ strong: true })` is not implemented and **throws**; there is no
+  silent fallback.
+- **No per-subject erasure beyond the in-memory sink.** `ledger.erase(filter)`
+  replaces matching entries with tombstones in the in-memory sink only. Any
+  persisted external copy (`toJSON()` dumps, downstream sinks) must be erased by
+  the application.
+- **No signing keys.** No HMAC, no Ed25519, no key rotation. Anyone with write
+  access to the sink can rewrite history.
+- **Forged tombstones are flagged, not rejected.** A `system.entry-erased` entry
+  written directly with `sink.write()` is treated like a real erasure when the
+  chain breaks at it: `verify()` returns `valid: true` and lists the seq in
+  `erasedSeqs`. When the runtime's in-memory marks are available, entries it did
+  not write also appear in `unmarkedTombstoneSeqs`. Those marks do not survive an
+  export, so a reloaded ledger cannot tell the two apart. If you need to know who
+  wrote what, rely on sink-level write controls (WORM storage, ACLs), not on
+  `verify()`.
+- **For stronger assurance, keep evidence outside the log.** Append-only
+  storage, WORM storage, signed off-site copies, or an external trusted
+  timestamping authority are the only things that can show completeness or
+  resist someone with write access.
 - **Hash chain canonicalization.** `syncHash(entry)` calls
   `hashObject(entry)` which calls `stableStringify(entry)` – the entry
   shape (`seq`, `ts`, `kind`, `prevHash`, `hashAlgo`, `schemaVersion`,
@@ -182,22 +190,22 @@ constraints: {
 
 A pre-v1.13 ledger captured a `preview: String(fn).slice(0, 200)` field, which surfaced any inline literal – including credentials – in every `constraint.evaluate` entry. **The current `sourceHash` field reveals nothing about the source**; auditors can use it to detect *when* a function-form constraint changes between deploys (different deploys → different hash) without ever seeing what changed. Function-form constraints are therefore **informational only** in the ledger – they are not replayable from the audit trail. If you need full audit replayability, prefer the predicate form (`when: { … }`) wherever feasible.
 
-## Hash chain – tamper detection
+## Hash chain – corruption detection
 
-Every entry stores `prevHash`, the djb2 32-bit hash (`hashObject`) of the previous entry's canonical JSON, plus a `hashAlgo: "djb2-1"` tag identifying the algorithm. To detect tampering:
+Every entry stores `prevHash`, the djb2 32-bit hash (`hashObject`) of the previous entry's canonical JSON, plus a `hashAlgo: "djb2-1"` tag identifying the algorithm. To check the chain for a broken link (see the table above for what this does not catch):
 
 ```ts
 const result = ledger.verify();
 if (!result.valid) {
   console.error(
-    `Tampered entry at index ${result.brokenAt}`,
+    `Broken link at index ${result.brokenAt}`,
     `expected prevHash: ${result.expectedHash}`,
     `actual prevHash:   ${result.actualHash}`,
   );
 }
 ```
 
-v1 ships sync djb2 32-bit only. `verify({ strong: true })` is reserved for v2 (SHA-256 chain) and **THROWS** today – there is no silent fallback. Call `verify()` (no args) for tamper detection.
+Only the sync djb2 32-bit chain exists. `verify({ strong: true })` **throws** – there is no silent fallback. Call `verify()` (no args).
 
 **A rotated buffer is not a broken chain.** Once a bounded sink is full it drops its oldest entries, so the entries you hold are a window into a longer chain and the first one's `prevHash` points at something no longer present. `verify()` starts the walk from that entry and reports `windowStartSeq` – the seq the window begins at – on the valid arm:
 
@@ -214,7 +222,7 @@ A gap *after* the window start is reported rather than treated as a break – `m
 
 `marksChecked` says whether the provenance of erasure tombstones and truncation markers could be checked at all. The runtime records which entries it wrote in memory, so a ledger reloaded from an export – and any sink that does not hand back the same object it was given – reports `false`. The chain is still checked; what is not is whether those two kinds were written by the runtime or appended by someone.
 
-**Erased entries appear as legitimate chain breaks.** When you call `ledger.erase()`, matching entries are replaced with `system.entry-erased` tombstones whose payloads differ from the original – the next entry's `prevHash` no longer matches. `verify()` recognises this pattern and reports the erased seqs on the valid arm:
+**Erased entries appear as accepted chain breaks.** When you call `ledger.erase()`, matching entries are replaced with `system.entry-erased` tombstones whose payloads differ from the original – the next entry's `prevHash` no longer matches. `verify()` accepts a break at a tombstone and reports the erased seqs on the valid arm. It does not check who wrote the tombstone (see the table above):
 
 ```ts
 const result = ledger.verify();
@@ -225,9 +233,9 @@ if (result.valid) {
 
 The per-entry `system.entry-erased` tombstone payload carries an `erasedAt` (ms epoch) timestamp; the `VerifyResult` summary surfaces the matching seq numbers in `erasedSeqs` so callers can correlate without re-walking the chain.
 
-Real tamper still surfaces as `valid: false` even when tombstones are present.
+A broken link that is not at a tombstone still surfaces as `valid: false`.
 
-**Algorithm discriminator.** Every entry carries `hashAlgo: "djb2-1"`. `verify()` dispatches on this tag – v1 has a single arm; v2 will add `"sha256-1"` without breaking pre-v2 exports. Entries with an unknown `hashAlgo` cause `verify()` to throw with a clear error.
+**Algorithm discriminator.** Every entry carries `hashAlgo: "djb2-1"`. `verify()` dispatches on this tag; `"djb2-1"` is the only supported value. Entries with an unknown `hashAlgo` cause `verify()` to throw with a clear error.
 
 See [Threat model](#threat-model) above for what this catches and what it doesn't.
 
@@ -270,10 +278,10 @@ if (markerEntry) {
    tombstones that preserve `seq`, `prevHash`, `hashAlgo`, and
    `schemaVersion` so `verify()` can resync the chain across the gap.
    `verify()` reports these seqs in `erasedSeqs: number[]` rather
-   than as tamper – see [Hash chain](#hash-chain--tamper-detection).
-   Each tombstone also carries an in-module sentinel so `verify()`
-   distinguishes legitimate erasures from `sink.write()` forgeries
-   (N7 – see [Threat model](#threat-model)).
+   than as a failure – see [Hash chain](#hash-chain--corruption-detection).
+   Each tombstone also carries an in-memory mark; it does not survive an
+   export, so `verify()` flags unmarked tombstones rather than rejecting
+   them (see [Threat model](#threat-model)).
 2. When at least one entry matched, appends a chained
    `system.subject-erased` summary entry – the `markerEntry`
    returned – carrying `erased: number` plus a PII-safe description
@@ -292,7 +300,7 @@ is gone. It carries:
 
 | Field | What |
 | --- | --- |
-| `filterHash` | `hashObject(filter)` – tamper-evident identity, no values. |
+| `filterHash` | `hashObject(filter)` – unkeyed 32-bit identity hash, no values. |
 | `filterShape` | Stripped shape, e.g. `{ factPath: true, constraintId: false, kind: undefined, changedBetween: "[range]" }`. |
 
 This is intentional: a filter like `{ factPath: "alice@x.com" }` would
@@ -375,10 +383,9 @@ an audit gap and find out at the compliance review:
   attaches an RFC 3161 token to each entry (or to chain checkpoints) at
   acceptable cost/latency.
 - **Signing keys with rotation** – v1 uses an unkeyed djb2 32-bit chain. Anyone
-  with write access to the sink can replay the chain after tampering;
-  the chain only catches *uncoordinated* mutation. **v2 promise:** HMAC
-  (or Ed25519) signed entries with a rotation protocol that doesn't
-  break verification of pre-rotation entries.
+  with write access to the sink can recompute the chain after editing it;
+  the chain only catches *uncoordinated* mutation. There are no signed
+  entries and no key rotation.
 - **Cross-border data transfer protection** – `ledger.toJSON()` is a
   personal-data transfer event under GDPR Chapter V (Arts. 44–50) the
   moment the bytes leave the EEA. v1 does not enforce, classify, or warn
@@ -405,7 +412,7 @@ Applications subject to:
 ledger captures the system's view of "what changed and why"; it does
 **not** capture "who looked at what". **v2 promise:** a `read.observe`
 hook so consumers can opt into per-fact read tracking with the same
-PII-redaction and tamper-chain guarantees the write side gets today.
+PII redaction the write side gets today.
 
 ## Reference
 

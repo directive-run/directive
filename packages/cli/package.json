@@ -66,7 +66,8 @@
     "@clack/prompts": "^0.10.0",
     "@directive-run/knowledge": "workspace:*",
     "@directive-run/scaffold": "workspace:*",
-    "picocolors": "^1.1.1"
+    "picocolors": "^1.1.1",
+    "ts-morph": "28.0.0"
   },
   "devDependencies": {
     "@directive-run/core": "workspace:*",

@@ -128,7 +128,7 @@ session. Function-form `when:` omits the summary.
   floating panel with live tables and a timeline.
 - [`performancePlugin`](./performance.md) – the same hooks, aggregated
   into metrics instead of logged line-by-line.
-- [`createAuditLedger`](./audit-ledger.md) – tamper-evident persistence
+- [`createAuditLedger`](./audit-ledger.md) – hash-chained event persistence (detects accidental corruption only)
   of the same events for compliance use.
 - [`whenExplain` panel](./when-explain-panel.md) – the per-clause
   breakdown the `constraint.evaluate` summary refers to.

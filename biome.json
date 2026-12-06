@@ -83,7 +83,8 @@
       "**/.next",
       "e2e/fixtures/**/env.d.ts",
       "examples/**",
-      "packages/core-next/scripts/fixtures/aperture/**"
+      "packages/core-next/scripts/fixtures/aperture/**",
+      "packages/cli/__tests__/fixtures/**"
     ]
   },
   "overrides": [

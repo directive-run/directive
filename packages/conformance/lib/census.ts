@@ -53,6 +53,7 @@ import {
 } from "./fuzz.js";
 import { LAYERS, type Layer, layerIndex, reachesAny } from "./layers.js";
 import { staticTests } from "./tests.js";
+import { V2_WRAPPED } from "./v2-features.js";
 
 /** The fewest fuzz cases a differential run may execute (lib/fuzz.ts). */
 export const FUZZ_FLOOR = FLOOR;
@@ -368,6 +369,16 @@ function expectedAlias(
     for (const entry of entries) {
       out[exactSource(entry.specifier)] = entry.file;
     }
+    // The v2 shim (lib/v2-features.ts V2_WRAPPED): the wrapped specifiers
+    // resolve to the shim's modules, which import core-next's file as the
+    // `#directive-v2-*` alias. An entry core-next has not built stays plain.
+    for (const w of v2 ? V2_WRAPPED : []) {
+      const e = entries.find((x) => x.subpath === w.subpath);
+      if (e && !e.file.endsWith("/unbuilt.ts")) {
+        out[exactSource(w.alias)] = e.file;
+        out[exactSource(w.specifier)] = join(conformanceRoot, w.module);
+      }
+    }
   }
 
   return out;
@@ -480,12 +491,15 @@ export function checkConfig(
     if (!sameJson(test, want)) {
       fail(`${name} test options differ from ${JSON.stringify(want)}`);
     }
-    const alias = Object.fromEntries(
-      (project.resolve?.alias ?? []).map((a) => [
-        a.find instanceof RegExp ? a.find.source : `string:${a.find}`,
-        a.replacement,
-      ]),
-    );
+    // The first matching alias wins (as in Vite), so the first entry for a
+    // key is the one in effect.
+    const alias: Record<string, string> = {};
+    for (const a of project.resolve?.alias ?? []) {
+      const key = a.find instanceof RegExp ? a.find.source : `string:${a.find}`;
+      if (!(key in alias)) {
+        alias[key] = a.replacement;
+      }
+    }
     const resolveKeys = Object.keys(project.resolve ?? {});
     if (!sameJson(resolveKeys, ["alias"])) {
       fail(`${name} resolve may only hold alias`);
@@ -580,10 +594,10 @@ export function census(
     .filter((f) => f.endsWith(".test.ts"))
     .map((f) => relative(conformanceRoot, f));
   const diffFiles = diffTestFiles(conformanceRoot);
-  // One per entry point, four shared, and the v1 tarball check on v1.
+  // One per entry point, five shared, and the v1 tarball check on v1.
   const identityTests = (project: string) =>
     coreEntries(repoRoot).length +
-    (project.startsWith("conformance:v1") ? 5 : 4);
+    (project.startsWith("conformance:v1") ? 6 : 5);
 
   const project = new Project({ useInMemoryFileSystem: true });
   const declared = (rel: string, roots?: string[]) =>
@@ -904,6 +918,7 @@ export interface DivergenceEntry {
   acrossChangeset?: unknown;
   fromChangesetEnd?: unknown;
   afterRetryWrite?: unknown;
+  afterPausedThrow?: unknown;
   staleLed?: unknown;
   swapOf?: unknown;
   stale?: unknown;
@@ -942,6 +957,7 @@ const DIVERGENCE_OPTIONAL = [
   "afterError",
   "afterMet",
   "afterOp",
+  "afterPausedThrow",
   "afterRetryWrite",
   "beforeRead",
   "bound",
@@ -1244,11 +1260,14 @@ export function checkDivergences(
         e.scenario !== FUZZ_SCENARIO ||
         e.op !== "changed" ||
         e.stream !== "hook" ||
-        e.kind !== "onFactsBatch" ||
+        !(
+          e.kind === "onFactsBatch" ||
+          (e.kind === "onHistoryNavigate" && e.path === "args[1]")
+        ) ||
         e.during !== "back")
     ) {
       fail(
-        `${label} acrossChangeset must be true, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back that crosses a closed changeset`,
+        `${label} acrossChangeset must be true, on a fuzz entry of op "changed" for hook onFactsBatch, or hook onHistoryNavigate at path "args[1]", during "back" only: it covers a restore's batch, or the navigate call's landing index, in a back that crosses a closed changeset`,
       );
     }
     if (
@@ -1258,11 +1277,27 @@ export function checkDivergences(
         e.scenario !== FUZZ_SCENARIO ||
         e.op !== "changed" ||
         e.stream !== "hook" ||
-        e.kind !== "onFactsBatch" ||
+        !(
+          e.kind === "onFactsBatch" ||
+          (e.kind === "onHistoryNavigate" && e.path === "args[1]")
+        ) ||
         e.during !== "back")
     ) {
       fail(
-        `${label} fromChangesetEnd must be true, without acrossChangeset, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back of two or more steps from a closed changeset's own end`,
+        `${label} fromChangesetEnd must be true, without acrossChangeset, on a fuzz entry of op "changed" for hook onFactsBatch, or hook onHistoryNavigate at path "args[1]", during "back" only: it covers a restore's batch, or the navigate call's landing index, in a back of two or more steps from a closed changeset's own end`,
+      );
+    }
+    if (
+      e.afterPausedThrow !== undefined &&
+      (e.afterPausedThrow !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.group !== "row-ay" ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("navigatedPaused") ||
+        e.bound === undefined)
+    ) {
+      fail(
+        `${label} afterPausedThrow must be true, on a fuzz entry of group "row-ay" with when "navigatedPaused" and a bound only: it covers a difference after a navigation that threw on both engines while paused`,
       );
     }
     if (

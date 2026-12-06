@@ -155,7 +155,7 @@ describe("public API surface", () => {
   // Self-test 4: before `engine`, core-next's removals excused the workspace
   // too, so this drop passed.
   it('an engine "next" removal excuses nothing in the workspace and is never stale here', () => {
-    expect(nextOnly).toHaveLength(13);
+    expect(nextOnly.filter((c) => "change" in c)).toHaveLength(13);
     const tampered = copy(local);
     expect(tampered["./internals"]?.createEngine).toBeDefined();
     delete tampered["./internals"]?.createEngine;
@@ -163,7 +163,7 @@ describe("public API surface", () => {
       "public API ./internals createEngine (removed) differs from the 1.35 snapshot and is not in contracts/api-changes.json",
     ]);
     // The workspace still exports all 13: none is stale here.
-    for (const c of nextOnly) {
+    for (const c of nextOnly.filter((c) => "change" in c)) {
       const { entry, name } = c as { entry: string; name: string };
       expect(local[entry]?.[name]).toBeDefined();
     }
@@ -175,8 +175,40 @@ describe("public API surface", () => {
         removal({ engine: "v1" } as unknown as Partial<ApiChange>),
       ]),
     ).toEqual([
-      'api-changes.json: . createSystem (removed) has engine "v1"; engine takes only "next", on a removal',
+      'api-changes.json: . createSystem (removed) has engine "v1"; engine takes only "next", on a removal or an addition',
       "api-changes.json: . createSystem (removed) is stale (no such difference)",
+    ]);
+  });
+
+  // Before engine "next" on an addition, an addition only core-next exports
+  // (the B6 feature exports) was reported stale here.
+  it('an engine "next" addition is ignored in the workspace: never stale, excusing nothing', () => {
+    const adds = nextOnly.filter((c) => !("change" in c));
+    expect(adds).toHaveLength(12);
+    for (const c of adds) {
+      const exp = (c as { export: string }).export;
+      const [entry = "", name = ""] = exp.split(" ");
+      expect(local[entry]?.[name], exp).toBeUndefined();
+    }
+    // Pass: the workspace lacks all twelve and none is stale.
+    expect(checkSurface(frozen, local, changes)).toEqual([]);
+    // Without engine, the same entry is stale here.
+    const hasFeature = adds.find(
+      (c) => (c as { export: string }).export === ". hasFeature",
+    ) as ApiChange;
+    expect(
+      checkSurface(frozen, local, [
+        ...changes.filter((c) => c !== hasFeature),
+        { ...hasFeature, engine: undefined } as ApiChange,
+      ]),
+    ).toEqual([
+      "api-changes.json: . hasFeature (added) is stale (no such difference)",
+    ]);
+    // It excuses nothing: the same name added to the workspace fails.
+    const added = copy(local);
+    (added["."] as Record<string, string>).hasFeature = "VariableDeclaration x";
+    expect(checkSurface(frozen, added, changes)).toEqual([
+      "public API . hasFeature (added) is new since 1.35 and is not listed in contracts/api-changes.json",
     ]);
   });
 });

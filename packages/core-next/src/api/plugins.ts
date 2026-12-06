@@ -127,6 +127,25 @@ async function safeAsync(plugin: Plugin, fn: () => unknown): Promise<unknown> {
   }
 }
 
+/** onInit may be async; plugins added while it runs are initialised too. */
+async function init(plugins: Plugin[], system: unknown): Promise<void> {
+  const done = new WeakSet<Plugin>();
+  for (let pass = 0; pass < 100; pass++) {
+    const todo = plugins.filter((p) => !done.has(p));
+    if (!todo.length) {
+      break;
+    }
+    for (const plugin of todo) {
+      done.add(plugin);
+      await safeAsync(plugin, () =>
+        plugin.onInit
+          ? (plugin.onInit as (s: unknown) => unknown)(system)
+          : undefined,
+      );
+    }
+  }
+}
+
 /**
  * Each system's context, for first-party plugins only (1.35's hydration
  * capability, `core/internal-scopes.ts`): module-private, so no consumer
@@ -147,7 +166,9 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
       const hook = HOOKS[at]?.[0];
       if (hook) {
         for (const plugin of plugins) {
-          if (plugin.event_ || plugin[hook]) {
+          // 1.35's broadcast reads `name` off each plugin on every hook.
+          // biome-ignore lint/style/noCommaOperator: the read is the parity point; minified output is unchanged
+          if ((plugin.name, plugin.event_ || plugin[hook])) {
             return true;
           }
         }
@@ -178,21 +199,12 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
     const manager: PluginManager = {
       list: plugins,
       register(plugin) {
-        // Not a plugin object (`plugins: [undefined]`): a clear error in
-        // development (P3-F3). Production reads `name` first, so undefined
-        // or null throws 1.35's TypeError ("reading 'name'") here, not a
-        // mangled one at the first hook. 1.35 throws it here too when the
-        // array has two or more entries; for a lone entry it throws at start().
-        if (isDevelopment && (!plugin || typeof plugin !== "object")) {
-          throw Object.assign(
-            new Error(
-              `[Directive] A plugin must be an object such as { name: "my-plugin", onStart() {} }; got ${String(plugin)}. Check the \`plugins\` array for an undefined entry (an import that does not exist, or a factory that was not called).`,
-            ),
-            { code: "E_INVALID_PLUGIN" },
-          );
-        }
-        const name = plugin.name;
-        const index = plugins.findIndex((p) => p.name === name);
+        // As 1.35 (plugins.ts:317–325): no shape check, and `name` is read
+        // only inside the duplicate search, so a non-object entry (the
+        // `cond && plugin()` idiom's `false`) is kept and ignored by every
+        // hook, while undefined or null throws 1.35's TypeError ("reading
+        // 'name'") at the next register, or at the first hook when alone.
+        const index = plugins.findIndex((p) => p.name === plugin.name);
         if (index !== -1) {
           console.warn(
             `[Directive] Plugin "${plugin.name}" is already registered, replacing...`,
@@ -277,28 +289,12 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
       manager.register(plugin);
     }
     // The onInit pass, which the core runs once every part has run (core.ts
-    // `plugInit_`), as 1.35 does. onInit may be async; plugins added while it
-    // runs are initialised too.
-    context.plugInit_ = async () => {
-      try {
-        const done = new WeakSet<Plugin>();
-        for (let pass = 0; pass < 100; pass++) {
-          const todo = plugins.filter((p) => !done.has(p));
-          if (!todo.length) {
-            break;
-          }
-          for (const plugin of todo) {
-            done.add(plugin);
-            await safeAsync(plugin, () =>
-              plugin.onInit
-                ? (plugin.onInit as (s: unknown) => unknown)(system)
-                : undefined,
-            );
-          }
-        }
-      } catch {
-        // Never rejects (createSystem does not await it).
-      }
+    // `plugInit_`), as 1.35 does. A non-object entry fails the WeakSet add and
+    // ends the init pass, as in 1.35 (engine.ts:4902), which logs it.
+    context.plugInit_ = () => {
+      init(plugins, system).catch((error: unknown) => {
+        console.error("[Directive] Plugin emitInit failure", { error });
+      });
     };
   };
 }

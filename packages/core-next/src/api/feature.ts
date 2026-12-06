@@ -118,10 +118,8 @@ export const featureValues = (
   options: Record<string, unknown>,
 ): Record<string, unknown> => {
   const values = { ...options };
-  for (const value of Object.values(options)) {
-    for (const needed of (value as Feature | null)?.[FEATURE]
-      ? ((value as Feature).with_ ?? [])
-      : []) {
+  for (const slot in MEMBERS) {
+    for (const needed of (options[slot] as Feature | undefined)?.with_ ?? []) {
       values[needed[FEATURE]] ||= needed;
     }
   }
