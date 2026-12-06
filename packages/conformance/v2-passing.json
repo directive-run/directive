@@ -1302,6 +1302,14 @@
         "mutation debt owed to L8: history navigation through observe() and hooks > each fact.change over writes, an effect's copy, goBack, goForward and a restore, with the snapshot and navigation hooks",
         "mutation debt owed to L9: fact tags through meta, beside observe() > meta reports each fact's tags, untagged facts as carrying none, and observe() sees the same writes"
       ],
+      "tests/core/l12-plugins-non-object-pins-oracle.test.ts": [
+        "non-object plugins entries (L13 parity) > a lone falsy entry: the system runs",
+        "non-object plugins entries (L13 parity) > a second nameless entry warns that it replaces the first",
+        "non-object plugins entries (L13 parity) > after a real plugin: it gets every hook in order",
+        "non-object plugins entries (L13 parity) > an uncalled factory before a real plugin does not stop the init pass",
+        "non-object plugins entries (L13 parity) > before a real plugin: it misses onInit and gets every later hook in order",
+        "non-object plugins entries (L13 parity) > null or undefined next to a real plugin throws a TypeError at createSystem"
+      ],
       "tests/core/l12-plugins-pins-oracle.test.ts": [
         "L12 gate mutation pins (development) > a watch whose exclusions remove every derivation warns and never calls",
         "L12 gate mutation pins (development) > a watch with no include list watches every derivation, less its exclusions",
@@ -1446,6 +1454,23 @@
         "controls, flat > a module with no constraints and no resolvers has the three controls (started: true)",
         "controls, namespaced > a module with no constraints and no resolvers has the three controls (started: false)",
         "controls, namespaced > a module with no constraints and no resolvers has the three controls (started: true)"
+      ],
+      "tests/core/l2-cross-system-derive-pins-oracle.test.ts": [
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: after)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: before)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: by-effect)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: never)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A with no d of its own, runs once",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: after)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: before)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: by-effect)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: never)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A with no d of its own, runs once",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: after)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: before)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: by-effect)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: never)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A with no d of its own, runs once"
       ],
       "tests/core/l2-own-keys-pins-oracle.test.ts": [
         "an inherited object shaped like a constraint is never asked",
@@ -3500,6 +3525,14 @@
         "L11 probe pins (production) > U3: a data form that names a derivation never matches, silently",
         "L11 probe pins (production) > U4: an unknown operator never matches, and production is silent",
         "L11 probe pins (production) > U8: past depth 64 the cut part reads false and the $nots above it read true, with no warning"
+      ],
+      "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts": [
+        "non-object plugins entries (L13 parity, production) > a lone falsy entry: the system runs",
+        "non-object plugins entries (L13 parity, production) > a second nameless entry warns that it replaces the first",
+        "non-object plugins entries (L13 parity, production) > after a real plugin: it gets every hook in order",
+        "non-object plugins entries (L13 parity, production) > an uncalled factory before a real plugin does not stop the init pass",
+        "non-object plugins entries (L13 parity, production) > before a real plugin: it misses onInit and gets every later hook in order",
+        "non-object plugins entries (L13 parity, production) > null or undefined next to a real plugin throws a TypeError at createSystem"
       ],
       "tests/core/l12-plugins-pins-oracle-production.test.ts": [
         "L12 probe pins (production) > U3: a watch with nothing to watch returns a no-op, never calls and is silent",

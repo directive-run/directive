@@ -1,0 +1,11 @@
+import { createModule, createSystem, t } from "@directive-run/core";
+import { predicates } from "@directive-run/core/predicates";
+const schema = { facts: { count: t.number() }, derivations: {}, events: {}, requirements: {} };
+const shared = { when: { count: 1 }, require: { type: "A" } };
+const sharedMap = { c: { when: { count: 2 }, require: { type: "B" } } };
+const m1 = createModule("a", { schema, constraints: { shared } } as any);
+const m2 = createModule("b", { schema, constraints: sharedMap } as any);
+const m3 = createModule("c", { schema, constraints: { ...sharedMap } } as any);
+export const s1 = createSystem({ module: m1, predicates: predicates() });
+export const s2 = createSystem({ module: m2, predicates: predicates() });
+export const s3 = createSystem({ module: m3, predicates: predicates() });

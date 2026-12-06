@@ -863,6 +863,18 @@
       "rule": "L12",
       "pin": true
     },
+    "tests/core/l12-plugins-non-object-pins-oracle.test.ts": {
+      "rule": "L12",
+      "pin": true
+    },
+    "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts": {
+      "rule": "L12",
+      "pin": true
+    },
+    "tests/core/l2-cross-system-derive-pins-oracle.test.ts": {
+      "rule": "L2",
+      "pin": true
+    },
     "tests/core/l13-selector-tracking-pins-oracle.test.ts": {
       "rule": "L13",
       "pin": true

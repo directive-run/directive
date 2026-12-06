@@ -918,6 +918,7 @@ export interface DivergenceEntry {
   acrossChangeset?: unknown;
   fromChangesetEnd?: unknown;
   afterRetryWrite?: unknown;
+  afterPausedThrow?: unknown;
   staleLed?: unknown;
   swapOf?: unknown;
   stale?: unknown;
@@ -956,6 +957,7 @@ const DIVERGENCE_OPTIONAL = [
   "afterError",
   "afterMet",
   "afterOp",
+  "afterPausedThrow",
   "afterRetryWrite",
   "beforeRead",
   "bound",
@@ -1258,11 +1260,14 @@ export function checkDivergences(
         e.scenario !== FUZZ_SCENARIO ||
         e.op !== "changed" ||
         e.stream !== "hook" ||
-        e.kind !== "onFactsBatch" ||
+        !(
+          e.kind === "onFactsBatch" ||
+          (e.kind === "onHistoryNavigate" && e.path === "args[1]")
+        ) ||
         e.during !== "back")
     ) {
       fail(
-        `${label} acrossChangeset must be true, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back that crosses a closed changeset`,
+        `${label} acrossChangeset must be true, on a fuzz entry of op "changed" for hook onFactsBatch, or hook onHistoryNavigate at path "args[1]", during "back" only: it covers a restore's batch, or the navigate call's landing index, in a back that crosses a closed changeset`,
       );
     }
     if (
@@ -1272,11 +1277,27 @@ export function checkDivergences(
         e.scenario !== FUZZ_SCENARIO ||
         e.op !== "changed" ||
         e.stream !== "hook" ||
-        e.kind !== "onFactsBatch" ||
+        !(
+          e.kind === "onFactsBatch" ||
+          (e.kind === "onHistoryNavigate" && e.path === "args[1]")
+        ) ||
         e.during !== "back")
     ) {
       fail(
-        `${label} fromChangesetEnd must be true, without acrossChangeset, on a fuzz entry of op "changed" for hook onFactsBatch during "back" only: it covers a restore's batch in a back of two or more steps from a closed changeset's own end`,
+        `${label} fromChangesetEnd must be true, without acrossChangeset, on a fuzz entry of op "changed" for hook onFactsBatch, or hook onHistoryNavigate at path "args[1]", during "back" only: it covers a restore's batch, or the navigate call's landing index, in a back of two or more steps from a closed changeset's own end`,
+      );
+    }
+    if (
+      e.afterPausedThrow !== undefined &&
+      (e.afterPausedThrow !== true ||
+        e.scenario !== FUZZ_SCENARIO ||
+        e.group !== "row-ay" ||
+        !Array.isArray(e.when) ||
+        !e.when.includes("navigatedPaused") ||
+        e.bound === undefined)
+    ) {
+      fail(
+        `${label} afterPausedThrow must be true, on a fuzz entry of group "row-ay" with when "navigatedPaused" and a bound only: it covers a difference after a navigation that threw on both engines while paused`,
       );
     }
     if (
