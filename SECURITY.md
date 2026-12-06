@@ -53,7 +53,7 @@ Directive takes security seriously:
 - **Key validation** runs unconditionally (not gated behind development mode)
 - **FIFO eviction caps** on all internal caches to prevent memory exhaustion
 - **HMAC-SHA256 snapshot signing** for tamper detection on serialized state via `signSnapshot` / `verifySnapshotSignature`
-- **Audit ledger v1** uses an advisory (non-cryptographic, djb2) chain hash; SHA-256 mode is planned for ledger v2. The cryptographic snapshot signing above is independent
+- **Audit ledger v1** uses an advisory (non-cryptographic, unkeyed 32-bit djb2) chain hash: it detects accidental mid-log corruption, not a last-entry edit, a dropped tail, or a recomputed chain. The cryptographic snapshot signing above is independent
 - **`isPrototypeSafe()` validation** at all deserialization boundaries
 
 ## Adversarial reviews
