@@ -4,6 +4,11 @@
  * compiled by the package tsconfig; `contracts/types.test.ts` compiles it
  * with a generated tsconfig that maps both specifiers to their `.d.ts`.
  * Every line is a compile-time assertion: it builds or the contract broke.
+ *
+ * `./features.js` is generated per engine by that test (contracts/lib/types.ts
+ * `featuresFixture`): `{}` for the workspace engine; on core-next, every
+ * opt-in feature (lib/v2-features.ts V2_FEATURES), as a migrated 1.35 app
+ * passes them. Temporary (RFC Q7), like the shim.
  */
 
 import {
@@ -23,6 +28,7 @@ import {
   t as tV1,
 } from "directive-v1";
 import type { SystemLike as SystemLikeV1 } from "directive-v1/adapter-utils";
+import { features } from "./features.js";
 import type { OBSERVATION_KINDS_1_35, PLUGIN_HOOKS_1_35 } from "./frozen.js";
 
 /** Strict equality: optionality, readonly and `any` all count. */
@@ -36,6 +42,7 @@ type Assert<T extends true> = T;
 // (a) A system built by either engine satisfies 1.35.0's SystemLike, which
 // every published adapter was compiled against.
 const single = createSystem({
+  ...features,
   module: createModule("m", {
     schema: { facts: { n: t.number() } },
     init: (facts) => {
@@ -55,6 +62,7 @@ export const systemLike: SystemLikeV1[] = [single, singleV1];
 // A namespaced system is not SystemLike in 1.35 either (no `facts.$store`);
 // it is held to the same inspect() shape below.
 const namespaced = createSystem({
+  ...features,
   modules: {
     a: createModule("a", { schema: { facts: { n: t.number() } } }),
   },
