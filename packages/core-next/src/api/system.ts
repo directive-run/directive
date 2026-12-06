@@ -26,7 +26,7 @@ import { withDefaults } from "./defaults.js";
 import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
-import { featureValues, slotListPart, slotPart, slotsPart } from "./feature.js";
+import { featureValues, slotPart, slotsPart } from "./feature.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
 import { withPredicates } from "./predicate.js";
@@ -80,9 +80,6 @@ export function createSystem<
   const values = featureValues(options as Record<string, unknown>);
   const slot = (name: string) => slotPart(values, name, slots);
   const parts: SystemPart[] = [
-    // B6: the slot list and an empty slot's featureMissing getters, before
-    // any part a plugin's onInit can see (B1).
-    slotListPart(slots, values),
     // L11: first, so the parts after it read its hooks at registration.
     withPredicates,
     // B6-2: `meta: meta()` from "@directive-run/core/meta" (F7); it freezes
@@ -112,13 +109,17 @@ export function createSystem<
     // B6-1: `distributable: distributable()` from
     // "@directive-run/core/distributable" (F10).
     slot("distributable"),
-    // Its onInit pass starts once the system is complete.
+    // Its onInit pass starts once the system is complete: the core runs it
+    // after the last part, so a configured trace() below is already on the
+    // system the first plugin's onInit sees (as in 1.35).
     withPlugins(options.plugins),
     // B6-4: `trace: trace()` from "@directive-run/core/trace" (F4). After
     // the plugins, so `onTraceComplete` follows the hook that settled the
-    // run (L9b).
+    // run (L9b); its inspect() is in the inspect slot above (Q6).
     slot("trace"),
-    slotsPart,
+    // B6: the slot list and an empty slot's featureMissing getters, before
+    // the plugins' onInit, which the core runs after the last part (B1).
+    slotsPart(slots, values),
   ];
   if (isDevelopment) {
     // Writes are checked in development only, so production drops the part.

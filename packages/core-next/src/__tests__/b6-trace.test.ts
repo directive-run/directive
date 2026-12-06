@@ -10,8 +10,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FEATURE_MISSING } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
 import { createModule, createSystem } from "../api/system.js";
+import { history } from "../history.js";
 import { FEATURE, hasFeature } from "../index.js";
 import { inspect } from "../inspect.js";
+import { meta } from "../meta.js";
+import { observe } from "../observe.js";
 import { trace } from "../trace.js";
 import { createSystemWithStatus } from "../utils/system-with-status.js";
 import { createTestSystem } from "../utils/testing.js";
@@ -173,7 +176,7 @@ describe("plugins' onInit, through createSystem's plugins: (B6-3 follow-up)", ()
   );
 
   it.each(["single", "namespaced"])(
-    "%s: with trace(), inspect() read in the first onInit works, and trace extends it after",
+    "%s: with trace(), inspect() read in the first onInit works and already carries the trace",
     async (form) => {
       const seen: unknown[] = [];
       const plugin = {
@@ -192,6 +195,106 @@ describe("plugins' onInit, through createSystem's plugins: (B6-3 follow-up)", ()
       system.destroy();
     },
   );
+});
+
+describe("a configured feature is whole at the first onInit, as in 1.35 (B6-4 review)", () => {
+  /** What an onInit reads of each configured member (1.35: probe-before). */
+  const look = (s: any) => ({
+    trace: s.trace,
+    hasTrace: hasFeature(s, "trace"),
+    traceEnabled: s.inspect().traceEnabled,
+    inspectTrace: s.inspect().trace,
+    history: typeof s.history,
+    observe: typeof s.observe,
+    meta: typeof s.meta,
+    explain: typeof s.explain,
+  });
+  const whole = {
+    trace: [],
+    hasTrace: true,
+    traceEnabled: true,
+    inspectTrace: [],
+    history: "object",
+    observe: "function",
+    meta: "object",
+    explain: "function",
+  };
+
+  it.each([
+    ["single", "trace()", () => ({ trace: trace() })],
+    ["namespaced", "trace()", () => ({ trace: trace() })],
+    [
+      "single",
+      "trace() + inspect()",
+      () => ({ trace: trace(), inspect: inspect() }),
+    ],
+    [
+      "namespaced",
+      "trace() + inspect()",
+      () => ({ trace: trace(), inspect: inspect() }),
+    ],
+  ])(
+    "%s, %s: the first (synchronous) and second onInit see system.trace [] and inspect()'s trace fields",
+    async (form, _, options) => {
+      const seen: [string, Record<string, unknown>][] = [];
+      const reader = (name: string) => ({
+        name,
+        onInit: (s: any) => seen.push([name, look(s)]),
+      });
+      const all = {
+        ...options(),
+        history: history(),
+        observe: observe(),
+        meta: meta(),
+        plugins: [reader("first"), reader("second")],
+      };
+      const system = build(form, all);
+      // The first onInit runs while createSystem builds the system.
+      expect(seen.map(([name]) => name)).toEqual(["first"]);
+      await tick();
+      expect(seen).toEqual([
+        ["first", whole],
+        ["second", whole],
+      ]);
+      system.destroy();
+    },
+  );
+
+  it("a plugin's onInit pass starts after the last part, before the module's onInit", () => {
+    const order: string[] = [];
+    const mod = createModule("m", {
+      schema: { facts: {}, derivations: {}, events: {}, requirements: {} },
+      hooks: { onInit: () => order.push("module") },
+    });
+    const system = createSystem({
+      module: mod,
+      trace: trace(),
+      plugins: [
+        {
+          name: "p",
+          onInit: (s: any) => order.push(`plugin:${s.inspect().traceEnabled}`),
+        },
+      ],
+    } as any);
+    expect(order).toEqual(["plugin:true", "module"]);
+    system.destroy();
+  });
+
+  it("without trace(), the first onInit still gets featureMissing for system.trace", () => {
+    let error: any;
+    const system = build("single", {
+      plugins: [
+        {
+          name: "p",
+          onInit: (s: any) => {
+            error = thrown(() => s.trace);
+          },
+        },
+      ],
+    });
+    expect(error).toMatchObject({ code: FEATURE_MISSING, feature: "trace" });
+    system.destroy();
+  });
 });
 
 describe("internal consumers (§1.1)", () => {

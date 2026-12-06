@@ -130,13 +130,14 @@ export const featureValues = (
 };
 
 /**
- * The first part: records `slots` (filled as each slot part installs) on the
- * system, so `hasFeature` answers inside a plugin's onInit, which
- * `withPlugins` runs before the last parts; and gives each member of a slot
- * `values` leaves empty a getter that throws `featureMissing` (the getter
- * table), so a plugin's onInit that reads one already gets the error.
+ * The last part: records `slots` (filled as each slot part installed) on the
+ * system, so `hasFeature` answers; gives each member of a slot `values` leaves
+ * empty a getter that throws `featureMissing` (the getter table); and, with
+ * no constraints and no resolvers, no requirement to explain (1.35). The core
+ * runs the plugins' onInit pass after it (core.ts `plugInit_`), so the first
+ * onInit already sees all three, and every configured slot whole (B6-4).
  */
-export const slotListPart =
+export const slotsPart =
   (slots: Set<string>, values: Record<string, unknown>): SystemPart =>
   ({ system }) => {
     slotsBySystem().set(system, slots);
@@ -153,12 +154,8 @@ export const slotListPart =
         }
       }
     }
+    system.explain ??= () => null;
   };
-
-/** The last part: no constraints and no resolvers, no requirement to explain (1.35). */
-export const slotsPart: SystemPart = ({ system }) => {
-  system.explain ??= () => null;
-};
 
 /**
  * Copies `system`'s slots and featureMissing getters onto `copy`: a spread

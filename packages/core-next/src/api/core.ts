@@ -278,6 +278,13 @@ export interface SystemContext {
    */
   ends_?: number;
   /**
+   * The plugins' onInit pass, set by the plugins part and run by the core
+   * once every part has run, as 1.35 runs it last (engine.ts:4884–4904): a
+   * part after the plugins (the trace) is then already on the system the
+   * first plugin's synchronous onInit is handed.
+   */
+  plugInit_?: () => void;
+  /**
    * inspect()'s counters (S3): the derivations watched by name, and the keys
    * written since the last pass began.
    */
@@ -2184,6 +2191,10 @@ export function createSystemCore<const M extends ModuleSchema>(
   for (const part of parts) {
     part(context);
   }
+  // Not inside the plugins part: the parts after it (trace(), which follows
+  // the plugins so onTraceComplete comes after the hook that settled the
+  // run) would not yet be on the system the first onInit sees (B6-4).
+  context.plugInit_?.();
   // After the plugins' onInit has begun, as in 1.35 (engine.ts:4906–4909).
   for (const hooks of hooks_) {
     hooks.onInit?.(system);
