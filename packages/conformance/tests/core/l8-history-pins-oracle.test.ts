@@ -79,6 +79,19 @@ async function count(system: any, to: number, from = 1) {
 }
 
 /** Where history is: the index and the value of `n`. */
+/**
+ * Whether history is on, asked the same way on both engines: 1.35 answers
+ * `history` with null when it is off and 2.0 throws featureMissing (RFC B5
+ * row F2, Q10); either way it is off.
+ */
+function historyIsOn(system: any): boolean {
+  try {
+    return system.history != null;
+  } catch {
+    return false;
+  }
+}
+
 function at(system: any) {
   return { index: system.history.currentIndex, n: system.facts.n };
 }
@@ -447,11 +460,14 @@ describe("the members of system.history (U12)", () => {
     system.destroy();
   });
 
-  it("is null when history is not asked for", async () => {
+  // RFC B5 row F2 (Q10): 1.35 answers null here and 2.0 throws
+  // featureMissing on the read; this keeps what both share, that history is
+  // not available. 2.0's throw is pinned in core-next's b6-history tests.
+  it("is not available when history is not asked for", async () => {
     const system = createSystem({ module: counter() } as never) as any;
     system.start();
 
-    expect(system.history).toBeNull();
+    expect(historyIsOn(system)).toBe(false);
     system.destroy();
   });
 });

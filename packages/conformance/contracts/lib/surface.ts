@@ -46,6 +46,14 @@ export interface ApiAddition {
   approvedBy: string | null;
   status?: "pending-gate";
   date?: string;
+  /**
+   * `"next"`: an addition core-next alone exports (the B6 feature exports,
+   * RFC rows F15/F16, 2026-12-05). checkSurface (the workspace's 1.x)
+   * ignores the entry; the core-next gate (next-surface.ts) counts it only
+   * when signed, and fails it as stale when core-next lacks the name or 1.35
+   * already has it.
+   */
+  engine?: "next";
 }
 
 export type ApiChange = ApiRemovalOrChange | ApiAddition;
@@ -230,8 +238,9 @@ export function pendingApprovals(changes: readonly ApiChange[]): string[] {
  * one needs no entry (the export that reaches it is what changed).
  *
  * An `engine: "next"` entry is core-next's (the 13 `/internals` removals,
- * 2026-11-03): it is ignored here completely, excusing nothing and never
- * stale. The core-next gate checks it (contracts/lib/next-surface.ts).
+ * 2026-11-03, and the B6 feature additions, 2026-12-05): it is ignored here
+ * completely, excusing nothing and never stale. The core-next gate checks it
+ * (contracts/lib/next-surface.ts).
  */
 export function checkSurface(
   frozen: Surface,
@@ -243,12 +252,12 @@ export function checkSurface(
   for (const c of changes) {
     const key = isAdd(c) ? `${c.export} (added)` : changeKey(c);
     const engine = (c as { engine?: unknown }).engine;
-    if (engine === "next" && !isAdd(c)) {
+    if (engine === "next") {
       continue;
     }
     if (engine !== undefined) {
       failures.push(
-        `api-changes.json: ${key} has engine ${JSON.stringify(engine)}; engine takes only "next", on a removal`,
+        `api-changes.json: ${key} has engine ${JSON.stringify(engine)}; engine takes only "next", on a removal or an addition`,
       );
     }
     listed.set(key, c);

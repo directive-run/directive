@@ -33,6 +33,19 @@ function counter(id: string) {
   } as never);
 }
 
+/**
+ * Whether history is on, asked the same way on both engines: 1.35 answers
+ * `history` with null when it is off and 2.0 throws featureMissing (RFC B5
+ * row F2, Q10); either way it is off.
+ */
+function historyIsOn(system: any): boolean {
+  try {
+    return system.history != null;
+  } catch {
+    return false;
+  }
+}
+
 describe("history and hydrate() in production", () => {
   function historyOn(options: object): boolean {
     const system = createSystem({
@@ -40,7 +53,7 @@ describe("history and hydrate() in production", () => {
       ...options,
     } as never) as any;
     system.start();
-    const on = Boolean(system.history);
+    const on = historyIsOn(system);
     system.destroy();
 
     return on;

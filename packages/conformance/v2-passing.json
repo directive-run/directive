@@ -2123,7 +2123,7 @@
         "snapshot ids after an import (U6) > an import into a system whose counter is behind keeps the imported ids, and goTo finds the imported snapshot",
         "snapshot ids after an import (U6) > do not repeat when the system is already past the imported ids",
         "the members of system.history (U12) > carries takeSnapshot, restore, refreshLatestSnapshot, isEnabled and isRestoring",
-        "the members of system.history (U12) > is null when history is not asked for",
+        "the members of system.history (U12) > is not available when history is not asked for",
         "the members of system.history (U12) > takeSnapshot takes one snapshot now, with the trigger it is given",
         "what a snapshot keeps of a Date, a function and a class instance (U2) > a class instance comes back as a plain object in the per-fact tier and in the JSON tier",
         "what a snapshot keeps of a Date, a function and a class instance (U2) > a class instance comes back as a plain object when the whole record clones",
@@ -3704,6 +3704,12 @@
       "file": "tests/plugins/audit-ledger.test.ts",
       "test": "createAuditLedger — per-subject erase() > verify() detects tamper of the entry just before a tombstone",
       "reason": "L12-pre (U11): the test was it.fails, which passed on v2 only because memorySink is missing (any throw satisfied it). It is now a plain test, renamed \"verify() misses a tamper of the entry just before a tombstone (known gap, pinned)\", asserting 1.35's outcome; it fails on v2 until L12c builds the audit ledger, where row (by) turns it round with a signed entry."
+    },
+    {
+      "project": "conformance:v2",
+      "file": "tests/core/l8-history-pins-oracle.test.ts",
+      "test": "the members of system.history (U12) > is null when history is not asked for",
+      "reason": "B6-3, RFC B5 row F2 (owner, \"Approve all as recommended (Recommended)\", 2026-12-05; Q10: \"Throw (with hasFeature for probing); adapters keep returning null\"): reading system.history with history off answers null on 1.35 and throws featureMissing on 2.0. The owner chose \"Yes, edit them (Recommended)\" (2026-12-05) for the test originals, so the case is renamed to \"is not available when history is not asked for\" and keeps what both engines share: it asks whether history is on with a probe that answers false on both (null on 1.35, the throw on 2.0). 2.0's throw is pinned in core-next b6-history (\"off like absent; history and onHistoryChange throw featureMissing only on use\")."
     }
   ]
 }
