@@ -27,7 +27,6 @@ import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
 import { slotListPart, slotPart, slotsPart } from "./feature.js";
-import { withHistory } from "./history.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
 import { withPredicates } from "./predicate.js";
@@ -73,11 +72,9 @@ export function createSystem<
       "[Directive] createSystem requires either `{ module }` (single-module form) or `{ modules: { name: module } }` (namespaced form). Got an options object with neither.",
     );
   }
-  // 1.35's zeroConfig turns history on in development when no option is
-  // given (system.ts:926–933).
-  const history = options.zeroConfig
-    ? (options.history ?? isDevelopment)
-    : options.history;
+  // B6-3: `history: history()` from "@directive-run/core/history" (F1);
+  // false, null and undefined are off. zeroConfig no longer turns it on (F3).
+  const history = !!options.history;
   // B6: the feature slots this system is built with (feature.ts).
   const slots = new Set<string>();
   const slot = (name: string) =>
@@ -106,8 +103,8 @@ export function createSystem<
     withRestore,
     // L6c: `.default()` fills facts still undefined after initialize ((al)).
     withDefaults,
-    // L8: the `history:` option needs no import (A1, O1).
-    withHistory(history as never),
+    // B6-3: `history: history()` from "@directive-run/core/history" (F1).
+    slot("history"),
     // L10a: register, assign, unregister and call on the four kinds; every
     // 1.35 system has them.
     withDynamic,
@@ -125,23 +122,6 @@ export function createSystem<
   if (isDevelopment) {
     // Writes are checked in development only, so production drops the part.
     parts.unshift(withValidation);
-    // 1.35's snapshotModules checks (system.ts:271–280, 1116–1122).
-    const listed = (options.history as { snapshotModules?: string[] })
-      ?.snapshotModules;
-    if (listed && "module" in options) {
-      console.warn(
-        "[Directive] history.snapshotModules has no effect in single-module mode. Use history.snapshotEvents on the module definition instead, or switch to createSystem({ modules: { ... } }) for multi-module filtering.",
-      );
-    } else if (listed) {
-      const names = Object.keys(options.modules as object);
-      for (const name of listed) {
-        if (!names.includes(name)) {
-          console.warn(
-            `[Directive] history.snapshotModules entry "${name}" doesn't match any module. Available modules: ${names.join(", ")}`,
-          );
-        }
-      }
-    }
   }
   // 1.35's zeroConfig sets the four sources to skip; an explicit
   // errorBoundary wins. Without either, the core skips every error.
@@ -199,5 +179,5 @@ export function createSystem<
 
   checkTick(options.tickMs);
 
-  return createNamespacedSystem(options, parts, !!history) as System<M>;
+  return createNamespacedSystem(options, parts, history) as System<M>;
 }

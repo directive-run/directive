@@ -11,6 +11,20 @@ import {
   useHydratedSystem,
 } from "../index";
 
+/**
+ * B6-3: on core-next history is a feature import (F14), which the adapter
+ * passes to createSystem as given; 1.35 takes the config. Test-only.
+ */
+const historyEntry = "@directive-run/core/history";
+const debugHistory: unknown =
+  process.env.DIRECTIVE_ENGINE === "v2"
+    ? (
+        (await import(/* @vite-ignore */ historyEntry)) as {
+          history: (config: object) => unknown;
+        }
+      ).history({ maxSnapshots: 50 })
+    : { maxSnapshots: 50 };
+
 // ---------------------------------------------------------------------------
 // Shared test module
 // ---------------------------------------------------------------------------
@@ -105,9 +119,7 @@ describe("useDirectiveRef", () => {
 
   it("with debug config", () => {
     const { result } = renderHook(() =>
-      useDirectiveRef(counterModule, {
-        history: { maxSnapshots: 50 },
-      }),
+      useDirectiveRef(counterModule, { history: debugHistory } as never),
     );
 
     expect(result.current).toBeDefined();
