@@ -220,6 +220,24 @@
       "reason": "core-next only (B6-3, RFC B5 row F1): the type of a history() value, a Feature<\"history\"> that also carries the config it was given, which the namespaced form reads for snapshotModules. Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F1-F3 and F14 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
       "approvedBy": "Jason Comes",
       "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": "./trace trace",
+      "engine": "next",
+      "reason": "core-next only (B6-4, RFC B5 rows F4, F14; Q6): the new ./trace entry point's factory, trace(config), the feature that adds system.trace and takes 1.35's TraceConfig (maxRuns). createSystem's trace: takes trace(config), so trace: true and a bare TraceConfig no longer turn it on; without it system.trace throws featureMissing. trace() brings inspect() when the options lack it (Q6). Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": "./trace TraceFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-4, RFC B5 row F4): the type of a trace() value, a Feature<\"trace\">. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-05"
     }
   ],
   "goldenChanges": [
