@@ -292,6 +292,47 @@ jobs:
             pnpm --filter "@directive-run/${pkg}" typecheck:v2
           done
 
+  # RFC Q8: the ai packages on core-next. A REPORTING job: continue-on-error
+  # keeps the workflow green when this row is red, and it is not in branch
+  # protection. It becomes required at the ai switch gate. Neither package
+  # has a typecheck:v2 script yet, so only the suites run. Expect two known
+  # failures in ai/__tests__/resolves-core-from-source.test.ts: it asserts
+  # 1.35's identity, which is false on core-next by design.
+  # ai/__tests__/engine-identity.test.ts proves the run is on core-next.
+  ai-v2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @directive-run/core build
+      - run: pnpm --filter @directive-run/core-next build
+
+      - name: ai suites on core-next
+        env:
+          DIRECTIVE_ENGINE: v2
+        run: |
+          if [ "${DIRECTIVE_ENGINE}" != "v2" ]; then
+            echo "::error::ai-v2 must run with DIRECTIVE_ENGINE=v2, got '${DIRECTIVE_ENGINE}'"
+            exit 1
+          fi
+          # Run both, then fail if either did, so one red suite does not
+          # hide the other's result.
+          status=0
+          pnpm --filter @directive-run/ai test || status=1
+          pnpm --filter @sizls/ai-harness test || status=1
+          exit "${status}"
+
   # Packaging breakage (wrong exports/types fields, a CJS consumer resolving
   # ESM types, a tarball that will not install) never shows up in unit tests,
   # which import from source. This builds, lints the metadata with publint and
