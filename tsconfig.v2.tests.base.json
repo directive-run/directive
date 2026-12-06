@@ -15,7 +15,8 @@
       "@directive-run/core/adapter-utils": [
         "./packages/core-next/dist/adapter-utils.d.ts"
       ],
-      "@directive-run/core/worker": ["./packages/core-next/dist/worker.d.ts"]
+      "@directive-run/core/worker": ["./packages/core-next/dist/worker.d.ts"],
+      "@directive-run/core/source": ["./packages/core-next/dist/source.d.ts"]
     }
   }
 }
