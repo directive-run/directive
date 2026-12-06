@@ -144,7 +144,7 @@ describe("core-next public API surface", () => {
 
   it("a built-layer export removed from core-next fails (a type and a value)", () => {
     const tampered = copy(next);
-    for (const name of ["ObservationEvent", "createSystem"]) {
+    for (const name of ["ObservationEvent", "createModule"]) {
       const placed = layers.get(`. ${name}`)?.layer;
       expect(placed).toBeDefined();
       expect(layerIndex(placed as Layer)).toBeLessThanOrEqual(
@@ -157,7 +157,7 @@ describe("core-next public API surface", () => {
       `core-next . ObservationEvent (missing): 1.35 exports it and its layer ${layers.get(". ObservationEvent")?.layer} is built (current ${current})`,
     );
     expect(failures).toContain(
-      `core-next . createSystem (missing): 1.35 exports it and its layer L0 is built (current ${current})`,
+      `core-next . createModule (missing): 1.35 exports it and its layer L0 is built (current ${current})`,
     );
     expect(failures.length).toBe(baseline.failures.length + 2);
   });
@@ -212,14 +212,17 @@ describe("core-next public API surface", () => {
   });
 
   it("a signed removal covers a missing built-layer export", () => {
+    // createModule, not createSystem: createSystem's declaration drifts
+    // (next-drift.json), and a drift entry for a missing name fails.
     const tampered = copy(next);
-    delete tampered["."]?.createSystem;
-    expect(
-      gate(tampered, { changes: [signedRemoval, ...changes] }).failures,
-    ).toEqual(baseline.failures);
+    delete tampered["."]?.createModule;
+    const removal = { ...signedRemoval, name: "createModule" } as ApiChange;
+    expect(gate(tampered, { changes: [removal, ...changes] }).failures).toEqual(
+      baseline.failures,
+    );
     expect(
       gate(tampered, {
-        changes: [{ ...signedRemoval, approvedBy: "" }, ...changes],
+        changes: [{ ...removal, approvedBy: "" }, ...changes],
       }).failures.length,
     ).toBe(baseline.failures.length + 1);
   });
@@ -374,12 +377,12 @@ describe("core-next public API surface", () => {
       "contracts/next-unshipped.json: ./plugins loggingPlugin is stale: core-next ships it (remove it from next-unshipped.json)",
     ]);
     const tampered = copy(next);
-    delete tampered["."]?.createSystem;
+    delete tampered["."]?.createModule;
     expect(
-      gate(tampered, { unshipped: { ...unshipped, ". createSystem": "L0" } })
+      gate(tampered, { unshipped: { ...unshipped, ". createModule": "L0" } })
         .failures,
     ).toEqual([
-      `core-next . createSystem (missing): contracts/next-unshipped.json lists it at L0, but layer L0 is built (current ${current})`,
+      `core-next . createModule (missing): contracts/next-unshipped.json lists it at L0, but layer L0 is built (current ${current})`,
     ]);
     expect(
       gate(next, { unshipped: { ...unshipped, ". noSuchName": "L11" } })
@@ -427,7 +430,7 @@ describe("core-next public API surface", () => {
         changes: [{ ...signedRemoval, change: "changed" }, ...changes],
       }).failures,
     ).toEqual([
-      'api-changes.json: . createSystem (changed, engine "next"): only a removal may carry engine "next"',
+      'api-changes.json: . createSystem (changed, engine "next"): only a removal or an addition may carry engine "next"',
       'api-changes.json: . createSystem (changed, engine "next") is stale: core-next exports . createSystem',
     ]);
   });
@@ -462,6 +465,81 @@ describe("core-next public API surface", () => {
     ).toEqual(baseline.failures);
   });
 
+  // Before engine "next" on an addition, the workspace check reported a
+  // core-next-only addition as stale, so none could be listed.
+  it('a signed engine "next" addition covers one core-next-only name; a stale, 1.35, unsigned or pending one does not', () => {
+    const nextAdds = changes.filter(
+      (c): c is Extract<ApiChange, { kind: "add" }> =>
+        "kind" in c && c.kind === "add" && c.engine === "next",
+    );
+    expect(nextAdds.map((c) => c.export).sort()).toEqual([
+      ". FEATURE",
+      ". Feature",
+      ". FeatureMembers",
+      ". FeatureName",
+      ". Missing",
+      ". hasFeature",
+      "./distributable distributable",
+      "./inspect inspect",
+      "./meta meta",
+      "./observe observe",
+    ]);
+    const addedMessage = (key: string) =>
+      `core-next ${key} (added): 1.35 does not export it and no signed contracts/api-changes.json addition covers it`;
+    // Pass: each covers its own name and no other.
+    for (const c of nextAdds) {
+      expect(
+        gate(next, { changes: changes.filter((x) => x !== c) }).failures,
+        c.export,
+      ).toEqual([addedMessage(c.export)]);
+    }
+    const hasFeature = nextAdds.find(
+      (c) => c.export === ". hasFeature",
+    ) as Extract<ApiChange, { kind: "add" }>;
+    const without = changes.filter((x) => x !== hasFeature);
+    const label = 'api-changes.json: . hasFeature (added, engine "next")';
+    // Stale: core-next lacks the name.
+    const lacking = copy(next);
+    delete lacking["."]?.hasFeature;
+    expect(gate(lacking).failures).toEqual([
+      `${label} is stale: core-next does not export . hasFeature`,
+    ]);
+    // A 1.35 name is not core-next-only.
+    expect(
+      gate(next, {
+        changes: [
+          ...changes,
+          { ...hasFeature, export: ". createSystem" } as ApiChange,
+        ],
+      }).failures,
+    ).toEqual([
+      'api-changes.json: . createSystem (added, engine "next"): 1.35 exports . createSystem, so it is not a core-next-only name',
+    ]);
+    // Unsigned, or pending-gate: does not count, and unsigned fails.
+    expect(
+      gate(next, {
+        changes: [...without, { ...hasFeature, approvedBy: "" }],
+      }).failures,
+    ).toEqual([
+      `${label} has no approvedBy and is not pending-gate`,
+      addedMessage(". hasFeature"),
+    ]);
+    expect(
+      gate(next, {
+        changes: [
+          ...without,
+          { ...hasFeature, approvedBy: null, status: "pending-gate" },
+        ],
+      }).failures,
+    ).toEqual([addedMessage(". hasFeature")]);
+    // No reason or date.
+    expect(
+      gate(next, {
+        changes: [...without, { ...hasFeature, reason: " ", date: "" }],
+      }).failures,
+    ).toEqual([`${label} has no reason`, `${label} has no date`]);
+  });
+
   it("next-drift.json is exactly the names whose signatures drift, each with a reason, and is in the harness lock", () => {
     expect(Object.keys(drift).sort()).toEqual(
       baseline.drift.map((d) => `${d.entry} ${d.name}`).sort(),
@@ -479,42 +557,42 @@ describe("core-next public API surface", () => {
     expect(withoutBundlerRenames("f<S extends Schema$1>(): Facts$12<S>")).toBe(
       "f<S extends Schema>(): Facts<S>",
     );
-    const v1 = (frozen["."] as Record<string, string>).createSystem as string;
+    const v1 = (frozen["."] as Record<string, string>).createModule as string;
     const tampered = copy(next);
-    (tampered["."] as Record<string, string>).createSystem += "\n// drift";
+    (tampered["."] as Record<string, string>).createModule += "\n// drift";
     const result = gate(tampered);
     expect(result.failures).toEqual([
-      `core-next . createSystem (drift): its declaration differs from 1.35's and contracts/next-drift.json does not list it: ${describeDrift(
+      `core-next . createModule (drift): its declaration differs from 1.35's and contracts/next-drift.json does not list it: ${describeDrift(
         {
           entry: ".",
-          name: "createSystem",
+          name: "createModule",
           v1,
           next: (tampered["."] as Record<string, string>)
-            .createSystem as string,
+            .createModule as string,
         },
       )}`,
     ]);
     expect(result.drift.map((d) => `${d.entry} ${d.name}`)).toContain(
-      ". createSystem",
+      ". createModule",
     );
     expect(baseline.drift.map((d) => `${d.entry} ${d.name}`)).not.toContain(
-      ". createSystem",
+      ". createModule",
     );
     // Listed, the same drift passes.
     expect(
-      gate(tampered, { drift: { ...drift, ". createSystem": "test" } })
+      gate(tampered, { drift: { ...drift, ". createModule": "test" } })
         .failures,
     ).toEqual([]);
     // A bundler rename of a type name is not drift.
     const renamed = copy(next);
     const decl = (renamed["."] as Record<string, string>)
-      .createSystem as string;
+      .createModule as string;
     expect(decl).toMatch(/\b(ModuleSchema|ModulesMap)\b/);
-    (renamed["."] as Record<string, string>).createSystem = decl.replace(
+    (renamed["."] as Record<string, string>).createModule = decl.replace(
       /\b(ModuleSchema|ModulesMap)\b/g,
       "$1$$9",
     );
-    expect((renamed["."] as Record<string, string>).createSystem).not.toBe(
+    expect((renamed["."] as Record<string, string>).createModule).not.toBe(
       decl,
     );
     expect(gate(renamed)).toEqual(baseline);
@@ -535,8 +613,8 @@ describe("core-next public API surface", () => {
     );
     // A listed name that never drifted is stale too.
     expect(
-      gate(next, { drift: { ...drift, ". createSystem": "test" } }).failures,
-    ).toEqual([stale(". createSystem")]);
+      gate(next, { drift: { ...drift, ". createModule": "test" } }).failures,
+    ).toEqual([stale(". createModule")]);
     expect(
       gate(next, { drift: { ...drift, ". noSuchName": "test" } }).failures,
     ).toEqual([

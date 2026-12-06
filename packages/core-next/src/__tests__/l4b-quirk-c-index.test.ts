@@ -106,8 +106,9 @@ describe("quirk (c) and (w): an effect's membership test (U2)", () => {
       "-",
       ["run", true],
       "a=1",
-      // `d`, computed at start, goes stale once; nothing watches it after.
-      "d in pass",
+      // `d`, computed at start, goes stale, but no reader has read its value
+      // here, so the pass does not carry it (1.35 reports only the observed).
+      "-",
       "a=2",
       "-",
       "a=3",
@@ -134,8 +135,9 @@ describe("quirk (c) and (w): an effect's membership test (U2)", () => {
       "-",
       ["run", false],
       "a=1",
-      // `d`, computed at start, goes stale once; nothing watches it after.
-      "d in pass",
+      // `d`, computed at start, goes stale, but no reader has read its value
+      // here, so the pass does not carry it (1.35 reports only the observed).
+      "-",
       "a=2",
       "-",
       "a=3",
@@ -197,8 +199,9 @@ describe("quirk (c) and (w): an effect's membership test (U2)", () => {
       "-",
       ["run", 1],
       "a=1",
-      // `d`, computed at start, goes stale once; nothing watches it after.
-      "d in pass",
+      // `d`, computed at start, goes stale, but no reader has read its value
+      // here, so the pass does not carry it (1.35 reports only the observed).
+      "-",
       ["run", 1],
       "a=2",
       "-",

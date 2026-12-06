@@ -1,5 +1,5 @@
 {
-  "$comment": "Every difference from the frozen 1.35 public API (contracts/api-surface.json) must be listed. Removals/changes: { entry, name, change: removed|changed, engine?, reason, approvedBy, date }. engine: \"next\" marks a removal for core-next only: the workspace check (contracts/api-surface.test.ts, packages/core) ignores the entry completely, so it excuses nothing there and is never stale there; the core-next gate (contracts/api-surface-next.test.ts) uses it to cover the missing name and fails it as stale while core-next still exports that name. engine takes no other value, and only a removal may carry it. The 13 ./internals removals (2026-11-03, engine \"next\") are the owner's choices, signed by Claude for Jason, as contracts/STABILITY.md records. Additions: { kind: \"add\", export: \"<entry> <name>\", reason, approvedBy, status? }; approvedBy may be null only with status \"pending-gate\" (signed by Jason at the Phase 0 gate). An agent never fills in approvedBy. goldenChanges (contracts/STABILITY.md \"Golden changes\"): one entry per named golden case and approved row: { case, direction: read-1.35|1.35-reads, engines, row, part, expected2, reason, approvedBy, date }. For that case, direction and engines only, the recorded 2.0 value expected2 replaces 1.35.0's; any other value fails, and unsigned, malformed, overlapping or stale entries fail. Owner decision 2026-11-02: \"Extend it; Claude signs (Recommended)\": Claude may sign read-1.35 entries for approved rows only, quoting the approval; rollback stays strict, so a 1.35-reads entry is signed by Jason himself.",
+  "$comment": "Every difference from the frozen 1.35 public API (contracts/api-surface.json) must be listed. Removals/changes: { entry, name, change: removed|changed, engine?, reason, approvedBy, date }. engine: \"next\" marks a removal for core-next only: the workspace check (contracts/api-surface.test.ts, packages/core) ignores the entry completely, so it excuses nothing there and is never stale there; the core-next gate (contracts/api-surface-next.test.ts) uses it to cover the missing name and fails it as stale while core-next still exports that name. An addition may carry engine \"next\" too: { kind: \"add\", export, engine: \"next\", reason, approvedBy, date } names a core-next-only export (the B6 feature exports, RFC B5 rows F15/F16, approved 2026-12-05). The workspace check ignores it completely; the core-next gate counts it only when signed (pending-gate does not count there), holds its reason, date and signature, fails it when 1.35 exports the name, and fails it as stale while core-next lacks the name. engine takes no other value, and only a removal or an addition may carry it. The 13 ./internals removals (2026-11-03, engine \"next\") are the owner's choices, signed by Claude for Jason, as contracts/STABILITY.md records. Additions: { kind: \"add\", export: \"<entry> <name>\", reason, approvedBy, status? }; approvedBy may be null only with status \"pending-gate\" (signed by Jason at the Phase 0 gate). An agent never fills in approvedBy, except on the owner's instruction quoted in the reason: the engine \"next\" additions of 2026-12-05 (RFC B5 rows F15/F16, and rows F6/F7 for ./observe and ./meta) are signed by Claude for Jason on his choice \"Claude signs on my instruction (Recommended)\". goldenChanges (contracts/STABILITY.md \"Golden changes\"): one entry per named golden case and approved row: { case, direction: read-1.35|1.35-reads, engines, row, part, expected2, reason, approvedBy, date }. For that case, direction and engines only, the recorded 2.0 value expected2 replaces 1.35.0's; any other value fails, and unsigned, malformed, overlapping or stale entries fail. Owner decision 2026-11-02: \"Extend it; Claude signs (Recommended)\": Claude may sign read-1.35 entries for approved rows only, quoting the approval; rollback stays strict, so a 1.35-reads entry is signed by Jason himself.",
   "changes": [
     {
       "kind": "add",
@@ -124,6 +124,86 @@
       "reason": "1.35: withoutTracking(fn) runs fn with the module-level tracking frame paused, so its reads are not recorded as dependencies of the enclosing derivation or constraint. 2.0 has no equivalent: there is no module-level tracking stack, and its untracked read is a method of each kernel's graph (packages/core-next/src/graph.ts untracked). This removal followed a correction: the owner first chose to keep it after Claude said it mapped cleanly onto that untracked read; building it showed it needs a module-level \"current frame\" pointer on the derivation path (36 B in every app, against the plan's no-module-globals rule), so he was asked again. Signed 2026-11-04 on the owner's instruction: he chose this removal (\"Remove it (Recommended)\", 2026-11-03, asked one name at a time) and asked Claude to sign for him.",
       "approvedBy": "Jason Comes",
       "date": "2026-11-03"
+    },
+    {
+      "kind": "add",
+      "export": ". FEATURE",
+      "engine": "next",
+      "reason": "core-next only (B6-0, RFC B5 row F15): the unique symbol that brands a feature object; a Feature's name is read from its [FEATURE] property. Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": ". hasFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-0, RFC B5 rows F15/F16 and Q10): hasFeature(system, feature) reports whether a system was created with a feature, so code can probe instead of reading a member whose getter throws featureMissing when the feature is not configured. Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": ". Feature",
+      "engine": "next",
+      "reason": "core-next only (B6-0, RFC B5 row F15): the interface of a feature object passed to createSystem (its [FEATURE] name, install(), and the API type it adds to the system). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": ". FeatureName",
+      "engine": "next",
+      "reason": "core-next only (B6-0, RFC B5 row F15): the union of the feature names a system can carry; the second type parameter of SingleModuleSystem and NamespacedSystem extends it and defaults to all of them (Q4). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": ". FeatureMembers",
+      "engine": "next",
+      "reason": "core-next only (B6-0, RFC B5 row F15): the inferred members a feature adds to a system, exported because adapters' inferred return types reference it (TS4058). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": ". Missing",
+      "engine": "next",
+      "reason": "core-next only (B6-0, RFC B5 rows F15/F16): the type of a system member whose feature is not configured; not callable, and its property names the import to add (\"pass <name>() from \\\"@directive-run/core/<name>\\\" to createSystem\"). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": "./inspect inspect",
+      "engine": "next",
+      "reason": "core-next only (B6-1, RFC B5 row F15): the new ./inspect entry point's one export, inspect(), the feature that adds system.inspect(). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": "./distributable distributable",
+      "engine": "next",
+      "reason": "core-next only (B6-1, RFC B5 row F15): the new ./distributable entry point's one export, distributable(), the feature that adds system.getDistributableSnapshot() and system.watchDistributableSnapshot(). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": "./observe observe",
+      "engine": "next",
+      "reason": "core-next only (B6-2, RFC B5 row F6, Q9): the new ./observe entry point's one export, observe(), the feature that adds system.observe(). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F6/F7 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": "./meta meta",
+      "engine": "next",
+      "reason": "core-next only (B6-2, RFC B5 row F7, Q9): the new ./meta entry point's one export, meta(), the feature that adds system.meta; without it system.meta throws featureMissing and no definition's meta is frozen. Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F6/F7 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-05"
     }
   ],
   "goldenChanges": [

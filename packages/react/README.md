@@ -125,7 +125,7 @@ function Summary() {
 ## Documentation
 
 - [React Adapter Guide](https://directive.run/docs/adapters/react)
-- [API Reference](https://directive.run/docs/api)
+- [API Reference](https://directive.run/docs/api/core)
 
 ## License
 
