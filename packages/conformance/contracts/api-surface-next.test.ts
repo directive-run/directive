@@ -318,15 +318,26 @@ describe("core-next public API surface", () => {
       expect(result.failures).toEqual([dropped(key, layers, at)]);
       expect(result.unbuilt).toEqual(before.unbuilt);
     }
-    // An entry core-next stops shipping is a drop of each of its names.
+    // An entry core-next stops shipping is a drop of each of its names. The
+    // records that name one of its core-next names (the engine "next"
+    // addition ./worker WorkerFeatures and next-drift.json's ./worker
+    // handleWorkerMessages, B6-7/B6-8) then name a missing export, so each
+    // fails too: the drops are counted exactly, the records by name.
     const noWorker = copy(next);
     delete noWorker["./worker"];
     const workerNames = Object.keys(frozen["./worker"] ?? {}).filter(
       (n) => !n.startsWith("#ref:"),
     );
-    expect(gate(noWorker, { current: at }).failures).toHaveLength(
-      workerNames.length,
+    const noWorkerFailures = gate(noWorker, { current: at }).failures;
+    const isDrop = (f: string) =>
+      f.startsWith("core-next ./worker ") && f.includes(" (missing): ");
+    expect(noWorkerFailures.filter(isDrop).sort()).toEqual(
+      workerNames.map((n) => dropped(`./worker ${n}`, layers, at)).sort(),
     );
+    expect(noWorkerFailures.filter((f) => !isDrop(f))).toEqual([
+      'api-changes.json: ./worker WorkerFeatures (added, engine "next") is stale: core-next does not export ./worker WorkerFeatures',
+      "contracts/next-drift.json: ./worker handleWorkerMessages is not a name both 1.35 and core-next export",
+    ]);
   });
 
   // Self-tests 1 and 2 at the root and /plugins. From L12 neither ships a

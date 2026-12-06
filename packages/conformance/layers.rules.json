@@ -572,7 +572,10 @@
     },
     "tests/core/l3-system-oracle.test.ts": {
       "rule": "L3",
-      "pin": true
+      "pin": true,
+      "allowAbove": {
+        "member .trace": "the status-properties case asks whether an unconfigured trace is on, the same way on both engines (1.35 answers null, 2.0 throws featureMissing; RFC B5 row F4, owner's \"Edit them like history (Recommended)\", 2026-12-06); reading system.trace is L9, the accessor shape it checks is L3"
+      }
     },
     "tests/core/l3-system-oracle-production.test.ts": {
       "rule": "L3",

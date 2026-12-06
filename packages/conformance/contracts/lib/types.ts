@@ -141,22 +141,53 @@ function tsc(dir: string, compilerOptions: object, files: string[]): string {
  * for, so check.ts's systems are a migrated 1.35 app's (which passes every
  * feature), as the shim makes them at runtime. A slot left out types its
  * members `Missing<K>`, and (d) then fails, so this cannot pass by dropping one.
+ *
+ * It also exports `F12Batch<S>`, which (b)'s lifecycle-hook check applies to
+ * the System a core-next hook receives. RFC B5 row F12 (approved 2026-12-05):
+ * core-next types a resolver definition's `batch:` as BatchOption (batch()
+ * from "@directive-run/core/batch"), where 1.35 has BatchConfig, so the
+ * `def` of `system.resolvers.register` and `.assign` differs there. On
+ * core-next with a ./batch subpath, F12Batch sets exactly that `def.batch`
+ * back to 1.35's BatchConfig (a method whose shape does not match becomes
+ * `never`, so it fails rather than passes); everywhere else (and on the
+ * workspace engine) it is the identity, so any other difference in the
+ * System still fails.
  */
 export function featuresFixture(engine: TypeEngine): string {
+  const identity = "export type F12Batch<S> = S;";
   if (engine === "local") {
-    return "export const features = {};\n";
+    return ["export const features = {};", identity, ""].join("\n");
   }
   const entries = declarationEntries(nextDir);
   // batch() and source() wrap a definition, not a createSystem slot.
   const slots = V2_FEATURES.filter(
     (slot) => !V2_DEFINITIONS.has(slot) && `./${slot}` in entries,
   );
+  const f12 =
+    "./batch" in entries
+      ? [
+          'import type { BatchConfig as BatchConfigV1 } from "directive-v1";',
+          'type Rebatch<D> = Omit<D, "batch"> & { batch?: BatchConfigV1 };',
+          "// Still a method signature, so it is compared as the original is.",
+          "type RebatchMethod<F> = F extends (id: infer I, def: infer D) => infer R",
+          '  ? { m(id: I, def: Rebatch<D>): R }["m"]',
+          "  : never;",
+          "export type F12Batch<S> = S extends { resolvers: infer C }",
+          '  ? Omit<S, "resolvers"> & {',
+          "      resolvers: {",
+          '        [K in keyof C]: K extends "register" | "assign" ? RebatchMethod<C[K]> : C[K];',
+          "      };",
+          "    }",
+          "  : S;",
+        ]
+      : [identity];
 
   return [
     ...slots.map(
       (slot) => `import { ${slot} } from "@directive-run/core/${slot}";`,
     ),
     `export const features = { ${slots.map((slot) => `${slot}: ${slot}()`).join(", ")} };`,
+    ...f12,
     "",
   ].join("\n");
 }

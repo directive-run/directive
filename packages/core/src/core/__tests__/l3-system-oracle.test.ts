@@ -621,6 +621,19 @@ describe("subscribing to a whole module", () => {
   });
 });
 
+/**
+ * Whether trace is on, asked the same way on both engines: 1.35 answers
+ * `trace` with null when it is off and 2.0 throws featureMissing (RFC B5
+ * row F4, Q10); either way it is off.
+ */
+function traceIsOn(system: any): boolean {
+  try {
+    return system.trace != null;
+  } catch {
+    return false;
+  }
+}
+
 describe("the status properties", () => {
   const forms: [string, () => any][] = [
     ["single", () => createSystem({ module: counter("c") } as never)],
@@ -633,13 +646,7 @@ describe("the status properties", () => {
   it.each(forms)("%s: enumerable, configurable accessors", (_, build) => {
     const system = build();
 
-    for (const key of [
-      "isRunning",
-      "isSettled",
-      "isInitialized",
-      "isReady",
-      "trace",
-    ]) {
+    for (const key of ["isRunning", "isSettled", "isInitialized", "isReady"]) {
       const descriptor = Object.getOwnPropertyDescriptor(system, key);
 
       expect(typeof descriptor?.get).toBe("function");
@@ -647,6 +654,17 @@ describe("the status properties", () => {
       expect(descriptor?.configurable).toBe(true);
       expect(Object.keys(system)).toContain(key);
     }
+
+    // RFC B5 row F4 (Q10): with no trace config, 1.35's trace is an
+    // enumerable accessor that answers null, and 2.0's is a getter hidden
+    // from Object.keys and spread that throws featureMissing on the read.
+    // This keeps what both share: a configurable accessor, and trace off.
+    // 2.0's shape is pinned in core-next's b6-trace tests.
+    const trace = Object.getOwnPropertyDescriptor(system, "trace");
+
+    expect(typeof trace?.get).toBe("function");
+    expect(trace?.configurable).toBe(true);
+    expect(traceIsOn(system)).toBe(false);
 
     system.destroy();
   });
