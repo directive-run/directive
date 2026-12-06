@@ -116,7 +116,7 @@ function cleanReports(): Record<string, JsonReport> {
         {
           length:
             coreEntries().length +
-            (engine.startsWith("conformance:v1") ? 5 : 4),
+            (engine.startsWith("conformance:v1") ? 6 : 5),
         },
         (_, i) => `engine identity (${engine}) > case ${i}`,
       ),

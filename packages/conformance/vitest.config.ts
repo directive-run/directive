@@ -32,6 +32,7 @@ import {
   v2DistEntries,
   v2Entries,
 } from "./lib/core-entries.js";
+import { V2_WRAPPED } from "./lib/v2-features.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const coreRoot = join(defaultRepoRoot, "packages/core");
@@ -104,6 +105,26 @@ function localAlias(): Alias {
   ];
 }
 
+/**
+ * The v2 shim's entries (lib/v2-features.ts V2_WRAPPED): `@directive-run/core`
+ * → lib/v2-root.ts, which re-exports core-next's root (`#directive-v2-root`)
+ * with `createSystem` given every feature the engine provides; the same for
+ * `/testing` and `createTestSystem`. Temporary (RFC Q7): delete before the beta
+ * tag; replaced by codemod output in v2/tests.
+ */
+function v2Root(entries: ReturnType<typeof v2Entries>): Alias {
+  return V2_WRAPPED.flatMap((w) => {
+    const e = entries.find((x) => x.subpath === w.subpath);
+    // An entry core-next has not built stays on its stub, unwrapped.
+    return !e || e.file.endsWith("/unbuilt.ts")
+      ? []
+      : [
+          { find: exact(w.alias), replacement: e.file },
+          { find: exact(w.specifier), replacement: join(here, w.module) },
+        ];
+  });
+}
+
 /** `@directive-run/core[/sub]` → core-next's source (lib/core-entries.ts v2Entries). */
 function v2Alias(): Alias {
   const entries = v2Entries();
@@ -114,11 +135,11 @@ function v2Alias(): Alias {
       find: exact("#is-development"),
       replacement: join(nextRoot, "src/dev-true.ts"),
     },
+    // First: the first matching alias wins, and the shim's entries replace
+    // the plain mappings below for the specifiers they wrap.
+    ...v2Root(entries),
     ...entries
       .filter((e) => e.subpath !== ".")
-      .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
-    ...entries
-      .filter((e) => e.subpath === ".")
       .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
   ];
 }
@@ -137,11 +158,11 @@ function v2DistAlias(condition: "development" | "production"): Alias {
       find: exact("#is-development"),
       replacement: join(nextRoot, "src/dev-true.ts"),
     },
+    // First: the first matching alias wins, and the shim's entries replace
+    // the plain mappings below for the specifiers they wrap.
+    ...v2Root(entries),
     ...entries
       .filter((e) => e.subpath !== ".")
-      .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
-    ...entries
-      .filter((e) => e.subpath === ".")
       .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
   ];
 }
