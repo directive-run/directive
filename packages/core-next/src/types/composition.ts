@@ -23,7 +23,12 @@
 
 import type { ErrorBoundaryConfig } from "./errors.js";
 import type { Facts } from "./facts.js";
-import type { FeatureName, FeatureOptions, Slot } from "./features.js";
+import type {
+  DynamicSlot,
+  FeatureName,
+  FeatureOptions,
+  Slot,
+} from "./features.js";
 import type { ModuleDef } from "./module.js";
 import type { Plugin } from "./plugins.js";
 import type {
@@ -294,15 +299,16 @@ export interface NamespacedSystem<
    */
   readonly history: Slot<F, "history", HistoryAPI>;
   /** Namespaced derivations accessor: system.derive.auth.status */
-  readonly derive: NamespacedDerivations<Modules> & DerivationsControl;
+  readonly derive: NamespacedDerivations<Modules> &
+    DynamicSlot<F, DerivationsControl>;
   /** Events accessor (union of all module events) */
   readonly events: NamespacedEventsAccessor<Modules>;
   /** Runtime control for constraints (disable/enable/isDisabled + dynamic CRUD) */
-  readonly constraints: ConstraintsControl;
+  readonly constraints: DynamicSlot<F, ConstraintsControl>;
   /** Runtime control for effects (disable/enable/isEnabled + dynamic CRUD) */
-  readonly effects: EffectsControl;
+  readonly effects: DynamicSlot<F, EffectsControl>;
   /** Runtime control for resolvers (dynamic CRUD) */
-  readonly resolvers: ResolversControl;
+  readonly resolvers: DynamicSlot<F, ResolversControl>;
   /** O(1) metadata queries for constraints, resolvers, effects, derivations. */
   readonly meta: Slot<F, "meta", MetaAccessor>;
   /** Observe all lifecycle events as a typed stream. Returns an unsubscribe function. */
@@ -758,15 +764,15 @@ export interface SingleModuleSystem<
    */
   readonly history: Slot<F, "history", HistoryAPI>;
   /** Direct derivations accessor: system.derive.doubled */
-  readonly derive: InferDerivations<S> & DerivationsControl<S>;
+  readonly derive: InferDerivations<S> & DynamicSlot<F, DerivationsControl<S>>;
   /** Direct events accessor: system.events.increment() */
   readonly events: SingleModuleEvents<S>;
   /** Runtime control for constraints (disable/enable/isDisabled) */
-  readonly constraints: ConstraintsControl<S>;
+  readonly constraints: DynamicSlot<F, ConstraintsControl<S>>;
   /** Runtime control for effects (disable/enable/isEnabled) */
-  readonly effects: EffectsControl<S>;
+  readonly effects: DynamicSlot<F, EffectsControl<S>>;
   /** Runtime control for resolvers (register/assign/unregister/call) */
-  readonly resolvers: ResolversControl<S>;
+  readonly resolvers: DynamicSlot<F, ResolversControl<S>>;
   /** O(1) metadata queries for constraints, resolvers, effects, derivations. */
   readonly meta: Slot<F, "meta", MetaAccessor>;
   /** Observe all lifecycle events as a typed stream. Returns an unsubscribe function. */

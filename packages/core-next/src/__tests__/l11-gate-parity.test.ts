@@ -16,6 +16,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
+import { dynamic } from "../api/dynamic.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
 // B6-7: the data forms run with predicates() (F13).
@@ -44,6 +45,7 @@ describe("L11 gate parity", () => {
       derive: { d0: { compute: { f0: { $gte: 0 } } } as Any },
     });
     const system = createSystem({
+      dynamic: dynamic(),
       predicates: predicates(),
       module,
       plugins: [
@@ -150,6 +152,7 @@ describe("L11 gate parity", () => {
       },
     } as Any);
     const system = createSystem({
+      dynamic: dynamic(),
       predicates: predicates(),
       module,
       plugins: [

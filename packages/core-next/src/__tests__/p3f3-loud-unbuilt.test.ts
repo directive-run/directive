@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { distributable } from "../api/distributable.js";
+import { dynamic } from "../api/dynamic.js";
 import { history } from "../api/history.js";
 import { FEATURE_MISSING, featureMissing } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
@@ -136,6 +137,7 @@ describe("built members are left alone", () => {
   it("constraints, effects and explain keep their built behaviour", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const system: any = createSystem({
+      dynamic: dynamic(),
       module: mod({
         constraints: {
           c: { when: () => false, require: { type: "R" } },

@@ -96,6 +96,7 @@ const entry = {
   batch: "src/batch.ts",
   source: "src/source.ts",
   predicates: "src/predicates.ts",
+  dynamic: "src/dynamic.ts",
 };
 
 // The entry that shares no state with the engine, built on its own so the

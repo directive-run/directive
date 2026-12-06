@@ -424,8 +424,9 @@ const inlineIsDevelopment = {
 // (`assertSystem` throws in development only, AU3). /source since B6-6: the
 // sources part, and its development text, is reachable only from it.
 // /predicates likewise since B6-7, for the data forms' development warnings.
+// /dynamic likewise since B6-8, for the registry's development warnings.
 const entryContents =
-  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts"; export * as h from "./source.ts"; export * as i from "./predicates.ts";';
+  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts"; export * as h from "./source.ts"; export * as i from "./predicates.ts"; export * as j from "./dynamic.ts";';
 const bundleEntry = async (nodeEnv) => {
   const result = await build({
     stdin: { contents: entryContents, resolveDir: src, loader: "ts" },
@@ -579,7 +580,8 @@ for (const [name, engine] of Object.entries(engines)) {
 // wires every part into every app; the beta turns the five below (inspect and
 // distributable are imports since B6-1, observe and meta since B6-2, history
 // since B6-3, the trace since B6-4, batch since B6-5, sources since B6-6,
-// the data forms since B6-7) into imports,
+// the data forms since B6-7, the dynamic-definition registry since B6-8)
+// into imports,
 // so an app that does not use one does not pay for it. This builds the same
 // fixture against api/system.ts with those parts' imports and `parts` entries
 // removed, as a source edit at bundle time (the inlining of `#is-development`
@@ -588,8 +590,8 @@ for (const [name, engine] of Object.entries(engines)) {
 // shape the line is skipped with a warning rather than reported wrong.
 const BETA_OMITTED = [
   "withRestore",
-  // L10a: register, assign, unregister and call (at the beta, as an import).
-  "withDynamic",
+  // B6-8: withDynamic is gone; its registry is `dynamic()` and withModules
+  // (registerModule, unregisterModule, relink) stays on every system (F9).
 ];
 const betaWiringSource = (source) => {
   const names = BETA_OMITTED.join("|");

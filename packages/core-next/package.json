@@ -304,6 +304,24 @@
         "types": "./dist/predicates.d.ts",
         "default": "./dist/predicates.js"
       }
+    },
+    "./dynamic": {
+      "development": {
+        "import": "./dist/development/dynamic.js",
+        "require": "./dist/development/dynamic.cjs"
+      },
+      "production": {
+        "import": "./dist/production/dynamic.js",
+        "require": "./dist/production/dynamic.cjs"
+      },
+      "require": {
+        "types": "./dist/dynamic.d.cts",
+        "default": "./dist/dynamic.cjs"
+      },
+      "import": {
+        "types": "./dist/dynamic.d.ts",
+        "default": "./dist/dynamic.js"
+      }
     }
   },
   "files": ["dist"],

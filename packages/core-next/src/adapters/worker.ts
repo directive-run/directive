@@ -197,10 +197,15 @@ export type WorkerOutboundMessage =
       error?: string;
     };
 
-/** The features the worker's system is built with (B6-7). */
+/** The features the worker's system is built with (B6-7, B6-8). */
 export interface WorkerFeatures {
   /** `predicates()` from "@directive-run/core/predicates" (F13). */
   predicates?: Feature<"predicates">;
+  /**
+   * `dynamic()` from "@directive-run/core/dynamic" (F9), for a module or
+   * plugin hook that registers definitions on the worker's system.
+   */
+  dynamic?: Feature<"dynamic">;
 }
 
 export interface WorkerSystemConfig {
@@ -847,6 +852,8 @@ async function createWorkerSystem(
     // B6-7: passed through from handleWorkerMessages, as a feature value
     // cannot cross postMessage (F13).
     predicates: features.predicates,
+    // B6-8: likewise (F9).
+    dynamic: features.dynamic,
   });
 
   return {

@@ -13,9 +13,14 @@
  *
  * B6-7: `predicates()` is passed too, so the data forms run as in 1.35 (F13);
  * the error without it is tested in b6-predicates.test.ts.
+ *
+ * B6-8: `dynamic()` likewise, so register, assign, unregister, call,
+ * isDynamic and listDynamic run as in 1.35 (F9); the error without it is
+ * tested in b6-dynamic.test.ts.
  */
 import isDevelopment from "#is-development";
 import { distributable } from "../api/distributable.js";
+import { dynamic } from "../api/dynamic.js";
 import { FEATURE } from "../api/feature.js";
 import { history } from "../api/history.js";
 import { inspect } from "../api/inspect.js";
@@ -77,6 +82,7 @@ export function createSystem(options: any): any {
     observe: observe(),
     distributable: distributable(),
     predicates: predicates(),
+    dynamic: dynamic(),
     ...options,
     history: historyOf(options),
     trace: traceOf(options),

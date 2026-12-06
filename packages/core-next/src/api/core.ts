@@ -292,10 +292,15 @@ export interface SystemContext {
   /**
    * L10: each kind's definition hooks, by 1.35's type name: the core's
    * derivation seam here, the parts' (effects, reconcile) as they are built.
-   * withDynamic's registry drives them, after it writes the module's map.
+   * dynamic()'s registry (dynamic.ts) and withModules drive them, after it writes the module's map.
    */
   kinds_: Record<string, DefHooks>;
-  /** dynamic.ts relink (1.35's updateDependencies): set by withDynamic. */
+  /**
+   * The dynamic-definition registry, built at the first call (B6-8): set by
+   * `dynamic()` from "@directive-run/core/dynamic", read by modules.ts.
+   */
+  dyn_?: () => Record<string, Record<string, unknown>>;
+  /** modules.ts relink (1.35's updateDependencies): set by withModules. */
   relink_?: (
     node: ReactiveNode,
     old: Set<string> | undefined,
@@ -311,7 +316,7 @@ export interface SystemContext {
   l2_?: () => void;
   /** L10: true while a pass runs (1.35's isReconciling). */
   readonly inPass_: boolean;
-  /** L10: called once where a pass ends (withDynamic's queue sets it). */
+  /** L10: called once where a pass ends (dynamic()'s queue sets it). */
   end_?: () => void;
   /** L10: tells meta.subscribe's listeners (set by withMeta). */
   metaChanged_?: () => void;
@@ -988,7 +993,7 @@ export function createSystemCore<const M extends ModuleSchema>(
       // and links the new one, so this derivation's readers' lists end with
       // it, and the next write's walk meets it last.
       // 1.35 moves a derivation whose dependencies changed to the end of
-      // what it reads, whatever changed them (dynamic.ts relink).
+      // what it reads, whatever changed them (modules.ts relink).
       context.relink_?.(d.node_, old, deps);
       if (wants("derivation.compute")) {
         emit("derivation.compute", {

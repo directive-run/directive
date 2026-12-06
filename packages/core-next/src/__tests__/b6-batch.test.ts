@@ -8,6 +8,7 @@
  * batch().
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dynamic } from "../api/dynamic.js";
 import { FEATURE } from "../api/feature.js";
 import { FEATURE_MISSING } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
@@ -239,6 +240,7 @@ describe("batch() is idempotent (d)", () => {
 describe("resolvers registered later get the same check (e)", () => {
   const started = () => {
     const system = createSystem({
+      dynamic: dynamic(),
       module: moduleWith(undefined),
     } as never) as any;
     system.start();

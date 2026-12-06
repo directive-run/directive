@@ -867,7 +867,7 @@ const build = (context: SystemContext) => {
 
     return lines.join("\n");
   };
-  // L10: the hooks withDynamic's registry calls, after it writes the maps.
+  // L10: the hooks dynamic()'s registry calls, after it writes the maps.
   const keyOf = (def: ResolverDef | undefined) => {
     if (def?.key && typeof def.requirement === "string") {
       keys[def.requirement] = keyFn(def.key);

@@ -24,7 +24,7 @@ const metas = (defs: unknown, key: "meta" | "_meta" = "meta") =>
 
 /**
  * 1.35's observed set (S3): what a constraint or effect reads now, and what
- * one named or asked about. Also read by withDynamic, which every system has,
+ * one named or asked about. Also read by dynamic()'s registry (dynamic.ts),
  * so it lives apart from the inspect part.
  */
 export const observedOf = ({

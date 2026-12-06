@@ -81,6 +81,11 @@ export function engineAlias(
       find: exact("@directive-run/core/predicates"),
       replacement: join(root, "packages/core-next/src/predicates.ts"),
     },
+    // B6-8: likewise `dynamic`.
+    {
+      find: exact("@directive-run/core/dynamic"),
+      replacement: join(root, "packages/core-next/src/dynamic.ts"),
+    },
     // Subpaths first: the bare name is anchored, but order keeps it obvious.
     ...entries
       .filter((e) => e.subpath !== ".")

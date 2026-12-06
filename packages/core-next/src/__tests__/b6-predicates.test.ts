@@ -16,6 +16,7 @@ import {
   handleWorkerMessages,
   registerWorkerModule,
 } from "../adapters/worker.js";
+import { dynamic } from "../api/dynamic.js";
 import { FEATURE_MISSING } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
 import { createModule, createSystem } from "../api/system.js";
@@ -266,16 +267,19 @@ describe("F13: each data form needs predicates()", () => {
 });
 
 describe("F13: later registrations", () => {
-  const dynamic: [string, string, Record<string, unknown>][] = [
+  const kinds: [string, string, Record<string, unknown>][] = [
     ["constraints", "constraint", { when: { n: 2 }, require: { type: "HIT" } }],
     ["effects", "effect", { on: { n: 2 }, run: () => {} }],
     ["derive", "derivation", { compute: { n: 2 } }],
   ];
 
-  it.each(dynamic)(
+  it.each(kinds)(
     "%s.register and .assign of a data form throw without predicates()",
     (member, kind, def) => {
-      const system: any = createSystem({ module: moduleOf({}) } as never);
+      const system: any = createSystem({
+        dynamic: dynamic(),
+        module: moduleOf({}),
+      } as never);
       system.start();
       const id = kind === "derivation" ? "big" : "late";
       for (const op of ["register", "assign"]) {
@@ -303,10 +307,11 @@ describe("F13: later registrations", () => {
     },
   );
 
-  it.each(dynamic)(
+  it.each(kinds)(
     "%s.register of a data form works with predicates()",
     (member, _kind, def) => {
       const system: any = createSystem({
+        dynamic: dynamic(),
         module: moduleOf({}),
         predicates: predicates(),
       } as never);

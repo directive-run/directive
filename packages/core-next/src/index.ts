@@ -285,7 +285,11 @@ export type { SignalClock } from "./api/clock.js";
 export { FEATURE, hasFeature } from "./api/feature.js";
 export type { Feature } from "./api/feature.js";
 export type {
+  DynamicMember,
+  DynamicSlot,
   FeatureMembers,
   FeatureName,
   Missing,
+  MissingMethod,
+  NotConfigured,
 } from "./types/features.js";

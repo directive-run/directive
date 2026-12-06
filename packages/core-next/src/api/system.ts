@@ -22,7 +22,6 @@ import {
   createSystemCore,
 } from "./core.js";
 import { withDefaults } from "./defaults.js";
-import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
 import { withEvict } from "./evict.js";
@@ -34,6 +33,7 @@ import {
   slotsPart,
   sourceDefs,
 } from "./feature.js";
+import { withModules } from "./modules.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
 import { withReconcile } from "./reconcile.js";
@@ -117,9 +117,14 @@ export function createSystem<
     withDefaults,
     // B6-3: `history: history()` from "@directive-run/core/history" (F1).
     slot("history"),
-    // L10a: register, assign, unregister and call on the four kinds; every
-    // 1.35 system has them.
-    withDynamic,
+    // B6-8: `dynamic: dynamic()` from "@directive-run/core/dynamic" (F9):
+    // register, assign, unregister, call, isDynamic and listDynamic on the
+    // four kinds (L10a).
+    slot("dynamic"),
+    // L10b: registerModule, unregisterModule and relink, on every system;
+    // the six members above, which throw featureMissing("dynamic") without
+    // the slot (modules.ts).
+    withModules,
     // B6-1: `distributable: distributable()` from
     // "@directive-run/core/distributable" (F10).
     slot("distributable"),
