@@ -127,6 +127,37 @@ describe.each(["single", "namespaced"])("%s form (F4, Q6)", (form) => {
   it("a value from another slot under trace: is refused", () => {
     expect(() => build(form, { trace: inspect() })).toThrow(/trace\(\)/);
   });
+
+  // The 1.35 oracle's "the status properties > enumerable, configurable
+  // accessors" also lists trace, which F4 (like F2) turns into a getter that
+  // throws when unconfigured, so the ratchet drops that case (v2-passing.json
+  // `removed`); this pins what it still covers, and trace's two shapes.
+  it("the status accessors keep 1.35's shape; an unconfigured trace is a hidden getter a spread never calls", () => {
+    const off = build(form);
+    for (const key of ["isRunning", "isSettled", "isInitialized", "isReady"]) {
+      const descriptor = Object.getOwnPropertyDescriptor(off, key);
+      expect(typeof descriptor?.get).toBe("function");
+      expect(descriptor?.enumerable).toBe(true);
+      expect(descriptor?.configurable).toBe(true);
+      expect(Object.keys(off)).toContain(key);
+    }
+    const hidden = Object.getOwnPropertyDescriptor(off, "trace");
+    expect(typeof hidden?.get).toBe("function");
+    expect(hidden?.enumerable).toBe(false);
+    expect(hidden?.configurable).toBe(true);
+    expect(Object.keys(off)).not.toContain("trace");
+    expect("trace" in { ...off }).toBe(false);
+    expect(thrown(() => off.trace)).toMatchObject({ code: FEATURE_MISSING });
+
+    const on = build(form, { trace: trace() });
+    const shown = Object.getOwnPropertyDescriptor(on, "trace");
+    expect(typeof shown?.get).toBe("function");
+    expect(shown?.enumerable).toBe(true);
+    expect(shown?.configurable).toBe(true);
+    expect(Object.keys(on)).toContain("trace");
+    off.destroy();
+    on.destroy();
+  });
 });
 
 describe("plugins' onInit, through createSystem's plugins: (B6-3 follow-up)", () => {
