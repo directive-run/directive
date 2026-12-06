@@ -13,12 +13,19 @@
 import { distributable } from "../../packages/core-next/src/distributable.js";
 import { createSystem as createSystemV2 } from "../../packages/core-next/src/index.js";
 import { inspect } from "../../packages/core-next/src/inspect.js";
+import { meta } from "../../packages/core-next/src/meta.js";
+import { observe } from "../../packages/core-next/src/observe.js";
 
 export * from "../../packages/core-next/src/index.js";
 
 /** One value per opt-in slot core-next has; add a slot here when it lands. */
 export function withEveryFeature<O extends object>(options: O): O {
-  const all: Record<string, () => unknown> = { inspect, distributable };
+  const all: Record<string, () => unknown> = {
+    meta,
+    inspect,
+    observe,
+    distributable,
+  };
   const out: Record<string, unknown> = { ...options };
   for (const [slot, make] of Object.entries(all)) {
     out[slot] ??= make();

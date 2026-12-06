@@ -21,6 +21,7 @@
 import { type DefinitionMeta, freezeMeta } from "../types/meta.js";
 import type { SystemPart } from "./core.js";
 import { DERIVATION_DEP_PREFIX, withoutTracking } from "./facts.js";
+import { FEATURE, type Feature } from "./feature.js";
 
 type Meta = DefinitionMeta | undefined;
 type Defs = Record<string, { meta?: Meta } | undefined>;
@@ -106,6 +107,9 @@ export const withMeta: SystemPart = (context) => {
   };
   note(Object.entries(schema));
   context.keys_ = note;
+  // Dynamic registration freezes through this (D10), so a system without the
+  // meta feature freezes nothing.
+  context.freeze_ = freezeMeta;
   const fenced = <T>(fn: () => T): T =>
     kernel.graph.untracked(() => withoutTracking(tracker, fn));
   const has = Object.hasOwn as (o: object, id: string) => boolean;
@@ -260,3 +264,12 @@ export const withMeta: SystemPart = (context) => {
     },
   });
 };
+
+/**
+ * The `meta` feature (F7): `createSystem({ …, meta: meta() })`. Without it
+ * `system.meta` throws featureMissing and no definition's meta is frozen.
+ */
+export const meta = (): Feature<"meta"> => ({
+  [FEATURE]: "meta",
+  install: withMeta,
+});

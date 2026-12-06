@@ -15,7 +15,9 @@ import type { Feature } from "../api/feature.js";
 
 /** Each feature slot that adds system members, and those members. */
 export interface FeatureMembers {
+  meta: "meta";
   inspect: "inspect";
+  observe: "observe";
   distributable: "getDistributableSnapshot" | "watchDistributableSnapshot";
 }
 
@@ -27,10 +29,16 @@ export type Missing<K extends string> = (() => never) & {
   readonly "Directive: feature not configured": `pass ${K}() from "@directive-run/core/${K}" to createSystem`;
 };
 
-/** `T` when slot `K` is in `F`, else `Missing<K>`. */
+/**
+ * `T` when slot `K` is in `F`, else `Missing<K>`; for an object member
+ * (`system.meta`), an object of `Missing<K>` with `T`'s keys, so it stays
+ * assignable to `T`.
+ */
 export type Slot<F extends string, K extends FeatureName, T> = K extends F
   ? T
-  : Missing<K>;
+  : T extends (...args: never[]) => unknown
+    ? Missing<K>
+    : { readonly [P in keyof T]: Missing<K> };
 
 /** The slots an options object configures. */
 export type FeaturesOf<O> = {
@@ -41,8 +49,12 @@ export type FeaturesOf<O> = {
 
 /** The feature keys `createSystem` takes. */
 export interface FeatureOptions {
+  /** `meta()` from "@directive-run/core/meta": adds `system.meta`. */
+  meta?: Feature<"meta">;
   /** `inspect()` from "@directive-run/core/inspect": adds `system.inspect()`. */
   inspect?: Feature<"inspect">;
+  /** `observe()` from "@directive-run/core/observe": adds `system.observe()`. */
+  observe?: Feature<"observe">;
   /**
    * `distributable()` from "@directive-run/core/distributable": adds
    * `getDistributableSnapshot` and `watchDistributableSnapshot`.

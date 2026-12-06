@@ -18,6 +18,7 @@
  * @public
  */
 
+import { requireFeature } from "../api/feature.js";
 import type { ModuleSchema, Plugin, System } from "../types/index.js";
 import type {
   ClobberAlertEvent,
@@ -84,6 +85,8 @@ export function clobberAlertPlugin<M extends ModuleSchema>(
   return {
     name: "clobber-alert",
     onInit(system) {
+      // Requires meta (F19): checked at attach, not at the first rejection.
+      requireFeature(system, "meta", "clobberAlertPlugin");
       systemRef = system;
     },
     onDestroy() {

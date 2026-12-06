@@ -20,7 +20,7 @@
  */
 
 import isDevelopment from "#is-development";
-import { type DefinitionMeta, freezeMeta } from "../types/meta.js";
+import type { DefinitionMeta } from "../types/meta.js";
 import { type SystemContext, type SystemPart, validateKeys } from "./core.js";
 import { BLOCKED_PROPS, MEMBER_DEP_PREFIX } from "./facts.js";
 import { observedOf } from "./inspect.js";
@@ -291,8 +291,8 @@ const registry = (ctx: SystemContext): Kinds => {
       }
       const arg = type === "derivation" ? computeOf(def) : def;
       // D10.
-      if (def?.meta) {
-        def.meta = freezeMeta(def.meta as DefinitionMeta);
+      if (def?.meta && ctx.freeze_) {
+        def.meta = ctx.freeze_(def.meta as DefinitionMeta);
       }
       // 1.35 hands a derivation's hook its compute, unwrapped at creation
       // and register (a data form compiled to its function, derivations.ts:
@@ -534,13 +534,14 @@ const modules = (ctx: SystemContext): Fn[] => {
   const m = ctx.module as Record<string, any>;
   const schema = m.schema.facts as Record<string, unknown>;
   const store = ctx.store as any;
-  const list = m.modules_ as Record<string, any>[];
+  // The module list the meta part shares, when the system has it (B6-2).
+  const list = (m.modules_ ??= [m]) as Record<string, any>[];
   const going = new Map<object, Promise<void>>();
   const emit = emitter(ctx);
   const keys = (map?: object) => Object.keys(map ?? {});
   const freeze = (map?: Record<string, any>) => {
     for (const def of Object.values(map ?? {})) {
-      def?.meta && (def.meta = freezeMeta(def.meta));
+      def?.meta && ctx.freeze_ && (def.meta = ctx.freeze_(def.meta));
     }
   };
   const busy = (op: string, id: string) => {
@@ -629,7 +630,7 @@ const modules = (ctx: SystemContext): Fn[] => {
       Object.assign(m.resolvers, mod.resolvers);
       ctx.l2_!();
     }
-    mod.meta && (mod.meta = freezeMeta(mod.meta));
+    mod.meta && ctx.freeze_ && (mod.meta = ctx.freeze_(mod.meta));
     list.push(mod);
     mod.hooks && m.hooks_.push(mod.hooks);
     ctx.metaChanged_?.();

@@ -30,6 +30,7 @@ import {
   type KernelOptions,
   createKernel,
 } from "../kernel.js";
+import type { DefinitionMeta } from "../types/meta.js";
 import {
   type Allow,
   BLOCKED_PROPS,
@@ -307,6 +308,11 @@ export interface SystemContext {
   end_?: () => void;
   /** L10: tells meta.subscribe's listeners (set by withMeta). */
   metaChanged_?: () => void;
+  /**
+   * B6-2: freezes a definition's meta as it registers (set by withMeta);
+   * without the meta feature, no meta is frozen (F7).
+   */
+  freeze_?: (meta: DefinitionMeta) => DefinitionMeta | undefined;
   /** L11: the data-form slot (FormOf), filled by withPredicates. */
   form_?: FormOf;
   /** L11: a data form as its function, made at its first call (the seam). */

@@ -47,6 +47,15 @@ export function engineAlias(
       find: exact("@directive-run/core/distributable"),
       replacement: join(root, "packages/core-next/src/distributable.ts"),
     },
+    // B6-2: likewise `meta` and `observe`.
+    {
+      find: exact("@directive-run/core/meta"),
+      replacement: join(root, "packages/core-next/src/meta.ts"),
+    },
+    {
+      find: exact("@directive-run/core/observe"),
+      replacement: join(root, "packages/core-next/src/observe.ts"),
+    },
     // Subpaths first: the bare name is anchored, but order keeps it obvious.
     ...entries
       .filter((e) => e.subpath !== ".")

@@ -9,6 +9,7 @@ import isDevelopment from "#is-development";
 import type { KernelEvent } from "../kernel.js";
 import type { SystemPart } from "./core.js";
 import { isRunawayError } from "./facts.js";
+import { FEATURE, type Feature } from "./feature.js";
 import type { StreamPlugin } from "./plugins.js";
 import { localId } from "./sources.js";
 import type { FactChange, ObservationEvent } from "./types.js";
@@ -238,3 +239,9 @@ export const withObserve: SystemPart = ({ kernel, system }) => {
     };
   };
 };
+
+/** The `observe` feature (F6): `createSystem({ …, observe: observe() })`. */
+export const observe = (): Feature<"observe"> => ({
+  [FEATURE]: "observe",
+  install: withObserve,
+});

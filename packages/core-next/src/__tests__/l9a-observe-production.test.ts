@@ -7,7 +7,7 @@ vi.mock("#is-development", () => ({ default: false }));
 
 const { createModule } = await import("../api/core.js");
 const { t } = await import("../api/schema-builders.js");
-const { createSystem } = await import("../api/system.js");
+const { createSystem } = await import("./with-features.js");
 
 it("production: a batch stops at an observer whose own write runs away", () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
