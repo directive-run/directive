@@ -30,7 +30,8 @@ type Every =
   | "observe"
   | "history"
   | "trace"
-  | "distributable";
+  | "distributable"
+  | "dynamic";
 
 /** 1.35's `history:` and `trace:` shapes, which `index.ts` translates (B6-3, B6-4). */
 type History135 = {

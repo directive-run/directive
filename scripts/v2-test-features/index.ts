@@ -13,6 +13,7 @@
 import isDevelopment from "#is-development";
 import { FEATURE } from "../../packages/core-next/src/api/feature.js";
 import { distributable } from "../../packages/core-next/src/distributable.js";
+import { dynamic } from "../../packages/core-next/src/dynamic.js";
 import { history } from "../../packages/core-next/src/history.js";
 import { createSystem as createSystemV2 } from "../../packages/core-next/src/index.js";
 import { inspect } from "../../packages/core-next/src/inspect.js";
@@ -29,6 +30,7 @@ export function withEveryFeature<O extends object>(options: O): O {
     inspect,
     observe,
     distributable,
+    dynamic,
   };
   const out: Record<string, unknown> = { ...options };
   for (const [slot, make] of Object.entries(all)) {
