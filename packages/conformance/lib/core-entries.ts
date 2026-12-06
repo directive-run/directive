@@ -17,7 +17,7 @@ const here = dirname(fileURLToPath(import.meta.url));
  * an object resolves through `import`, then `default`, recursing through nested
  * conditions. `types` and the dev/prod build conditions are never the target.
  */
-function runtimeTarget(target: unknown): string | undefined {
+export function runtimeTarget(target: unknown): string | undefined {
   if (typeof target === "string") {
     return target;
   }

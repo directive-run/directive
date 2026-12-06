@@ -53,6 +53,7 @@ import {
 } from "./fuzz.js";
 import { LAYERS, type Layer, layerIndex, reachesAny } from "./layers.js";
 import { staticTests } from "./tests.js";
+import { V2_WRAPPED } from "./v2-features.js";
 
 /** The fewest fuzz cases a differential run may execute (lib/fuzz.ts). */
 export const FUZZ_FLOOR = FLOOR;
@@ -368,6 +369,16 @@ function expectedAlias(
     for (const entry of entries) {
       out[exactSource(entry.specifier)] = entry.file;
     }
+    // The v2 shim (lib/v2-features.ts V2_WRAPPED): the wrapped specifiers
+    // resolve to the shim's modules, which import core-next's file as the
+    // `#directive-v2-*` alias. An entry core-next has not built stays plain.
+    for (const w of v2 ? V2_WRAPPED : []) {
+      const e = entries.find((x) => x.subpath === w.subpath);
+      if (e && !e.file.endsWith("/unbuilt.ts")) {
+        out[exactSource(w.alias)] = e.file;
+        out[exactSource(w.specifier)] = join(conformanceRoot, w.module);
+      }
+    }
   }
 
   return out;
@@ -480,12 +491,15 @@ export function checkConfig(
     if (!sameJson(test, want)) {
       fail(`${name} test options differ from ${JSON.stringify(want)}`);
     }
-    const alias = Object.fromEntries(
-      (project.resolve?.alias ?? []).map((a) => [
-        a.find instanceof RegExp ? a.find.source : `string:${a.find}`,
-        a.replacement,
-      ]),
-    );
+    // The first matching alias wins (as in Vite), so the first entry for a
+    // key is the one in effect.
+    const alias: Record<string, string> = {};
+    for (const a of project.resolve?.alias ?? []) {
+      const key = a.find instanceof RegExp ? a.find.source : `string:${a.find}`;
+      if (!(key in alias)) {
+        alias[key] = a.replacement;
+      }
+    }
     const resolveKeys = Object.keys(project.resolve ?? {});
     if (!sameJson(resolveKeys, ["alias"])) {
       fail(`${name} resolve may only hold alias`);
@@ -580,10 +594,10 @@ export function census(
     .filter((f) => f.endsWith(".test.ts"))
     .map((f) => relative(conformanceRoot, f));
   const diffFiles = diffTestFiles(conformanceRoot);
-  // One per entry point, four shared, and the v1 tarball check on v1.
+  // One per entry point, five shared, and the v1 tarball check on v1.
   const identityTests = (project: string) =>
     coreEntries(repoRoot).length +
-    (project.startsWith("conformance:v1") ? 5 : 4);
+    (project.startsWith("conformance:v1") ? 6 : 5);
 
   const project = new Project({ useInMemoryFileSystem: true });
   const declared = (rel: string, roots?: string[]) =>
