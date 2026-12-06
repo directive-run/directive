@@ -10,6 +10,9 @@
  *
  * B6-4: trace likewise (off by default in 1.35): `trace: true` or a config
  * becomes `trace(config)` (F4).
+ *
+ * B6-7: `predicates()` is passed too, so the data forms run as in 1.35 (F13);
+ * the error without it is tested in b6-predicates.test.ts.
  */
 import isDevelopment from "#is-development";
 import { distributable } from "../api/distributable.js";
@@ -18,6 +21,7 @@ import { history } from "../api/history.js";
 import { inspect } from "../api/inspect.js";
 import { meta } from "../api/meta.js";
 import { observe } from "../api/observe.js";
+import { predicates } from "../api/predicate.js";
 import { createSystem as base } from "../api/system.js";
 import { trace } from "../api/trace.js";
 import type {
@@ -71,6 +75,7 @@ export function createSystem(options: any): any {
     inspect: inspect(),
     observe: observe(),
     distributable: distributable(),
+    predicates: predicates(),
     ...options,
     history: historyOf(options),
     trace: traceOf(options),

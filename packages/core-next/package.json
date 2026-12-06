@@ -268,6 +268,24 @@
         "types": "./dist/batch.d.ts",
         "default": "./dist/batch.js"
       }
+    },
+    "./predicates": {
+      "development": {
+        "import": "./dist/development/predicates.js",
+        "require": "./dist/development/predicates.cjs"
+      },
+      "production": {
+        "import": "./dist/production/predicates.js",
+        "require": "./dist/production/predicates.cjs"
+      },
+      "require": {
+        "types": "./dist/predicates.d.cts",
+        "default": "./dist/predicates.cjs"
+      },
+      "import": {
+        "types": "./dist/predicates.d.ts",
+        "default": "./dist/predicates.js"
+      }
     }
   },
   "files": ["dist"],

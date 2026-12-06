@@ -16,6 +16,7 @@
  * records them.
  */
 import { distributable } from "../api/distributable.js";
+import type { Feature } from "../api/feature.js";
 import { history } from "../api/history.js";
 import { inspect } from "../api/inspect.js";
 import type { FactChange } from "../types/facts.js";
@@ -195,6 +196,12 @@ export type WorkerOutboundMessage =
       success: boolean;
       error?: string;
     };
+
+/** The features the worker's system is built with (B6-7). */
+export interface WorkerFeatures {
+  /** `predicates()` from "@directive-run/core/predicates" (F13). */
+  predicates?: Feature<"predicates">;
+}
 
 export interface WorkerSystemConfig {
   moduleNames: string[];
@@ -547,8 +554,15 @@ export function registerWorkerModule(name: string, module: any): void {
  * registerWorkerModule('myModule', myModule);
  * handleWorkerMessages();
  * ```
+ *
+ * A module with a data form (a constraint's object `when`, an effect's
+ * object `on`, an event's `patch`, a derivation's object `compute`) needs
+ * `handleWorkerMessages({ predicates: predicates() })`, with `predicates`
+ * from "@directive-run/core/predicates" (B6-7, F13); without it INIT fails
+ * with featureMissing("predicates"). A feature value cannot cross
+ * postMessage, so it is passed here, in the worker.
  */
-export function handleWorkerMessages(): void {
+export function handleWorkerMessages(features: WorkerFeatures = {}): void {
   // Dynamic import to avoid issues in non-worker contexts
   // The actual system creation happens when messages are received
   type WorkerSystem = Awaited<ReturnType<typeof createWorkerSystem>>;
@@ -559,7 +573,7 @@ export function handleWorkerMessages(): void {
   async function handleInit(
     message: Extract<WorkerInboundMessage, { type: "INIT" }>,
   ): Promise<WorkerSystem> {
-    const created = await createWorkerSystem(message.config);
+    const created = await createWorkerSystem(message.config, features);
     postMessage({ type: "READY" } satisfies WorkerOutboundMessage);
 
     return created;
@@ -726,7 +740,10 @@ function writeFact(
   owner[factName] = value;
 }
 
-async function createWorkerSystem(config: WorkerSystemConfig) {
+async function createWorkerSystem(
+  config: WorkerSystemConfig,
+  features: WorkerFeatures,
+) {
   // Dynamically import createSystem to avoid circular dependencies
   const { createSystem } = await import("../api/system.js");
 
@@ -827,6 +844,9 @@ async function createWorkerSystem(config: WorkerSystemConfig) {
       config.history && history(config.history === true ? {} : config.history),
     inspect: inspect(),
     distributable: distributable(),
+    // B6-7: passed through from handleWorkerMessages, as a feature value
+    // cannot cross postMessage (F13).
+    predicates: features.predicates,
   });
 
   return {

@@ -2,9 +2,10 @@
  * Runtime for data-configuration predicates and templates (L11a).
  *
  * Ported from 1.35 (`core/predicate.ts`), the engine's share: the tools
- * (validation, the compilers, describe, hash and the rest) are L11b. Nothing
- * here is a root export yet; `withPredicates`, at the end, is the part
- * `createSystem` wires so a data form runs with no import (O1).
+ * (validation, the compilers, describe, hash and the rest) are L11b and stay
+ * root exports. `withPredicates`, at the end, is the part `predicates()`
+ * (from "@directive-run/core/predicates", B6-7, F13) installs, so a data form
+ * runs only on a system built with it.
  *
  * Pure module — imports only its own types. Reads facts through whatever
  * object it is handed (the reactive `Facts` proxy in production, a plain
@@ -20,6 +21,7 @@ import {
   type PredicateOp,
 } from "../types/predicate.js";
 import type { SystemContext, SystemPart } from "./core.js";
+import { FEATURE, type Feature } from "./feature.js";
 import { stableStringify } from "./requirements.js";
 
 // ============================================================================
@@ -1580,9 +1582,9 @@ const PRED: Predicates & { mod_?: Rec } = {
 /**
  * The predicates part (O1): fills the core's data-form slot (the seam, read
  * at a derivation's first compute or a patch event's first dispatch) and
- * the hooks the constraints and effects parts read at registration. Wired
- * first, so every part after it sees them. Production allocates nothing per
- * system: the slot and the hooks are shared.
+ * the hooks the constraints and effects parts read at registration. Installed
+ * first by `predicates()`, so every part after it sees them. Production
+ * allocates nothing per system: the slot and the hooks are shared.
  */
 export const withPredicates: SystemPart = (ctx: SystemContext) => {
   if (isDevelopment) {
@@ -1595,3 +1597,18 @@ export const withPredicates: SystemPart = (ctx: SystemContext) => {
     ctx.pred_ = PRED;
   }
 };
+
+/** The value `predicates()` returns. */
+export type PredicatesFeature = Feature<"predicates">;
+
+/**
+ * The `predicates` feature (F13): `createSystem({ …, predicates:
+ * predicates() })` runs the data forms (a constraint's object `when`, an
+ * effect's object `on`, an event's `patch`, a derivation's object `compute`)
+ * as 1.35 does. Without it a data form throws featureMissing("predicates")
+ * when it registers (feature.ts `predicateDefs`); function forms need nothing.
+ */
+export const predicates = (): PredicatesFeature => ({
+  [FEATURE]: "predicates",
+  install: withPredicates,
+});

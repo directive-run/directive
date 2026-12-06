@@ -421,9 +421,10 @@ const inlineIsDevelopment = {
 // strings, so an under-derived list fails loudly.
 // All seven entries are in it: /testing's own text since L13a built it,
 // /worker since L13c, and /adapter-utils and /migration since L13b
-// (`assertSystem` throws in development only, AU3).
+// (`assertSystem` throws in development only, AU3). /predicates too since
+// B6-7: the data forms' development warnings are reachable only from it.
 const entryContents =
-  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts";';
+  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts"; export * as h from "./predicates.ts";';
 const bundleEntry = async (nodeEnv) => {
   const result = await build({
     stdin: { contents: entryContents, resolveDir: src, loader: "ts" },
@@ -576,7 +577,8 @@ for (const [name, engine] of Object.entries(engines)) {
 // size-budgets.next.json, and nothing here sets an exit code). `createSystem`
 // wires every part into every app; the beta turns the five below (inspect and
 // distributable are imports since B6-1, observe and meta since B6-2, history
-// since B6-3, the trace since B6-4, batch since B6-5) into imports,
+// since B6-3, the trace since B6-4, batch since B6-5, the data forms since
+// B6-7) into imports,
 // so an app that does not use one does not pay for it. This builds the same
 // fixture against api/system.ts with those parts' imports and `parts` entries
 // removed, as a source edit at bundle time (the inlining of `#is-development`
@@ -588,8 +590,6 @@ const BETA_OMITTED = [
   "withRestore",
   // L10a: register, assign, unregister and call (at the beta, as an import).
   "withDynamic",
-  // L11a: the data forms (at the beta, `predicates()`); the seam stays.
-  "withPredicates",
 ];
 const betaWiringSource = (source) => {
   const names = BETA_OMITTED.join("|");

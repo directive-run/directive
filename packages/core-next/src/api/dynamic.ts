@@ -23,7 +23,7 @@ import isDevelopment from "#is-development";
 import type { DefinitionMeta } from "../types/meta.js";
 import { type SystemContext, type SystemPart, validateKeys } from "./core.js";
 import { BLOCKED_PROPS, MEMBER_DEP_PREFIX } from "./facts.js";
-import { batchDefs } from "./feature.js";
+import { batchDefs, predicateDefs } from "./feature.js";
 import { observedOf } from "./inspect.js";
 import { SEPARATOR } from "./namespaced.js";
 import { HOOKS } from "./plugins.js";
@@ -395,6 +395,12 @@ const registry = (ctx: SystemContext): Kinds => {
     // one in createSystem's options does (B6-5), checked at the call even
     // when the change is deferred.
     op !== "unregister" && type === "resolver" && batchDefs(ctx, { [id]: def });
+    // F13: a data form registered or assigned later needs predicates() (B6-7).
+    op !== "unregister" &&
+      predicateDefs(ctx, {
+        id: m.id,
+        [MAPS[type]!]: { [id]: def },
+      });
     if (!ctx.inPass_) {
       return apply(op, type, id, def);
     }
@@ -565,6 +571,8 @@ const modules = (ctx: SystemContext): Fn[] => {
     validateKeys(id, mod, facts, 1, "");
     // F12, before anything is registered: its batched resolvers need batch().
     batchDefs(ctx, mod.resolvers);
+    // F13, likewise: its data forms need predicates() (B6-7).
+    predicateDefs(ctx, mod);
     for (const key of Object.keys(facts)) {
       if (Object.hasOwn(schema, key)) {
         throw new Error(

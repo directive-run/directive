@@ -94,6 +94,7 @@ const entry = {
   history: "src/history.ts",
   trace: "src/trace.ts",
   batch: "src/batch.ts",
+  predicates: "src/predicates.ts",
 };
 
 // The entry that shares no state with the engine, built on its own so the

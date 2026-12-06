@@ -18,6 +18,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+// B6-7: the data forms run with predicates() (F13).
+import { predicates } from "../predicates.js";
 
 type Any = any;
 
@@ -42,6 +44,7 @@ describe("L11 gate parity", () => {
       derive: { d0: { compute: { f0: { $gte: 0 } } } as Any },
     });
     const system = createSystem({
+      predicates: predicates(),
       module,
       plugins: [
         {
@@ -99,7 +102,10 @@ describe("L11 gate parity", () => {
         facts.f0 = 0;
       },
     });
-    const system = createSystem({ modules: { a } } as Any) as Any;
+    const system = createSystem({
+      modules: { a },
+      predicates: predicates(),
+    } as Any) as Any;
     system.start();
     system.registerModule("z", z);
     await tick();
@@ -144,6 +150,7 @@ describe("L11 gate parity", () => {
       },
     } as Any);
     const system = createSystem({
+      predicates: predicates(),
       module,
       plugins: [
         { name: "p", onRequirementCreated: (req: Any) => ids.push(req.id) },

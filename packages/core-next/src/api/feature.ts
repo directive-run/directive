@@ -129,6 +129,51 @@ export const batchDefs = (
   }
 };
 
+/** F13: each module map that can hold a data form, and the form's key. */
+const FORMS: Record<string, string> = {
+  constraints: "when",
+  effects: "on",
+  derive: "compute",
+  events: "handler",
+};
+
+/**
+ * F13: a data form needs `predicates()` from "@directive-run/core/predicates":
+ * a constraint's `when`, an effect's `on` (with no `deps`), a derivation's
+ * `compute` or an event's `handler` that is set and not a function, or an
+ * event's `patch` with no `handler`. On a system without it, one throws
+ * featureMissing("predicates"), naming (in development) the definition and
+ * its module; function forms need nothing. Run on `createSystem`'s module
+ * before any definition registers, and on each definition or module
+ * registered later (before B6-7 core-next crashed on the empty slot at the
+ * first compute or dispatch, auto-tracked an effect's data `on`, and skipped
+ * a constraint's data `when`).
+ */
+export const predicateDefs = (
+  rt: SystemContext,
+  mod: Record<string, any>,
+): void => {
+  for (const map in rt.pred_ ? {} : FORMS) {
+    const key = FORMS[map]!;
+    for (const id in mod[map]) {
+      const def = mod[map][id];
+      const form = def?.[key];
+      if (
+        form === undefined
+          ? key === "handler" && def?.patch
+          : typeof form !== "function" && !(key === "on" && def.deps)
+      ) {
+        featureMissing(
+          "predicates",
+          isDevelopment
+            ? `${{ constraints: "constraint", effects: "effect", derive: "derivation" }[map] ?? "event"} "${id.split("::").pop()}" of module "${id.includes("::") ? id.split("::")[0] : mod.id}"`
+            : undefined,
+        );
+      }
+    }
+  }
+};
+
 /**
  * The slot values `createSystem` installs: `options`, with each feature a
  * configured feature needs (`with_`) in its slot when that slot is empty

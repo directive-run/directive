@@ -25,10 +25,15 @@ import { withDefaults } from "./defaults.js";
 import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
-import { batchDefs, featureValues, slotPart, slotsPart } from "./feature.js";
+import {
+  batchDefs,
+  featureValues,
+  predicateDefs,
+  slotPart,
+  slotsPart,
+} from "./feature.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
-import { withPredicates } from "./predicate.js";
 import { withReconcile } from "./reconcile.js";
 import { withRestore } from "./restore.js";
 import { withSources } from "./sources.js";
@@ -79,8 +84,12 @@ export function createSystem<
   const values = featureValues(options as Record<string, unknown>);
   const slot = (name: string) => slotPart(values, name, slots);
   const parts: SystemPart[] = [
-    // L11: first, so the parts after it read its hooks at registration.
-    withPredicates,
+    // B6-7: `predicates: predicates()` from "@directive-run/core/predicates"
+    // (F13); first, so the parts after it read its hooks at registration.
+    slot("predicates"),
+    // Without it, a data form throws featureMissing("predicates") here,
+    // before any definition registers.
+    (rt) => predicateDefs(rt, rt.module as never),
     // B6-2: `meta: meta()` from "@directive-run/core/meta" (F7); it freezes
     // the definitions' meta, so without it they are not frozen.
     slot("meta"),

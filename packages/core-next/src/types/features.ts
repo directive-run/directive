@@ -74,4 +74,10 @@ export interface FeatureOptions {
    * `getDistributableSnapshot` and `watchDistributableSnapshot`.
    */
   distributable?: Feature<"distributable">;
+  /**
+   * `predicates()` from "@directive-run/core/predicates": runs the data forms
+   * (a constraint's object `when`, an effect's object `on`, an event's
+   * `patch`, a derivation's object `compute`). Adds no system member.
+   */
+  predicates?: Feature<"predicates">;
 }

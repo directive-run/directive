@@ -12,12 +12,15 @@ import { describe, expect, it } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+// B6-7: the data forms run with predicates() (F13).
+import { predicates } from "../predicates.js";
 
 type Any = any;
 
 const orderAfterShrink = (d1: unknown): string[] => {
   const order: string[] = [];
   const system = createSystem({
+    predicates: predicates(),
     module: createModule("m", {
       schema: {
         facts: { f0: t.number(), f1: t.number(), f2: t.number() },
