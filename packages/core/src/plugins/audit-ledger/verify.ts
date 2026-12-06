@@ -8,8 +8,9 @@
  * sentinel and resyncs the walk from the tombstone's own hash.
  *
  * Forged tombstones — `kind: "system.entry-erased"` written directly
- * via `sink.write()` to mask real tamper — lack the sentinel and are
- * reported as `valid: false` with a `reason` describing the forgery.
+ * via `sink.write()` to mask real tamper — are flagged, not failed:
+ * `valid: true`, the seq listed in `erasedSeqs` (and in
+ * `unmarkedTombstoneSeqs` when this process's marks are available).
  */
 
 import { hashForEntry, isInternal } from "./hash.js";

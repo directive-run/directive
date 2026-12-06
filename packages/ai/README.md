@@ -448,7 +448,7 @@ const result = await orchestrator.run(
 ## Documentation
 
 - [AI Guide](https://directive.run/docs/ai)
-- [API Reference](https://directive.run/docs/api)
+- [API Reference](https://directive.run/docs/api/core)
 - [GitHub](https://github.com/directive-run/directive)
 
 ## License
