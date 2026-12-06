@@ -34,7 +34,7 @@ import type {
   ModuleSchema,
   RequirementsSchema,
 } from "./schema.js";
-import type { SourcesDef } from "./sources.js";
+import type { SourcesOption } from "./sources.js";
 import type { System } from "./system.js";
 
 // ============================================================================
@@ -596,7 +596,7 @@ export interface ModuleDef<M extends ModuleSchema = ModuleSchema> {
    * any inbound external event the module needs to map into its own event
    * dispatch surface.
    */
-  sources?: SourcesDef;
+  sources?: SourcesOption;
   constraints?: TypedConstraintsDef<M>;
   resolvers?: TypedResolversDef<M>;
   hooks?: ModuleHooks<M>;

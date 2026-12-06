@@ -71,6 +71,11 @@ export function engineAlias(
       find: exact("@directive-run/core/batch"),
       replacement: join(root, "packages/core-next/src/batch.ts"),
     },
+    // B6-6: likewise `source`.
+    {
+      find: exact("@directive-run/core/source"),
+      replacement: join(root, "packages/core-next/src/source.ts"),
+    },
     // Subpaths first: the bare name is anchored, but order keeps it obvious.
     ...entries
       .filter((e) => e.subpath !== ".")

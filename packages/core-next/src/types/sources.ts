@@ -91,6 +91,7 @@
  * ```
  */
 
+import type { SourceFeature } from "../api/sources.js";
 import type { DefinitionMeta } from "./meta.js";
 
 // ============================================================================
@@ -113,6 +114,7 @@ import type { DefinitionMeta } from "./meta.js";
  * concern (an effect cleans up a side effect; a source unsubscribes from
  * an external stream).
  */
+
 export type SourceUnsubscribe = () => void | Promise<void>;
 
 /**
@@ -439,3 +441,13 @@ export interface SourceDef<F = SourceGateFacts> {
  * the module declares `crossModuleDeps`.
  */
 export type SourcesDef<F = SourceGateFacts> = Record<string, SourceDef<F>>;
+
+/**
+ * A module's `sources:` (B6-6, F11): each entry is `source(def)` from
+ * "@directive-run/core/source". A plain definition (1.35's `{ attach }`) is
+ * a type error, as it throws featureMissing("source") at registration.
+ */
+export type SourcesOption<F = SourceGateFacts> = Record<
+  string,
+  SourceFeature<F>
+>;

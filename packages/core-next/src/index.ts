@@ -203,6 +203,7 @@ export type {
   SourceReportError,
   SourceUnsubscribe,
   SourcesDef,
+  SourcesOption,
   System,
   SystemConfig,
   SystemDerived,

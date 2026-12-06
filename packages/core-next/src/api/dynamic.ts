@@ -23,7 +23,7 @@ import isDevelopment from "#is-development";
 import type { DefinitionMeta } from "../types/meta.js";
 import { type SystemContext, type SystemPart, validateKeys } from "./core.js";
 import { BLOCKED_PROPS, MEMBER_DEP_PREFIX } from "./facts.js";
-import { batchDefs } from "./feature.js";
+import { batchDefs, sourceDefs } from "./feature.js";
 import { observedOf } from "./inspect.js";
 import { SEPARATOR } from "./namespaced.js";
 import { HOOKS } from "./plugins.js";
@@ -565,6 +565,9 @@ const modules = (ctx: SystemContext): Fn[] => {
     validateKeys(id, mod, facts, 1, "");
     // F12, before anything is registered: its batched resolvers need batch().
     batchDefs(ctx, mod.resolvers);
+    // F11, likewise: its sources need source(); the first one installs the
+    // sources part on a system built without it (B6-6).
+    sourceDefs(ctx, mod.sources, id);
     for (const key of Object.keys(facts)) {
       if (Object.hasOwn(schema, key)) {
         throw new Error(

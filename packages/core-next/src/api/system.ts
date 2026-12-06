@@ -25,13 +25,19 @@ import { withDefaults } from "./defaults.js";
 import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
-import { batchDefs, featureValues, slotPart, slotsPart } from "./feature.js";
+import { withEvict } from "./evict.js";
+import {
+  batchDefs,
+  featureValues,
+  slotPart,
+  slotsPart,
+  sourceDefs,
+} from "./feature.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
 import { withPredicates } from "./predicate.js";
 import { withReconcile } from "./reconcile.js";
 import { withRestore } from "./restore.js";
-import { withSources } from "./sources.js";
 import type { ModuleSchema, System, SystemOptions } from "./types.js";
 import { withValidation } from "./validate.js";
 
@@ -95,8 +101,12 @@ export function createSystem<
     slot("inspect"),
     // B6-2: `observe: observe()` from "@directive-run/core/observe" (F6).
     slot("observe"),
-    // L5: in the alpha a module's `sources:` key needs no import (A1).
-    withSources,
+    // B6-6: a module's `sources: { k: source(def) }` from
+    // "@directive-run/core/source" installs the sources part here, and an
+    // unwrapped entry throws (F11).
+    (rt) => sourceDefs(rt, rt.module.sources as never, rt.module.id),
+    // L5: system.evict() is on every 1.35 system, with or without sources.
+    withEvict,
     // L6: restore() is on every 1.35 system, with no import (B6).
     withRestore,
     // L6c: `.default()` fills facts still undefined after initialize ((al)).
