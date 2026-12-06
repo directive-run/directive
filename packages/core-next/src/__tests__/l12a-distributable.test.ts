@@ -10,7 +10,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
-import { createSystem } from "../api/system.js";
 import * as root from "../index.js";
 import {
   diffSnapshots,
@@ -20,6 +19,7 @@ import {
   validateSnapshot,
   verifySnapshotSignature,
 } from "../utils/snapshot.js";
+import { createSystem } from "./with-features.js";
 
 const acct = (id = "acct") =>
   createModule(id, {

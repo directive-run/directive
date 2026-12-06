@@ -788,6 +788,24 @@
     "notes": []
   },
   {
+    "file": "src/core/__tests__/l12-plugins-non-object-pins-oracle-production.test.ts",
+    "category": "black-box",
+    "cases": 6,
+    "internals": [],
+    "internalsValues": [],
+    "typeOnlyNonPublic": [],
+    "notes": []
+  },
+  {
+    "file": "src/core/__tests__/l12-plugins-non-object-pins-oracle.test.ts",
+    "category": "black-box",
+    "cases": 6,
+    "internals": [],
+    "internalsValues": [],
+    "typeOnlyNonPublic": [],
+    "notes": []
+  },
+  {
     "file": "src/core/__tests__/l12-plugins-pins-oracle-production.test.ts",
     "category": "black-box",
     "cases": 4,
@@ -872,6 +890,15 @@
     "file": "src/core/__tests__/l2-controls-nullish-pins-oracle.test.ts",
     "category": "black-box",
     "cases": 4,
+    "internals": [],
+    "internalsValues": [],
+    "typeOnlyNonPublic": [],
+    "notes": []
+  },
+  {
+    "file": "src/core/__tests__/l2-cross-system-derive-pins-oracle.test.ts",
+    "category": "black-box",
+    "cases": 2,
     "internals": [],
     "internalsValues": [],
     "typeOnlyNonPublic": [],

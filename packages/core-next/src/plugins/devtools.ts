@@ -18,6 +18,8 @@
  * - devtools-graph.ts — dependency graph and timeline SVG rendering
  */
 
+import isDevelopment from "#is-development";
+import { hasFeature } from "../api/feature.js";
 import type {
   FactChange,
   ModuleSchema,
@@ -71,6 +73,9 @@ import {
   updateTimeline,
 } from "./devtools-graph.js";
 
+/** Development: the missing-inspect warning is given once per system (F17). */
+const warnedInspect = new WeakSet<object>();
+
 // ============================================================================
 // Global Devtools Object
 // ============================================================================
@@ -113,7 +118,17 @@ function initDevtools(): NonNullable<Window["__DIRECTIVE__"]> {
       inspect(name) {
         const system = this.getSystem(name);
         const s = name ? systems.get(name) : systems.values().next().value;
-        const inspection = system?.inspect() ?? null;
+        // Detects the inspect feature (F17): without it there is no
+        // inspection, as when no system is registered.
+        let inspection = null;
+        if (system && hasFeature(system, "inspect")) {
+          inspection = system.inspect();
+        } else if (system && isDevelopment && !warnedInspect.has(system)) {
+          warnedInspect.add(system);
+          console.warn(
+            '[Directive] devtools: inspect not configured: pass inspect() from "@directive-run/core/inspect" to createSystem to see the inspection.',
+          );
+        }
         if (inspection && s) {
           (inspection as unknown as Record<string, unknown>).resolverStats =
             s.resolverStats ? Object.fromEntries(s.resolverStats) : {};
@@ -509,11 +524,17 @@ export function devtoolsPlugin<M extends ModuleSchema = ModuleSchema>(
     }
   }
 
+  // Detects the meta feature (§1.1): without meta() the events carry no
+  // label. Answered once per system in onInit, since the hooks are hot.
+  let hasMeta = false;
+  const metaOf = () => (hasMeta ? state.system?.meta : undefined);
+
   return {
     name: "devtools",
 
     onInit: (system) => {
       state.system = system as unknown as System<ModuleSchema>;
+      hasMeta = hasFeature(system, "meta");
       addEvent("init", {});
 
       if (typeof window !== "undefined") {
@@ -765,7 +786,7 @@ export function devtoolsPlugin<M extends ModuleSchema = ModuleSchema>(
     },
 
     onConstraintEvaluate: (id, active, whenExplain) => {
-      const label = state.system?.meta?.constraint(id)?.label;
+      const label = metaOf()?.constraint(id)?.label;
       // whenExplain is supplied for data-form `when` only; carry it through
       // to the recorded event log so devtools can render the clause tree
       // alongside the active flag. Function-form `when` gives `undefined`
@@ -827,7 +848,7 @@ export function devtoolsPlugin<M extends ModuleSchema = ModuleSchema>(
     },
 
     onResolverStart: (resolver, req) => {
-      const label = state.system?.meta?.resolver(resolver)?.label;
+      const label = metaOf()?.resolver(resolver)?.label;
       const basePayload = { resolver, requirementId: req.id };
       const payload = label ? { ...basePayload, label } : basePayload;
       addEvent("resolver.start", payload);
@@ -841,7 +862,7 @@ export function devtoolsPlugin<M extends ModuleSchema = ModuleSchema>(
     },
 
     onResolverComplete: (resolver, req, duration) => {
-      const label = state.system?.meta?.resolver(resolver)?.label;
+      const label = metaOf()?.resolver(resolver)?.label;
       addEvent("resolver.complete", {
         resolver,
         requirementId: req.id,
@@ -979,7 +1000,7 @@ export function devtoolsPlugin<M extends ModuleSchema = ModuleSchema>(
     },
 
     onEffectRun: (id) => {
-      const label = state.system?.meta?.effect(id)?.label;
+      const label = metaOf()?.effect(id)?.label;
       const payload = label ? { id, label } : { id };
       addEvent("effect.run", payload);
       recordEvent("effect.run", payload);

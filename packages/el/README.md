@@ -391,7 +391,7 @@ npx directive ai-rules init
 ## Documentation
 
 - [Vanilla Adapter Guide](https://directive.run/docs/adapters/vanilla)
-- [API Reference](https://directive.run/docs/api)
+- [API Reference](https://directive.run/docs/api/core)
 
 ## License
 

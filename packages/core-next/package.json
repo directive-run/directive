@@ -142,6 +142,78 @@
         "types": "./dist/worker.d.ts",
         "default": "./dist/worker.js"
       }
+    },
+    "./inspect": {
+      "development": {
+        "import": "./dist/development/inspect.js",
+        "require": "./dist/development/inspect.cjs"
+      },
+      "production": {
+        "import": "./dist/production/inspect.js",
+        "require": "./dist/production/inspect.cjs"
+      },
+      "require": {
+        "types": "./dist/inspect.d.cts",
+        "default": "./dist/inspect.cjs"
+      },
+      "import": {
+        "types": "./dist/inspect.d.ts",
+        "default": "./dist/inspect.js"
+      }
+    },
+    "./distributable": {
+      "development": {
+        "import": "./dist/development/distributable.js",
+        "require": "./dist/development/distributable.cjs"
+      },
+      "production": {
+        "import": "./dist/production/distributable.js",
+        "require": "./dist/production/distributable.cjs"
+      },
+      "require": {
+        "types": "./dist/distributable.d.cts",
+        "default": "./dist/distributable.cjs"
+      },
+      "import": {
+        "types": "./dist/distributable.d.ts",
+        "default": "./dist/distributable.js"
+      }
+    },
+    "./observe": {
+      "development": {
+        "import": "./dist/development/observe.js",
+        "require": "./dist/development/observe.cjs"
+      },
+      "production": {
+        "import": "./dist/production/observe.js",
+        "require": "./dist/production/observe.cjs"
+      },
+      "require": {
+        "types": "./dist/observe.d.cts",
+        "default": "./dist/observe.cjs"
+      },
+      "import": {
+        "types": "./dist/observe.d.ts",
+        "default": "./dist/observe.js"
+      }
+    },
+    "./meta": {
+      "development": {
+        "import": "./dist/development/meta.js",
+        "require": "./dist/development/meta.cjs"
+      },
+      "production": {
+        "import": "./dist/production/meta.js",
+        "require": "./dist/production/meta.cjs"
+      },
+      "require": {
+        "types": "./dist/meta.d.cts",
+        "default": "./dist/meta.cjs"
+      },
+      "import": {
+        "types": "./dist/meta.d.ts",
+        "default": "./dist/meta.js"
+      }
     }
   },
   "files": ["dist"],

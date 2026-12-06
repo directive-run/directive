@@ -19,6 +19,7 @@
 
 import isDevelopment from "#is-development";
 import type { SystemPart } from "./core.js";
+import { FEATURE, type Feature } from "./feature.js";
 import { hashObject } from "./predicate-hash.js";
 
 type Rec = Record<string, unknown>;
@@ -199,3 +200,12 @@ export const withDistributable: SystemPart = ({
     callback: (snapshot: Distributable) => void,
   ) => watch(inward(options), (snapshot) => callback(outward(snapshot)));
 };
+
+/**
+ * The `distributable` feature (F10):
+ * `createSystem({ …, distributable: distributable() })`.
+ */
+export const distributable = (): Feature<"distributable"> => ({
+  [FEATURE]: "distributable",
+  install: withDistributable,
+});

@@ -21,7 +21,7 @@ April 2026; the field-report lives in
 - [`concepts/predicate-from-intent.md`](./concepts/predicate-from-intent.md) – LLM → validated `FactPredicate` pipeline; five-layer guard, provenance, hash semantics.
 - [`concepts/predicate-codegen.md`](./concepts/predicate-codegen.md) – one predicate, run on client AND server (SQL / Mongo / PostgREST).
 - [`concepts/describe-predicate.md`](./concepts/describe-predicate.md) – render any `FactPredicate` as English (`natural`) or algebra (`formal`); powers rules-diff prose + LLM round-trip prompts.
-- [`concepts/audit-ledger.md`](./concepts/audit-ledger.md) – tamper-evident, hash-chained, PII-redacting audit log; threat model + v2 promises.
+- [`concepts/audit-ledger.md`](./concepts/audit-ledger.md) – hash-chained, PII-redacting audit log that detects accidental mid-log corruption; threat model and what `verify()` does not detect.
 - [`concepts/doctor.md`](./concepts/doctor.md) – structural contradiction + owns/bind collision detection before assignment.
 
 ## API reference

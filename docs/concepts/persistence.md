@@ -125,6 +125,6 @@ otherwise `true` if `include` is undefined or `include.includes(key)`.
 - [Time-travel & snapshots](https://github.com/directive-run/directive/blob/main/docs/PLAN.md)
   – in-memory state history vs durable persistence.
 - [`createAuditLedger`](./audit-ledger.md) – durable, queryable,
-  tamper-evident *event* persistence (not a state-restore layer).
+  hash-chained *event* persistence (detects accidental corruption only) (not a state-restore layer).
 - [`loggingPlugin`](./logging.md) – pair with `onError` to capture
   persistence failures in your structured logs.

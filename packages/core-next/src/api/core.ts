@@ -30,6 +30,7 @@ import {
   type KernelOptions,
   createKernel,
 } from "../kernel.js";
+import type { DefinitionMeta } from "../types/meta.js";
 import {
   type Allow,
   BLOCKED_PROPS,
@@ -307,6 +308,11 @@ export interface SystemContext {
   end_?: () => void;
   /** L10: tells meta.subscribe's listeners (set by withMeta). */
   metaChanged_?: () => void;
+  /**
+   * B6-2: freezes a definition's meta as it registers (set by withMeta);
+   * without the meta feature, no meta is frozen (F7).
+   */
+  freeze_?: (meta: DefinitionMeta) => DefinitionMeta | undefined;
   /** L11: the data-form slot (FormOf), filled by withPredicates. */
   form_?: FormOf;
   /** L11: a data form as its function, made at its first call (the seam). */
@@ -526,6 +532,13 @@ const messageOf = (error: unknown): string =>
 
 /** A promise that settles after one microtask. */
 const tick = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+/**
+ * Counts derivation reads from a tracked frame outside the reading system's
+ * graph, so `compute` sees whether its body made one. Module-wide, as the
+ * tracker is: the read happens in the other system.
+ */
+let crossed = 0;
+type Linker = { track_(node: ReactiveNode): void };
 
 /**
  * A system on its own kernel (a new one per system; `kernel` options can
@@ -877,8 +890,13 @@ export function createSystemCore<const M extends ModuleSchema>(
               emit("derivation.invalidate", { id: d.id_ });
             }
             pending.add(d.id_);
-            // Wakes an effect that read this derivation (and maybe no fact).
-            changedKeys.add(DERIVATION_DEP_PREFIX + d.id_);
+            // Wakes an effect that read this derivation (and maybe no fact),
+            // when one watches it here, as 1.35's drain reports only the
+            // observed (derivations.ts collectInvalidated). A reader here of
+            // another system's derivation of this name does not watch it.
+            if (watched.has(d.id_)) {
+              changedKeys.add(DERIVATION_DEP_PREFIX + d.id_);
+            }
             // A replaced root's readers are walked one by one after it, in
             // order (1.35's invalidateReplacedDefinition), by `keys`.
             for (let s = node === root ? null : node.subs; s; s = s.nextSub) {
@@ -964,9 +982,21 @@ export function createSystemCore<const M extends ModuleSchema>(
       closures = new Map();
     }
     try {
+      const before = crossed;
       const { value, deps } = withTracking(tracker, () =>
         deriveDefs[d.id_]!(facts, derive),
       );
+      // It read another system's derivation: as in 1.35, whose dependency is
+      // the name, it now also depends on this system's derivation of any name
+      // it read there (derivations.ts:357), linked without running it.
+      if (before !== crossed) {
+        for (const key of deps) {
+          const own =
+            key[0] === DERIVATION_DEP_PREFIX && derivations.get(key.slice(1));
+          // track_ is the graph's private link step (no run).
+          own && (graph as unknown as Linker).track_(own.node_);
+        }
+      }
       d.live_ = true;
       d.stale_ = false;
       const old = d.deps_;
@@ -1108,6 +1138,12 @@ export function createSystemCore<const M extends ModuleSchema>(
       throw new Error(`[Directive] Unknown derivation: ${id}`);
     }
     tracker.deps?.add(DERIVATION_DEP_PREFIX + id);
+    // 1.35's observer read (derivations.ts:783–785): a constraint, an
+    // effect or another system's derivation reading it here watches it.
+    if (tracker.deps && !graph.active) {
+      watched.add(id);
+      crossed++;
+    }
     if (d.node_.flags & F.Running) {
       // 1.35's text (derivations.ts:514–517), not the graph's.
       throw new Error(
@@ -1808,9 +1844,12 @@ export function createSystemCore<const M extends ModuleSchema>(
       () => Object.keys(eventDefs),
       // As 1.35 (system.ts:1190): any name that is not blocked reads as a
       // dispatcher, and an unknown one's dispatch is the unknown-event
-      // warning and nothing else.
+      // warning and nothing else. `then` reads as undefined, silently: the
+      // view is not a thenable, so `await system.events` resolves to the
+      // view. An event literally named "then" still dispatches through
+      // system.dispatch({ type: "then" }).
       (name) =>
-        typeof name !== "string" || BLOCKED_PROPS.has(name)
+        typeof name !== "string" || BLOCKED_PROPS.has(name) || name === "then"
           ? undefined
           : (payload?: Record<string, unknown>) =>
               system.dispatch({ type: name, ...payload }),

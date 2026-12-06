@@ -18,6 +18,7 @@ vi.mock("#is-development", () => ({ default: false }));
 
 const { createModule } = await import("../api/core.js");
 const { FEATURE_MISSING, featureMissing } = await import("../api/missing.js");
+const { distributable } = await import("../api/distributable.js");
 const { t } = await import("../api/schema-builders.js");
 const { createSystem } = await import("../api/system.js");
 
@@ -74,8 +75,8 @@ describe.each(["single", "namespaced"])("production, %s system", (form) => {
     system.destroy();
   });
 
-  it("no member is left unbuilt: L12a built the distributable snapshot calls", () => {
-    const system = build();
+  it("no member is left unbuilt: L12a built the distributable snapshot calls (an import since B6-1)", () => {
+    const system = build({ distributable: distributable() });
     // L10b built registerModule and unregisterModule.
     expect(typeof system.getDistributableSnapshot()).toBe("object");
     expect(typeof system.watchDistributableSnapshot({}, () => {})).toBe(
@@ -87,30 +88,38 @@ describe.each(["single", "namespaced"])("production, %s system", (form) => {
 
 describe("production stub exports", () => {
   it("featureMissing throws E_FEATURE_MISSING with the code and the name, no development text", () => {
-    // /testing is built (L13a); the other L13 entries' stubs still call this.
-    for (const [name, layer] of [
-      ["createWorkerClient", 13],
-      ["analyzeReduxSlice", 13],
-    ] as const) {
-      const error = thrown(() => featureMissing(name, layer));
-      expect(error).toMatchObject({
-        code: FEATURE_MISSING,
-        feature: name,
-        layer,
-      });
+    // B6: the error for an unconfigured feature slot (F16).
+    for (const name of ["inspect", "distributable"]) {
+      const error = thrown(() => featureMissing(name, "a helper"));
+      expect(error).toMatchObject({ code: FEATURE_MISSING, feature: name });
       expect(error.message).toBe(`[Directive] ${FEATURE_MISSING} ${name}`);
-      expect(error.message).not.toContain("2.0.0-alpha");
+      expect(error.message).not.toContain("@directive-run/core");
     }
   });
 });
 
 describe("production plugins: [undefined]", () => {
-  it("throws 1.35's TypeError, reading 'name'", () => {
-    const error = thrown(() =>
-      createSystem({ module: mod(), plugins: [undefined] } as any),
-    );
+  it("as in 1.35, a lone one builds, and start() throws the TypeError reading 'name'", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const system = createSystem({ module: mod(), plugins: [undefined] } as any);
+    const error = thrown(() => system.start());
     expect(error).toBeInstanceOf(TypeError);
     expect(error.message).toContain("reading 'name'");
     expect(error.code).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors.mock.calls.map((call) => call[0])).toContain(
+      "[Directive] Plugin emitInit failure",
+    );
+  });
+
+  it("before another plugin, it throws that TypeError at createSystem, as 1.35 does", () => {
+    const error = thrown(() =>
+      createSystem({
+        module: mod(),
+        plugins: [undefined, { name: "real" }],
+      } as any),
+    );
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error.message).toContain("reading 'name'");
   });
 });

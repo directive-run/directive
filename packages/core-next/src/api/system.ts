@@ -6,6 +6,7 @@
  */
 
 import isDevelopment from "#is-development";
+import type { FeaturesOf } from "../types/features.js";
 import type {
   CreateSystemOptionsNamed,
   CreateSystemOptionsSingle,
@@ -22,15 +23,12 @@ import {
   createSystemCore,
 } from "./core.js";
 import { withDefaults } from "./defaults.js";
-import { withDistributable } from "./distributable.js";
 import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
+import { slotListPart, slotPart, slotsPart } from "./feature.js";
 import { withHistory } from "./history.js";
-import { withInspect } from "./inspect.js";
-import { withMeta } from "./meta.js";
 import { createNamespacedSystem } from "./namespaced.js";
-import { withObserve } from "./observe.js";
 import { withPlugins } from "./plugins.js";
 import { withPredicates } from "./predicate.js";
 import { withReconcile } from "./reconcile.js";
@@ -49,12 +47,18 @@ export type { ErrorSource };
  * copied from 1.35): `{ module }` gives a SingleModuleSystem, `{ modules }` a
  * NamespacedSystem (`system.facts.auth.token`).
  */
-export function createSystem<S extends ModuleSchema135>(
-  options: CreateSystemOptionsSingle<S>,
-): SingleModuleSystem<S>;
-export function createSystem<const Modules extends ModulesMap>(
-  options: CreateSystemOptionsNamed<Modules>,
-): NamespacedSystem<Modules>;
+export function createSystem<
+  S extends ModuleSchema135,
+  const O extends object = object,
+>(
+  options: CreateSystemOptionsSingle<S> & O,
+): SingleModuleSystem<S, FeaturesOf<O>>;
+export function createSystem<
+  const Modules extends ModulesMap,
+  const O extends object = object,
+>(
+  options: CreateSystemOptionsNamed<Modules> & O,
+): NamespacedSystem<Modules, FeaturesOf<O>>;
 /**
  * @internal The implementation, on core-next's own types (api/types.ts).
  * `O` erases to `any` and `object` is a supertype of both overloads' returns,
@@ -74,19 +78,28 @@ export function createSystem<
   const history = options.zeroConfig
     ? (options.history ?? isDevelopment)
     : options.history;
+  // B6: the feature slots this system is built with (feature.ts).
+  const slots = new Set<string>();
+  const slot = (name: string) =>
+    slotPart(options as Record<string, unknown>, name, slots);
   const parts: SystemPart[] = [
+    // B6: the slot list, before any part a plugin's onInit can see (B1).
+    slotListPart(slots),
     // L11: first, so the parts after it read its hooks at registration.
     withPredicates,
-    // L9a: every 1.35 system has `meta`; it freezes the definitions' meta.
-    withMeta,
+    // B6-2: `meta: meta()` from "@directive-run/core/meta" (F7); it freezes
+    // the definitions' meta, so without it they are not frozen.
+    slot("meta"),
     withEffects,
     // L7a: a resolver's `batch:` option needs no import (A1); before the
     // resolvers, which take its window from the context.
     withBatch,
     // L2: constraints -> requirements -> resolvers.
     withReconcile,
-    withInspect,
-    withObserve,
+    // B6-1: `inspect: inspect()` from "@directive-run/core/inspect" (F5).
+    slot("inspect"),
+    // B6-2: `observe: observe()` from "@directive-run/core/observe" (F6).
+    slot("observe"),
     // L5: in the alpha a module's `sources:` key needs no import (A1).
     withSources,
     // L6: restore() is on every 1.35 system, with no import (B6).
@@ -98,14 +111,16 @@ export function createSystem<
     // L10a: register, assign, unregister and call on the four kinds; every
     // 1.35 system has them.
     withDynamic,
-    // L12a: getDistributableSnapshot and watchDistributableSnapshot; every
-    // 1.35 system has them (A1, O1).
-    withDistributable,
+    // B6-1: `distributable: distributable()` from
+    // "@directive-run/core/distributable" (F10).
+    slot("distributable"),
     // Its onInit pass starts once the system is complete.
     withPlugins(options.plugins),
     // L9b: after the plugins, so `onTraceComplete` follows the hook that
     // settled the run. Off, it subscribes to nothing.
     withTrace(options.trace as never),
+    // Last: an empty slot's members throw featureMissing (the getter table).
+    slotsPart(slots),
   ];
   if (isDevelopment) {
     // Writes are checked in development only, so production drops the part.

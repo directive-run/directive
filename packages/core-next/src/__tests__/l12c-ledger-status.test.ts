@@ -8,10 +8,10 @@
 import { describe, expect, it } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
-import { createSystem } from "../api/system.js";
 import * as root from "../index.js";
 import { createAuditLedger, memorySink } from "../plugins/index.js";
 import type { AuditEntry } from "../types/audit-ledger.js";
+import { createSystem } from "./with-features.js";
 
 function makeModule() {
   return createModule("cart", {

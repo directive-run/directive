@@ -34,6 +34,27 @@
  *    added, no layer changed, `$comment` unchanged. The guard does not check
  *    that core-next really ships a removed name; the surface gate does (a
  *    missing 1.35 name that is not listed fails at any layer).
+ *    A third exception: the named stacked feature steps of the 2.0 beta (RFC
+ *    B5). Jason, 2026-12-05: "Stack and merge together (Recommended)". The
+ *    option he chose read: "The records PR targets #461's branch and is
+ *    reviewed separately with the oracle-change label. It merges into that
+ *    branch, then #461 merges to main carrying both, with the label. This is
+ *    a named one-off exception to the rule, used once per feature step that
+ *    adds names." Jason, 2026-12-06, on how those PRs land past this rule:
+ *    "Build the exception (Recommended)" (option text: "Add a fixed list of
+ *    the stacked PRs to the guard: number + branch + base main. It's read
+ *    only from main, so a PR can't add itself, and it lifts only the
+ *    engine-plus-harness rule. The label, ratchet and signed-divergence
+ *    checks still apply. A Fable reviewer mutation-tests it before it merges
+ *    as its own labelled PR."). The list is contracts/stacked-steps.json,
+ *    read from the guard's own checkout (the base), never the head. Rule 3
+ *    is lifted only for a PR whose number and head branch match one entry
+ *    and whose base is main. Rule 2's label, the ratchet, the signed check
+ *    on any divergences.json change and the removal check on any
+ *    next-unshipped.json change still apply, and a listed step may not
+ *    change stacked-steps.json itself (the list changes in its own PR). A
+ *    missing, unreadable or malformed list gives no exception: it fails
+ *    closed.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -47,6 +68,32 @@ export const LABEL = "oracle-change";
 const PREFIX = "packages/conformance/";
 export const DIVERGENCES_FILE = "diff/divergences.json";
 export const UNSHIPPED_FILE = "contracts/next-unshipped.json";
+export const STACKED_FILE = "contracts/stacked-steps.json";
+
+/** The pull request being judged, from the event: number and branch names. */
+export interface PullRequestRef {
+  number: number;
+  head: string;
+  base: string;
+}
+
+/**
+ * The PR and the text of stacked-steps.json from the guard's own checkout
+ * (null: absent there). Never the head's copy.
+ */
+export interface StackedInput {
+  pr: PullRequestRef;
+  steps: string | null;
+}
+
+/** stacked-steps.json as the guard's checkout (the base) has it, or null. */
+export function readStackedSteps(conformanceRoot: string): string | null {
+  try {
+    return readFileSync(join(conformanceRoot, STACKED_FILE), "utf8");
+  } catch {
+    return null;
+  }
+}
 
 interface Rules {
   rules: Record<
@@ -171,7 +218,8 @@ function isConformanceHarness(path: string): boolean {
  * Pull-request rules over the changed paths (repo-relative), the labels, and
  * the text at the base and head of pnpm-lock.yaml, v2-passing.json,
  * diff/divergences.json and contracts/next-unshipped.json when the PR changes
- * them (null: absent at that end).
+ * them (null: absent at that end), and, for rule 3's stacked-step exception,
+ * the PR's number and branches with stacked-steps.json from the base.
  */
 export function checkPullRequest(
   changedFiles: string[],
@@ -180,6 +228,7 @@ export function checkPullRequest(
   ratchet?: { base: string | null; head: string },
   divergences?: { base: string | null; head: string | null },
   unshipped?: { base: string | null; head: string | null },
+  stacked?: StackedInput,
 ): string[] {
   const failures: string[] = [];
   // The v2 ratchet only grows: a removal needs a reason and the label.
@@ -208,7 +257,16 @@ export function checkPullRequest(
     f.startsWith("packages/core-next/"),
   );
   if (engine.length > 0 && conformance.length > 0) {
-    failures.push(...checkEngineHarness(conformance, divergences, unshipped));
+    const step = stackedStep(stacked);
+    if (step.listed) {
+      failures.push(...checkStackedStep(conformance, divergences, unshipped));
+    } else {
+      const rule3 = checkEngineHarness(conformance, divergences, unshipped);
+      failures.push(...rule3);
+      if (rule3.length > 0 && step.why) {
+        failures.push(step.why);
+      }
+    }
   }
 
   const harness = [...conformance, ...changedFiles.filter(isOutsideHarness)];
@@ -264,6 +322,114 @@ function checkEngineHarness(
   return [
     ...(hasSigned ? checkSignedDivergences(divergences) : []),
     ...(hasUnshipped ? checkUnshippedRemoval(unshipped) : []),
+  ];
+}
+
+/** The listed steps, or why the guard cannot trust the text. */
+function stackedEntries(
+  text: string | null,
+): Array<{ pr: number; head: string }> | string {
+  if (text === null) {
+    return `${STACKED_FILE} is missing from the base`;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return `${STACKED_FILE} is not valid JSON at the base`;
+  }
+  const steps = (parsed as { steps?: unknown } | null)?.steps;
+  if (
+    parsed === null ||
+    typeof parsed !== "object" ||
+    Array.isArray(parsed) ||
+    !Array.isArray(steps)
+  ) {
+    return `${STACKED_FILE} must be an object with a steps array at the base`;
+  }
+  const out: Array<{ pr: number; head: string }> = [];
+  for (const [i, raw] of steps.entries()) {
+    const s = (raw ?? {}) as Record<string, unknown>;
+    if (
+      typeof s.pr !== "number" ||
+      !Number.isInteger(s.pr) ||
+      s.pr <= 0 ||
+      typeof s.head !== "string" ||
+      s.head === "" ||
+      typeof s.approved !== "string" ||
+      s.approved.trim() === ""
+    ) {
+      return `${STACKED_FILE} step ${i} needs a pr number, a head branch and the owner's approval at the base`;
+    }
+    if (out.some((o) => o.pr === s.pr)) {
+      return `${STACKED_FILE} lists #${s.pr} twice at the base`;
+    }
+    out.push({ pr: s.pr, head: s.head });
+  }
+
+  return out;
+}
+
+/**
+ * Whether the PR is a listed stacked step: its number and head branch match
+ * one entry of stacked-steps.json as the base has it, and its base is main.
+ * `why` says why a PR that may have wanted the exception did not get it.
+ */
+function stackedStep(stacked?: StackedInput): {
+  listed: boolean;
+  why?: string;
+} {
+  if (!stacked) {
+    return { listed: false };
+  }
+  const steps = stackedEntries(stacked.steps);
+  const none = "so no stacked-step exception applies";
+  if (typeof steps === "string") {
+    return { listed: false, why: `${steps}; ${none}` };
+  }
+  const { number, head, base } = stacked.pr;
+  const entry = steps.find((s) => s.pr === number);
+  if (!entry) {
+    return { listed: false };
+  }
+  if (entry.head !== head) {
+    return {
+      listed: false,
+      why: `${STACKED_FILE} lists #${number} for branch ${entry.head}, but its head is ${head}; ${none}`,
+    };
+  }
+  if (base !== "main") {
+    return {
+      listed: false,
+      why: `#${number} is a listed stacked step but targets ${base}, not main; ${none}`,
+    };
+  }
+
+  return { listed: true };
+}
+
+/**
+ * A listed stacked step (Jason, 2026-12-06): rule 3's path rule is lifted,
+ * but a changed divergences.json is still checked for signatures, a changed
+ * next-unshipped.json for pure removal, and the list itself may not change.
+ */
+function checkStackedStep(
+  conformance: string[],
+  divergences?: { base: string | null; head: string | null },
+  unshipped?: { base: string | null; head: string | null },
+): string[] {
+  return [
+    ...(conformance.includes(`${PREFIX}${STACKED_FILE}`)
+      ? [
+          `a stacked step may not change ${STACKED_FILE}; the list changes only in its own PR into main`,
+        ]
+      : []),
+    ...(conformance.includes(`${PREFIX}${DIVERGENCES_FILE}`)
+      ? checkSignedDivergences(divergences)
+      : []),
+    ...(conformance.includes(`${PREFIX}${UNSHIPPED_FILE}`)
+      ? checkUnshippedRemoval(unshipped)
+      : []),
   ];
 }
 

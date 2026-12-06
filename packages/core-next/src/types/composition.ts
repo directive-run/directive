@@ -23,6 +23,7 @@
 
 import type { ErrorBoundaryConfig } from "./errors.js";
 import type { Facts } from "./facts.js";
+import type { FeatureName, FeatureOptions, Slot } from "./features.js";
 import type { ModuleDef } from "./module.js";
 import type { Plugin } from "./plugins.js";
 import type {
@@ -218,7 +219,8 @@ export type UnionEvents<Modules extends ModulesMap> = {
 /**
  * Options for createSystem with object modules (namespaced mode).
  */
-export interface CreateSystemOptionsNamed<Modules extends ModulesMap> {
+export interface CreateSystemOptionsNamed<Modules extends ModulesMap>
+  extends FeatureOptions {
   /** Modules as object = namespaced access */
   modules: Modules;
   /** Plugins to register */
@@ -278,7 +280,10 @@ export interface CreateSystemOptionsNamed<Modules extends ModulesMap> {
  * System interface for namespaced modules.
  * Facts and derivations are accessed via module namespaces.
  */
-export interface NamespacedSystem<Modules extends ModulesMap> {
+export interface NamespacedSystem<
+  Modules extends ModulesMap,
+  F extends FeatureName = FeatureName,
+> {
   /** System mode discriminator for type guards */
   readonly _mode: "namespaced";
   /** Namespaced facts accessor: system.facts.auth.token */
@@ -296,9 +301,13 @@ export interface NamespacedSystem<Modules extends ModulesMap> {
   /** Runtime control for resolvers (dynamic CRUD) */
   readonly resolvers: ResolversControl;
   /** O(1) metadata queries for constraints, resolvers, effects, derivations. */
-  readonly meta: MetaAccessor;
+  readonly meta: Slot<F, "meta", MetaAccessor>;
   /** Observe all lifecycle events as a typed stream. Returns an unsubscribe function. */
-  observe(observer: (event: ObservationEvent) => void): () => void;
+  readonly observe: Slot<
+    F,
+    "observe",
+    (observer: (event: ObservationEvent) => void) => () => void
+  >;
   /**
    * RFC 0010 — plugin authoring surface for emitting the
    * `"guardrail.blocked"` ObservationEvent. See `System.notify` for the
@@ -475,7 +484,7 @@ export interface NamespacedSystem<Modules extends ModulesMap> {
   ): Promise<void>;
 
   /** Inspect system state */
-  inspect(): SystemInspection;
+  readonly inspect: Slot<F, "inspect", () => SystemInspection>;
   /** Wait for system to settle (all resolvers complete) */
   settle(maxWait?: number): Promise<void>;
   /** Explain why a requirement exists */
@@ -539,9 +548,13 @@ export interface NamespacedSystem<Modules extends ModulesMap> {
    * await redis.setex(`entitlements:${userId}`, 3600, JSON.stringify(snapshot));
    * ```
    */
-  getDistributableSnapshot<T = Record<string, unknown>>(
-    options?: DistributableSnapshotOptions,
-  ): DistributableSnapshot<T>;
+  readonly getDistributableSnapshot: Slot<
+    F,
+    "distributable",
+    <T = Record<string, unknown>>(
+      options?: DistributableSnapshotOptions,
+    ) => DistributableSnapshot<T>
+  >;
 
   /**
    * Watch for changes to distributable snapshot derivations.
@@ -559,10 +572,14 @@ export interface NamespacedSystem<Modules extends ModulesMap> {
    * );
    * ```
    */
-  watchDistributableSnapshot<T = Record<string, unknown>>(
-    options: DistributableSnapshotOptions,
-    callback: (snapshot: DistributableSnapshot<T>) => void,
-  ): () => void;
+  readonly watchDistributableSnapshot: Slot<
+    F,
+    "distributable",
+    <T = Record<string, unknown>>(
+      options: DistributableSnapshotOptions,
+      callback: (snapshot: DistributableSnapshot<T>) => void,
+    ) => () => void
+  >;
 }
 
 /**
@@ -680,7 +697,8 @@ type MergeRequirementsWithPrefix<Modules extends ModulesMap> = {
 /**
  * Options for createSystem with a single module (no namespacing).
  */
-export interface CreateSystemOptionsSingle<S extends ModuleSchema> {
+export interface CreateSystemOptionsSingle<S extends ModuleSchema>
+  extends FeatureOptions {
   /** Single module = direct access (use `modules` for multiple) */
   module: ModuleDef<S>;
   /** Plugins to register */
@@ -712,7 +730,10 @@ export interface CreateSystemOptionsSingle<S extends ModuleSchema> {
  * System interface for a single module (no namespace).
  * Facts, derivations, and events are accessed directly.
  */
-export interface SingleModuleSystem<S extends ModuleSchema> {
+export interface SingleModuleSystem<
+  S extends ModuleSchema,
+  F extends FeatureName = FeatureName,
+> {
   /** System mode discriminator for type guards */
   readonly _mode: "single";
   /** Direct facts accessor: system.facts.count */
@@ -730,9 +751,13 @@ export interface SingleModuleSystem<S extends ModuleSchema> {
   /** Runtime control for resolvers (register/assign/unregister/call) */
   readonly resolvers: ResolversControl<S>;
   /** O(1) metadata queries for constraints, resolvers, effects, derivations. */
-  readonly meta: MetaAccessor;
+  readonly meta: Slot<F, "meta", MetaAccessor>;
   /** Observe all lifecycle events as a typed stream. Returns an unsubscribe function. */
-  observe(observer: (event: ObservationEvent) => void): () => void;
+  readonly observe: Slot<
+    F,
+    "observe",
+    (observer: (event: ObservationEvent) => void) => () => void
+  >;
   /**
    * RFC 0010 — plugin authoring surface for emitting the
    * `"guardrail.blocked"` ObservationEvent. See `System.notify` for the
@@ -857,7 +882,7 @@ export interface SingleModuleSystem<S extends ModuleSchema> {
   ): Promise<void>;
 
   /** Inspect system state */
-  inspect(): SystemInspection;
+  readonly inspect: Slot<F, "inspect", () => SystemInspection>;
   /** Wait for system to settle (all resolvers complete) */
   settle(maxWait?: number): Promise<void>;
   /** Explain why a requirement exists */
@@ -906,9 +931,13 @@ export interface SingleModuleSystem<S extends ModuleSchema> {
    * await redis.setex(`entitlements:${userId}`, 3600, JSON.stringify(snapshot));
    * ```
    */
-  getDistributableSnapshot<T = Record<string, unknown>>(
-    options?: DistributableSnapshotOptions,
-  ): DistributableSnapshot<T>;
+  readonly getDistributableSnapshot: Slot<
+    F,
+    "distributable",
+    <T = Record<string, unknown>>(
+      options?: DistributableSnapshotOptions,
+    ) => DistributableSnapshot<T>
+  >;
 
   /**
    * Watch for changes to distributable snapshot derivations.
@@ -925,10 +954,14 @@ export interface SingleModuleSystem<S extends ModuleSchema> {
    * );
    * ```
    */
-  watchDistributableSnapshot<T = Record<string, unknown>>(
-    options: DistributableSnapshotOptions,
-    callback: (snapshot: DistributableSnapshot<T>) => void,
-  ): () => void;
+  readonly watchDistributableSnapshot: Slot<
+    F,
+    "distributable",
+    <T = Record<string, unknown>>(
+      options: DistributableSnapshotOptions,
+      callback: (snapshot: DistributableSnapshot<T>) => void,
+    ) => () => void
+  >;
 }
 
 /**
