@@ -105,12 +105,27 @@ describe("production stub exports", () => {
 });
 
 describe("production plugins: [undefined]", () => {
-  it("throws 1.35's TypeError, reading 'name'", () => {
-    const error = thrown(() =>
-      createSystem({ module: mod(), plugins: [undefined] } as any),
-    );
+  it("as in 1.35, a lone one builds, and start() throws the TypeError reading 'name'", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const system = createSystem({ module: mod(), plugins: [undefined] } as any);
+    const error = thrown(() => system.start());
     expect(error).toBeInstanceOf(TypeError);
     expect(error.message).toContain("reading 'name'");
     expect(error.code).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors.mock.calls.map((call) => call[0])).toContain(
+      "[Directive] Plugin emitInit failure",
+    );
+  });
+
+  it("before another plugin, it throws that TypeError at createSystem, as 1.35 does", () => {
+    const error = thrown(() =>
+      createSystem({
+        module: mod(),
+        plugins: [undefined, { name: "real" }],
+      } as any),
+    );
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error.message).toContain("reading 'name'");
   });
 });

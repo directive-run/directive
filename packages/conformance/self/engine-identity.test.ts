@@ -9,8 +9,8 @@
  * wraps core, fails here.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   engine,
@@ -20,6 +20,13 @@ import {
 } from "../helpers/engine.js";
 import { coreEntries, v2DistEntries, v2Entries } from "../lib/core-entries.js";
 import { checkV1Pin } from "../lib/v1-pin.js";
+import {
+  V2_SHIM_USERS,
+  V2_WRAPPED,
+  loadV2Features,
+  unwrapV2Features,
+  v2TargetFromEnv,
+} from "../lib/v2-features.js";
 
 const build = process.env.DIRECTIVE_BUILD as "development" | "production";
 const which = engine();
@@ -144,12 +151,74 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
       expect(Object.keys(viaSuite).sort()).toEqual(keys);
       expect(Object.keys(actual).sort()).toEqual(keys);
       for (const key of keys) {
-        expect(viaSuite[key], key).toBe(atFile[key]);
-        expect(actual[key], key).toBe(atFile[key]);
+        // The only allowed wrappers (RFC Q7, temporary): on v2, the exports
+        // lib/v2-features.ts V2_WRAPPED names, made there around core-next's.
+        const shimmed =
+          which === "v2" &&
+          V2_WRAPPED.some((w) => w.specifier === specifier && w.name === key) &&
+          viaSuite[key] !== atFile[key];
+        if (shimmed) {
+          expect(unwrapV2Features(viaSuite[key]), key).toBe(atFile[key]);
+          expect(actual[key], key).toBe(viaSuite[key]);
+        } else {
+          expect(viaSuite[key], key).toBe(atFile[key]);
+          expect(actual[key], key).toBe(atFile[key]);
+        }
         expect(vi.isMockFunction(viaSuite[key]), key).toBe(false);
       }
     });
   }
+
+  // Temporary (RFC Q7): delete with lib/v2-features.ts before the beta tag.
+  it("wraps only on v2, only through the RFC Q7 shim", async () => {
+    const features =
+      which === "v2" ? await loadV2Features(v2TargetFromEnv()) : [];
+    for (const w of V2_WRAPPED) {
+      const file = files.get(w.specifier) as string;
+      const mod = (await import(/* @vite-ignore */ w.specifier)) as Module;
+      const wrapped = unwrapV2Features(mod[w.name]) !== undefined;
+      // On v2, wrapped exactly when the engine provides a feature (and has
+      // built the entry): a pass-through before the feature seam, never a
+      // silent no-op after it. Never on v1 or local.
+      expect(wrapped, w.specifier).toBe(
+        which === "v2" && !file.endsWith("/unbuilt.ts") && features.length > 0,
+      );
+    }
+    // Only the listed files import the shim, and only its alias module
+    // imports core-next's root under the shim's alias.
+    const users: string[] = [];
+    const aliasUsers = new Map<string, string[]>();
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (name === "node_modules" || name.startsWith(".")) {
+          continue;
+        }
+        if (statSync(full).isDirectory()) {
+          walk(full);
+        } else if (/\.(ts|mts|js|mjs)$/.test(name)) {
+          const text = readFileSync(full, "utf8");
+          const rel = relative(root, full).split(sep).join("/");
+          if (/from\s+["'][^"']*\/v2-features\.js["']/.test(text)) {
+            users.push(rel);
+          }
+          for (const w of V2_WRAPPED) {
+            if (text.includes(`from "${w.alias}"`)) {
+              aliasUsers.set(w.alias, [
+                ...(aliasUsers.get(w.alias) ?? []),
+                rel,
+              ]);
+            }
+          }
+        }
+      }
+    };
+    walk(root);
+    expect(users.sort()).toEqual([...V2_SHIM_USERS].sort());
+    for (const w of V2_WRAPPED) {
+      expect(aliasUsers.get(w.alias), w.alias).toEqual([w.module]);
+    }
+  });
 
   it("is not the other engine", async () => {
     const core = await vi.importActual<Module>("@directive-run/core");

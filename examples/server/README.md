@@ -6,7 +6,7 @@ An Express API demonstrating Directive's server-side features.
 
 - **Distributable Snapshots** &ndash; Export system state with TTL and in-memory caching
 - **Signed Snapshots** &ndash; HMAC-SHA256 signing and tamper-proof verification
-- **Audit Trail** &ndash; Hash-chained, tamper-evident logging with PII masking
+- **Audit Trail** &ndash; Hash-chained logging with PII masking (detects accidental corruption, not tampering by someone with write access)
 - **GDPR/CCPA Compliance** &ndash; Data export, right to erasure, consent tracking
 
 ## Running
