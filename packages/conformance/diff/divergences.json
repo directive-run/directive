@@ -52000,6 +52000,48 @@
     "date": "2026-11-27"
   },
   {
+    "id": "l13-u16-root-FEATURE-added-extra",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "root FEATURE",
+    "engine": "v2",
+    "step": 0,
+    "op": "extra",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["root FEATURE", "symbol", []]
+        }
+      }
+    ],
+    "reason": "One of the B6-0 feature-seam exports (RFC B5 rows F15/F16, /Users/jasonwcomes/dev/directive-notes/betaB/rfc-feature-imports.md; contracts/api-changes.json: kind \"add\", export \". FEATURE\", engine \"next\", signed Jason Comes 2026-12-05): `FEATURE` is the unique symbol that brands a feature object (the key of `Feature`'s name property), a symbol on 2.0. 1.35 does not export it, so the root of `@directive-run/core` has one more name on 2.0. The surface scenario (the L13 RFC's U16) lists the root one record per name, so the addition is one record 2.0 has and 1.35 lacks; this entry names that record and no other. A different added name, a missing name or a changed kind is not covered. The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+    "approvedBy": "Jason Comes",
+    "date": "2026-12-05"
+  },
+  {
+    "id": "l13-u16-root-hasFeature-added-extra",
+    "scenario": "every export of the seven entries, by name and kind (U16)",
+    "stream": "external",
+    "kind": "root hasFeature",
+    "engine": "v2",
+    "step": 0,
+    "op": "extra",
+    "excuses": [
+      {
+        "count": 1,
+        "record": {
+          "k": "external",
+          "data": ["root hasFeature", "function", []]
+        }
+      }
+    ],
+    "reason": "One of the B6-0 feature-seam exports (RFC B5 rows F15/F16, /Users/jasonwcomes/dev/directive-notes/betaB/rfc-feature-imports.md; contracts/api-changes.json: kind \"add\", export \". hasFeature\", engine \"next\", signed Jason Comes 2026-12-05): `hasFeature(system, feature)` reports whether a system was created with a feature, a function on 2.0, so code can probe for one instead of reading a member that throws when the feature is not configured (RFC Q10). 1.35 does not export it, so the root of `@directive-run/core` has one more name on 2.0. The surface scenario (the L13 RFC's U16) lists the root one record per name, so the addition is one record 2.0 has and 1.35 lacks; this entry names that record and no other. A different added name, a missing name or a changed kind is not covered. The same approval covers this name in the contracts gate (contracts/api-surface-next.test.ts). Signed 2026-12-05 on the owner's instruction: he approved RFC B5 rows F15/F16 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" for these additions.",
+    "approvedBy": "Jason Comes",
+    "date": "2026-12-05"
+  },
+  {
     "id": "l13-as-testing-settle-with-fake-timers",
     "scenario": "settleWithFakeTimers while a batched resolver's handler runs (row (as) through /testing)",
     "stream": "external",

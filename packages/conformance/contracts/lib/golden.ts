@@ -30,6 +30,7 @@ import {
   layerIndex,
   layerOfFeature,
 } from "../../lib/layers.js";
+import { applyV2Features } from "../../lib/v2-features.js";
 
 /**
  * The artifacts' exact bytes, as an engine hands them to storage. Not `.json`,
@@ -108,10 +109,15 @@ export async function loadEngine(
     return entry.file;
   };
   const files = { core: file("."), plugins: file("./plugins") };
+  const core = await import(pathToFileURL(files.core).href);
 
   return {
     name: build === "production" ? `${name}:prod` : name,
-    core: await import(pathToFileURL(files.core).href),
+    // Temporary (RFC Q7): delete before the beta tag. On v2 every
+    // createSystem gets every feature the engine provides (lib/v2-features.ts).
+    core: name.startsWith("v2")
+      ? await applyV2Features(core, ".", name === "v2" ? "src" : build)
+      : core,
     plugins: await import(pathToFileURL(files.plugins).href),
     files,
     unbuilt: Object.entries(files)
