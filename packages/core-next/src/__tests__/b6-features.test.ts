@@ -73,6 +73,29 @@ describe("the feature seam", () => {
     full.destroy();
   });
 
+  it("a system carries no slots key: no own symbol, nothing in a spread (1.35 hydration-scope parity)", () => {
+    const bare = createSystem({ module: counter() });
+    const full = createSystem({
+      module: counter(),
+      inspect: inspect(),
+      distributable: distributable(),
+    });
+    for (const system of [bare, full]) {
+      // 1.35 systems have no own symbol keys, enumerable or not.
+      expect(Object.getOwnPropertySymbols(system)).toEqual([]);
+      const copy = { ...system };
+      expect(Object.getOwnPropertySymbols(copy)).toEqual([]);
+      // A bare spread is not the system: it has no slots of its own.
+      expect(hasFeature(copy, "inspect")).toBe(false);
+      expect(JSON.stringify(Object.keys(copy))).not.toContain("slots");
+    }
+    expect(hasFeature(full, "inspect")).toBe(true);
+    expect(hasFeature(full, distributable)).toBe(true);
+    expect(hasFeature(bare, "inspect")).toBe(false);
+    bare.destroy();
+    full.destroy();
+  });
+
   it("a value in the wrong slot is an error at createSystem", () => {
     expect(() =>
       createSystem({ module: counter(), inspect: distributable() as never }),
