@@ -7,7 +7,8 @@
  * on v2 only (the `conformance:v2*` projects, the diff harness's v2 engine,
  * the v2 golden engines) every `createSystem` gets every feature the engine
  * provides, as if the app had imported them all. v1 and local never come
- * here.
+ * here. History is translated instead (V2_TRANSLATED), since 1.35 has it off
+ * unless asked for.
  *
  * Safe before the engine has features: with no `FEATURE` export on the root
  * or no feature entry on disk, `withV2Features` hands back the engine's own
@@ -26,15 +27,51 @@ import { nextPackageDir, runtimeTarget } from "./core-entries.js";
 /**
  * Each feature core-next offers as an opt-in import. The slot name is the
  * `createSystem` option key, the subpath (`./<slot>`, `src/<slot>.ts`) and
- * the factory's export name. Later slices add their slot here: history,
- * trace, batch, sources, predicates, dynamic.
+ * the factory's export name. Later slices add their slot here: trace,
+ * batch, sources, predicates, dynamic.
  */
 export const V2_FEATURES: readonly string[] = [
   "inspect",
   "distributable",
   "observe",
   "meta",
+  "history",
 ];
+
+/**
+ * The slots translated from 1.35's option rather than added, because adding
+ * one turns the part on (B6-3, RFC B5 rows F1-F3): `history: true` or a
+ * config becomes `history(config)`, `zeroConfig` with `history:` absent,
+ * undefined or null becomes `history()` in development (1.35's
+ * `history ?? isDev`, F3), and anything else (absent, false, null, a
+ * `history()` value) is passed as given. The
+ * same rule as the engine's own test shims (scripts/v2-test-features).
+ */
+export const V2_TRANSLATED: ReadonlySet<string> = new Set(["history"]);
+
+/** core-next's feature brand (api/feature.ts `FEATURE`). */
+const FEATURE = Symbol.for("directive.feature");
+
+/** The development build, as the running vitest project names it. */
+const isDevelopmentBuild = () =>
+  process.env.DIRECTIVE_BUILD !== "production" &&
+  process.env.NODE_ENV !== "production";
+
+/** 1.35's `history:` value for `options` as core-next's feature. */
+function translateHistory(
+  options: Record<string, unknown>,
+  factory: Factory,
+): unknown {
+  const h = options.history;
+  if (h === true || (h !== null && typeof h === "object" && !(FEATURE in h))) {
+    return factory(h === true ? {} : h);
+  }
+
+  // 1.35: `history ?? isDev` under zeroConfig, so null counts as unset.
+  return h == null && options.zeroConfig && isDevelopmentBuild()
+    ? factory()
+    : h;
+}
 
 /**
  * The exports the shim wraps, by entry: each takes the system's options
@@ -119,7 +156,7 @@ export function v2FeatureFile(
   return file && existsSync(file) ? file : undefined;
 }
 
-type Factory = () => unknown;
+type Factory = (options?: unknown) => unknown;
 export type V2Features = [slot: string, factory: Factory][];
 
 /**
@@ -161,7 +198,8 @@ const WRAPPED = new WeakMap<object, unknown>();
 
 /**
  * `root.createSystem` with every feature in `features` filled in where the
- * options leave the slot empty; `root.createSystem` itself when there are none.
+ * options leave the slot empty (a V2_TRANSLATED slot is translated instead);
+ * `root.createSystem` itself when there are none.
  */
 export function withV2Features<F extends (...args: any[]) => any>(
   createSystem: F,
@@ -182,7 +220,9 @@ export function withV2Features<F extends (...args: any[]) => any>(
         Object.getOwnPropertyDescriptors(options),
       ) as Record<string, unknown>;
       for (const [slot, factory] of features) {
-        if (copy[slot] == null) {
+        if (V2_TRANSLATED.has(slot)) {
+          copy[slot] = translateHistory(copy, factory);
+        } else if (copy[slot] == null) {
           copy[slot] = factory();
         }
       }
