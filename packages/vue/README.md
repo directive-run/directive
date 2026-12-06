@@ -122,7 +122,7 @@ const label = useSelector(system, (state) => {
 ## Documentation
 
 - [Vue Adapter Guide](https://directive.run/docs/adapters/vue)
-- [API Reference](https://directive.run/docs/api)
+- [API Reference](https://directive.run/docs/api/core)
 
 ## License
 
