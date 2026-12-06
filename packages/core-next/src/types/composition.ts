@@ -326,7 +326,11 @@ export interface NamespacedSystem<
     ): void;
   };
   /** Per-run trace entries (null if trace is not enabled) */
-  readonly trace: TraceEntry[] | null;
+  /**
+   * Per-run trace entries: with `trace()` from "@directive-run/core/trace"
+   * (F4).
+   */
+  readonly trace: Slot<F, "trace", TraceEntry[]>;
 
   /** Initialize facts and derivations without starting reconciliation. Safe for SSR. */
   initialize(): void;
@@ -786,7 +790,11 @@ export interface SingleModuleSystem<
     ): void;
   };
   /** Per-run trace entries (null if trace is not enabled) */
-  readonly trace: TraceEntry[] | null;
+  /**
+   * Per-run trace entries: with `trace()` from "@directive-run/core/trace"
+   * (F4).
+   */
+  readonly trace: Slot<F, "trace", TraceEntry[]>;
 
   /** Initialize facts and derivations without starting reconciliation. Safe for SSR. */
   initialize(): void;

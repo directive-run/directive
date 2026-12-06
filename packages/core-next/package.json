@@ -232,6 +232,24 @@
         "types": "./dist/history.d.ts",
         "default": "./dist/history.js"
       }
+    },
+    "./trace": {
+      "development": {
+        "import": "./dist/development/trace.js",
+        "require": "./dist/development/trace.cjs"
+      },
+      "production": {
+        "import": "./dist/production/trace.js",
+        "require": "./dist/production/trace.cjs"
+      },
+      "require": {
+        "types": "./dist/trace.d.cts",
+        "default": "./dist/trace.cjs"
+      },
+      "import": {
+        "types": "./dist/trace.d.ts",
+        "default": "./dist/trace.js"
+      }
     }
   },
   "files": ["dist"],

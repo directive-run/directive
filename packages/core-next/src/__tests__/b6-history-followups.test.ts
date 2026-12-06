@@ -19,6 +19,7 @@ import { history } from "../history.js";
 import { hasFeature } from "../index.js";
 import { meta } from "../meta.js";
 import { observe } from "../observe.js";
+import { trace } from "../trace.js";
 import { createSystemWithStatus } from "../utils/system-with-status.js";
 
 // Every system createSystem builds, so a test can reach the worker's own.
@@ -111,16 +112,16 @@ describe("createSystemWithStatus passes feature options through", () => {
       inspect: inspect(),
       observe: observe(),
       distributable: distributable(),
-      trace: true,
+      trace: trace(),
     });
-    for (const feature of [meta, inspect, observe, distributable]) {
+    for (const feature of [meta, inspect, observe, distributable, trace]) {
       expect(hasFeature(system, feature)).toBe(true);
     }
     expect(built.at(-1)).toBe(system);
     expect(typeof system.inspect().unmet).not.toBe("undefined");
 
     const { system: bare } = createSystemWithStatus({ module: counter() });
-    for (const feature of [meta, inspect, observe, distributable]) {
+    for (const feature of [meta, inspect, observe, distributable, trace]) {
       expect(hasFeature(bare, feature)).toBe(false);
     }
   });

@@ -127,25 +127,6 @@ async function safeAsync(plugin: Plugin, fn: () => unknown): Promise<unknown> {
   }
 }
 
-/** onInit may be async; plugins added while it runs are initialised too. */
-async function init(plugins: Plugin[], system: unknown): Promise<void> {
-  const done = new WeakSet<Plugin>();
-  for (let pass = 0; pass < 100; pass++) {
-    const todo = plugins.filter((p) => !done.has(p));
-    if (!todo.length) {
-      break;
-    }
-    for (const plugin of todo) {
-      done.add(plugin);
-      await safeAsync(plugin, () =>
-        plugin.onInit
-          ? (plugin.onInit as (s: unknown) => unknown)(system)
-          : undefined,
-      );
-    }
-  }
-}
-
 /**
  * Each system's context, for first-party plugins only (1.35's hydration
  * capability, `core/internal-scopes.ts`): module-private, so no consumer
@@ -295,6 +276,29 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
     for (const plugin of initial) {
       manager.register(plugin);
     }
-    init(plugins, system).catch(() => {});
+    // The onInit pass, which the core runs once every part has run (core.ts
+    // `plugInit_`), as 1.35 does. onInit may be async; plugins added while it
+    // runs are initialised too.
+    context.plugInit_ = async () => {
+      try {
+        const done = new WeakSet<Plugin>();
+        for (let pass = 0; pass < 100; pass++) {
+          const todo = plugins.filter((p) => !done.has(p));
+          if (!todo.length) {
+            break;
+          }
+          for (const plugin of todo) {
+            done.add(plugin);
+            await safeAsync(plugin, () =>
+              plugin.onInit
+                ? (plugin.onInit as (s: unknown) => unknown)(system)
+                : undefined,
+            );
+          }
+        }
+      } catch {
+        // Never rejects (createSystem does not await it).
+      }
+    };
   };
 }

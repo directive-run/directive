@@ -19,6 +19,7 @@ export interface FeatureMembers {
   inspect: "inspect";
   observe: "observe";
   history: "history" | "onHistoryChange";
+  trace: "trace";
   distributable: "getDistributableSnapshot" | "watchDistributableSnapshot";
 }
 
@@ -31,7 +32,8 @@ export type Missing<K extends string> = (() => never) & {
 };
 
 /**
- * `T` when slot `K` is in `F`, else `Missing<K>`; for an object member
+ * `T` when slot `K` is in `F`, else `Missing<K>` (with `T` alongside for an
+ * array member, `system.trace`, so it stays assignable); for an object member
  * (`system.meta`, `system.history`), an object of `Missing<K>` with `T`'s
  * keys (a data key such as `history.currentIndex` keeps its type alongside),
  * so it stays assignable to `T`.
@@ -40,18 +42,24 @@ export type Slot<F extends string, K extends FeatureName, T> = K extends F
   ? T
   : T extends (...args: never[]) => unknown
     ? Missing<K>
-    : {
-        readonly [P in keyof T]: T[P] extends (...args: never[]) => unknown
-          ? Missing<K>
-          : Missing<K> & T[P];
-      };
+    : T extends readonly unknown[]
+      ? Missing<K> & T
+      : {
+          readonly [P in keyof T]: T[P] extends (...args: never[]) => unknown
+            ? Missing<K>
+            : Missing<K> & T[P];
+        };
 
-/** The slots an options object configures. */
-export type FeaturesOf<O> = {
-  [K in FeatureName]: O extends { readonly [P in K]: Feature<K, any> }
-    ? K
-    : never;
-}[FeatureName];
+/**
+ * The slots an options object configures; `trace()` brings `inspect()` (Q6).
+ */
+export type FeaturesOf<O> =
+  | {
+      [K in FeatureName]: O extends { readonly [P in K]: Feature<K, any> }
+        ? K
+        : never;
+    }[FeatureName]
+  | (O extends { readonly trace: Feature<"trace", any> } ? "inspect" : never);
 
 /** The feature keys `createSystem` takes. */
 export interface FeatureOptions {

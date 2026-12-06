@@ -19,7 +19,8 @@ import { createRequirementStatusPlugin } from "./requirement-status.js";
 
 /**
  * Options for createSystemWithStatus: createSystem's single-module options,
- * feature imports included (meta, inspect, observe, distributable, history),
+ * feature imports included (meta, inspect, observe, distributable, history,
+ * trace),
  * each passed through as given.
  */
 export interface CreateSystemWithStatusOptions<M extends ModuleSchema>
@@ -30,7 +31,7 @@ export interface CreateSystemWithStatusOptions<M extends ModuleSchema>
   plugins?: Plugin<any>[];
   /** `history()` from "@directive-run/core/history"; absent, false or null is off */
   history?: HistoryOption;
-  /** Trace: per-run reconciliation changelog */
+  /** `trace()` from "@directive-run/core/trace"; absent, false or null is off */
   trace?: TraceOption;
   /** Error boundary configuration */
   errorBoundary?: ErrorBoundaryConfig;

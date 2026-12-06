@@ -14,6 +14,7 @@ import { history } from "../api/history.js";
 import { FEATURE_MISSING, featureMissing } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { trace } from "../api/trace.js";
 import * as plugins from "../plugins/index.js";
 import * as testing from "../utils/testing.js";
 
@@ -55,7 +56,7 @@ describe.each(["single", "namespaced"])("%s system", (form) => {
   it("the trace and history options, built in L9b and L8, warn nothing", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const system = build(
-      { history: history({ maxSnapshots: 10 }), trace: true },
+      { history: history({ maxSnapshots: 10 }), trace: trace() },
       form,
     );
     system.start();
@@ -71,7 +72,7 @@ describe.each(["single", "namespaced"])("%s system", (form) => {
     expect(optionWarnings(warn)).toHaveLength(0);
   });
 
-  it("with history() set, system.history is the manager; without it, history and onHistoryChange throw featureMissing (F2); trace is null without its option", () => {
+  it("with history() set, system.history is the manager; without it, history and onHistoryChange throw featureMissing (F2); trace throws featureMissing without trace() (F4)", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     for (const options of [
       {},
@@ -80,21 +81,24 @@ describe.each(["single", "namespaced"])("%s system", (form) => {
     ]) {
       const system = build(options, form);
       // B6-3 (F2): 1.35's null is now the featureMissing getter, read only on
-      // use; trace is still null without the option (engine.ts:2605).
+      // use; B6-4 (F4): so is trace (1.35's null, engine.ts:2605).
       for (const member of ["history", "onHistoryChange"]) {
         expect(thrown(() => system[member])).toMatchObject({
           code: FEATURE_MISSING,
           feature: "history",
         });
       }
-      expect(system.trace).toBeNull();
+      expect(thrown(() => system.trace)).toMatchObject({
+        code: FEATURE_MISSING,
+        feature: "trace",
+      });
       system.start();
       (form === "single" ? system.facts : system.facts.m).n = 1;
       system.destroy();
     }
     for (const options of [
       { history: history() },
-      { history: history({ maxSnapshots: 10 }), trace: true },
+      { history: history({ maxSnapshots: 10 }), trace: trace() },
     ]) {
       const system = build(options, form);
       expect(system.history).not.toBeNull();
@@ -108,7 +112,11 @@ describe.each(["single", "namespaced"])("%s system", (form) => {
       ]) {
         expect(typeof system.history[member], member).toBe("function");
       }
-      expect(system.trace).toEqual("trace" in options ? [] : null);
+      if ("trace" in options) {
+        expect(system.trace).toEqual([]);
+      } else {
+        expect(thrown(() => system.trace).feature).toBe("trace");
+      }
       system.destroy();
     }
   });
