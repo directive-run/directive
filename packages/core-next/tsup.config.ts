@@ -91,6 +91,7 @@ const entry = {
   distributable: "src/distributable.ts",
   observe: "src/observe.ts",
   meta: "src/meta.ts",
+  history: "src/history.ts",
 };
 
 // The entry that shares no state with the engine, built on its own so the

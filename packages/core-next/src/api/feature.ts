@@ -37,6 +37,7 @@ const MEMBERS: Record<string, string[]> = {
   meta: ["meta"],
   inspect: ["inspect"],
   observe: ["observe"],
+  history: ["history", "onHistoryChange"],
   distributable: ["getDistributableSnapshot", "watchDistributableSnapshot"],
 };
 
@@ -70,13 +71,14 @@ export const requireFeature = (
 
 /**
  * The part for slot `slot`: installs `options[slot]` when it is set, and
- * records the slot in `slots`.
+ * records the slot in `slots`. `false`, like null and undefined, leaves the
+ * slot empty, so 1.35's `history: false` still means off.
  */
 export const slotPart =
   (options: Record<string, unknown>, slot: string, slots: Set<string>) =>
   (rt: SystemContext): void => {
-    const value = options[slot] as Feature | undefined;
-    if (value == null) {
+    const value = options[slot] as Feature | false | undefined;
+    if (value == null || value === false) {
       return;
     }
     if (value[FEATURE] !== slot) {

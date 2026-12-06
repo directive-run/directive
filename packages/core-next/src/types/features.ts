@@ -18,6 +18,7 @@ export interface FeatureMembers {
   meta: "meta";
   inspect: "inspect";
   observe: "observe";
+  history: "history" | "onHistoryChange";
   distributable: "getDistributableSnapshot" | "watchDistributableSnapshot";
 }
 
@@ -31,14 +32,19 @@ export type Missing<K extends string> = (() => never) & {
 
 /**
  * `T` when slot `K` is in `F`, else `Missing<K>`; for an object member
- * (`system.meta`), an object of `Missing<K>` with `T`'s keys, so it stays
- * assignable to `T`.
+ * (`system.meta`, `system.history`), an object of `Missing<K>` with `T`'s
+ * keys (a data key such as `history.currentIndex` keeps its type alongside),
+ * so it stays assignable to `T`.
  */
 export type Slot<F extends string, K extends FeatureName, T> = K extends F
   ? T
   : T extends (...args: never[]) => unknown
     ? Missing<K>
-    : { readonly [P in keyof T]: Missing<K> };
+    : {
+        readonly [P in keyof T]: T[P] extends (...args: never[]) => unknown
+          ? Missing<K>
+          : Missing<K> & T[P];
+      };
 
 /** The slots an options object configures. */
 export type FeaturesOf<O> = {

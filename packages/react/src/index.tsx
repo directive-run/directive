@@ -1089,8 +1089,13 @@ export function useHistory(
   assertSystem("useHistory", system);
   const cachedRef = useRef<HistoryState | null>(null);
 
+  // Detects history (Q10): on 2.0 without history() onHistoryChange throws,
+  // and 1.35's off history never fires, so null means nothing to hear.
   const subscribe = useCallback(
-    (onStoreChange: () => void) => system.onHistoryChange(onStoreChange),
+    (onStoreChange: () => void) =>
+      buildHistoryState(system)
+        ? system.onHistoryChange(onStoreChange)
+        : () => {},
     [system],
   );
 

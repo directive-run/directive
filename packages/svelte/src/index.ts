@@ -11,6 +11,7 @@
 
 import type {
   ErrorBoundaryConfig,
+  HistoryOption,
   HistoryState,
   InferDerivations,
   InferEvents,
@@ -682,9 +683,14 @@ export function useHistory(
   system: SingleModuleSystem<any>,
 ): Readable<HistoryState | null> {
   assertSystem("useHistory", system);
-  return readable<HistoryState | null>(buildHistoryState(system), (set) => {
-    return system.onHistoryChange(() => set(buildHistoryState(system)));
-  });
+  const initial = buildHistoryState(system);
+  // Detects history (Q10): on 2.0 without history() onHistoryChange throws,
+  // and 1.35's off history never fires, so null means nothing to hear.
+  return readable<HistoryState | null>(initial, (set) =>
+    initial
+      ? system.onHistoryChange(() => set(buildHistoryState(system)))
+      : undefined,
+  );
 }
 
 // ============================================================================
@@ -695,6 +701,8 @@ export function useHistory(
 export interface UseDirectiveConfig {
   plugins?: Plugin<any>[];
   trace?: TraceOption;
+  /** `history()` from "@directive-run/core/history" (2.0, F14). */
+  history?: HistoryOption;
   errorBoundary?: ErrorBoundaryConfig;
   tickMs?: number;
   zeroConfig?: boolean;
@@ -743,6 +751,7 @@ export function useDirective<M extends ModuleSchema>(
   const system = createSystem({
     module: moduleDef,
     plugins: allPlugins.length > 0 ? allPlugins : undefined,
+    history: config?.history,
     trace: config?.trace,
     errorBoundary: config?.errorBoundary,
     tickMs: config?.tickMs,

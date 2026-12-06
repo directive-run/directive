@@ -3,8 +3,15 @@
  * `inspect()`, `observe()` and `distributable()`), for the core-next tests
  * written before those parts became imports. They test what the parts do, not the wiring; the wiring
  * (and the error for an unconfigured slot) is tested in b6-features.test.ts.
+ *
+ * B6-3: history is translated, not added, as 1.35 has it off by default:
+ * `history: true` or a config becomes `history(config)`, and zeroConfig with
+ * no `history:` key becomes `history()` in development (1.35's F1, F3).
  */
+import isDevelopment from "#is-development";
 import { distributable } from "../api/distributable.js";
+import { FEATURE } from "../api/feature.js";
+import { history } from "../api/history.js";
 import { inspect } from "../api/inspect.js";
 import { meta } from "../api/meta.js";
 import { observe } from "../api/observe.js";
@@ -12,17 +19,32 @@ import { createSystem as base } from "../api/system.js";
 import type {
   CreateSystemOptionsNamed,
   CreateSystemOptionsSingle,
+  HistoryConfig,
+  HistoryOption,
   ModuleSchema,
   ModulesMap,
   NamespacedSystem,
   SingleModuleSystem,
 } from "../types/index.js";
 
+/** 1.35's `history:` shapes, which the tests written for it pass. */
+type History135 = { history?: HistoryOption | boolean | HistoryConfig };
+
+/** 1.35's `history:` option (and zeroConfig's default) as the feature. */
+export const historyOf = (options: Record<string, any>): unknown => {
+  const h = options.history;
+  if (h === true || (h && typeof h === "object" && !(FEATURE in h))) {
+    return history(h === true ? {} : h);
+  }
+
+  return h === undefined && options.zeroConfig && isDevelopment ? history() : h;
+};
+
 export function createSystem<S extends ModuleSchema>(
-  options: CreateSystemOptionsSingle<S>,
+  options: Omit<CreateSystemOptionsSingle<S>, "history"> & History135,
 ): SingleModuleSystem<S>;
 export function createSystem<const Modules extends ModulesMap>(
-  options: CreateSystemOptionsNamed<Modules>,
+  options: Omit<CreateSystemOptionsNamed<Modules>, "history"> & History135,
 ): NamespacedSystem<Modules>;
 export function createSystem(options: any): any {
   return base({
@@ -31,5 +53,6 @@ export function createSystem(options: any): any {
     observe: observe(),
     distributable: distributable(),
     ...options,
+    history: historyOf(options),
   });
 }

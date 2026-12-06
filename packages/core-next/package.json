@@ -214,6 +214,24 @@
         "types": "./dist/meta.d.ts",
         "default": "./dist/meta.js"
       }
+    },
+    "./history": {
+      "development": {
+        "import": "./dist/development/history.js",
+        "require": "./dist/development/history.cjs"
+      },
+      "production": {
+        "import": "./dist/production/history.js",
+        "require": "./dist/production/history.cjs"
+      },
+      "require": {
+        "types": "./dist/history.d.cts",
+        "default": "./dist/history.cjs"
+      },
+      "import": {
+        "types": "./dist/history.d.ts",
+        "default": "./dist/history.js"
+      }
     }
   },
   "files": ["dist"],

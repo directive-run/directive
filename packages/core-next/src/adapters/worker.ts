@@ -16,6 +16,7 @@
  * records them.
  */
 import { distributable } from "../api/distributable.js";
+import { history } from "../api/history.js";
 import { inspect } from "../api/inspect.js";
 import type { FactChange } from "../types/facts.js";
 import type { Requirement } from "../types/requirements.js";
@@ -816,11 +817,14 @@ async function createWorkerSystem(config: WorkerSystemConfig) {
   };
 
   // The worker protocol exposes inspect and the distributable snapshot, so
-  // the worker installs both features (§1.1).
+  // the worker installs both features (§1.1). `config` crosses postMessage,
+  // which cannot carry a feature value, so `history` stays 1.35's data shape
+  // and the worker installs history() from it (B6-3).
   const system = createSystem({
     modules: modules as any,
     plugins: [trackingPlugin],
-    history: config.history,
+    history:
+      config.history && history(config.history === true ? {} : config.history),
     inspect: inspect(),
     distributable: distributable(),
   });

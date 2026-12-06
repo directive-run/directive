@@ -14,7 +14,7 @@
 
 import isDevelopment from "#is-development";
 import { MEMBER_DEP_PREFIX, sharedTracker } from "./api/facts.js";
-import { requireFeature } from "./api/feature.js";
+import { hasFeature, requireFeature } from "./api/feature.js";
 import { scopes } from "./api/plugins.js";
 import type { Graph } from "./graph.js";
 import type { Facts } from "./types/facts.js";
@@ -226,11 +226,12 @@ export function defaultEquality<T>(a: T, b: T): boolean {
 
 /**
  * Build a HistoryState object from a system's history instance.
- * Returns null when history is disabled.
+ * Returns null when history is disabled, or not configured: detects the
+ * history feature before the read (§1.1, Q10).
  * @internal
  */
 export function buildHistoryState(system: SystemLike): HistoryState | null {
-  const debug = system.history;
+  const debug = hasFeature(system, "history") ? system.history : null;
   if (!debug) return null;
 
   // Build lightweight metadata array (no facts data)

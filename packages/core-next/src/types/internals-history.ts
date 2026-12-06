@@ -7,7 +7,7 @@ import type {
   Facts,
   FactsStore,
   HistoryAPI,
-  HistoryOption,
+  HistoryConfig,
   Schema,
   Snapshot,
 } from "./index.js";
@@ -76,7 +76,8 @@ export interface HistoryManager<_S extends Schema> extends HistoryAPI {
  * @internal
  */
 export interface CreateHistoryOptions<S extends Schema> {
-  historyOption: HistoryOption;
+  /** 1.35's option shape: the manager is built without a system (B6-3). */
+  historyOption: boolean | HistoryConfig;
   facts: Facts<S>;
   store: FactsStore<S>;
   /** Callback when a snapshot is taken */

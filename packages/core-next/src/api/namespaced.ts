@@ -459,8 +459,10 @@ export function createNamespacedSystem(
   // module's own list prefixed, or all its events; a module left out of
   // `history.snapshotModules` lists none (system-module-transform.ts:1003).
   // Built only with history on: a system without it pays nothing (L8a).
-  const kept = (options.history as { snapshotModules?: string[] })
-    ?.snapshotModules;
+  // B6-3: from the `history()` value's options (history.ts).
+  const kept = (
+    options.history as { options_?: { snapshotModules?: string[] } } | null
+  )?.options_?.snapshotModules;
   const snapEvents: string[] | undefined = history ? [] : undefined;
   let filtered = false;
   /** Each namespace's flattened module, which unregisterModule takes out. */
