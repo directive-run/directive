@@ -1,7 +1,7 @@
 import { createModule, createSystem, t } from "@directive-run/core";
+import { batch } from "@directive-run/core/batch";
 import { predicates } from "@directive-run/core/predicates";
 import { source } from "@directive-run/core/source";
-import { batch } from "@directive-run/core/batch";
 const schema = { facts: { count: t.number() }, derivations: {}, events: {}, requirements: {} };
 const sources = { tick: source({ subscribe: () => () => {} }) };
 const constraints = { c: { when: { count: 1 }, require: { type: "A" } } };

@@ -1,7 +1,7 @@
 import { createSystem } from "@directive-run/core";
-import { counter } from "./counter";
 import { history } from "@directive-run/core/history";
 import { trace } from "@directive-run/core/trace";
+import { counter } from "./counter";
 
 const shared = { module: counter, history: history() };
 export const h = createSystem(shared);

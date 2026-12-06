@@ -8,6 +8,6 @@ const a = createModule("a", { schema, constraints: makeConstraints() });
 const b = createModule("b", { schema, ...parts });
 // TODO(directive-2): effects.warn is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
 const c = createModule("c", { schema, effects: { warn } });
-// TODO(directive-2): the module definition `parts` is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand
+// TODO(directive-2): the definition passed to createModule (`parts`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand
 const d = createModule("d", parts);
 export const s = createSystem({ modules: { a, b, c, d } });

@@ -1,6 +1,6 @@
 import { createModule, createSystem } from "@directive-run/core";
-import { counter } from "./counter";
 import { dynamic } from "@directive-run/core/dynamic";
+import { counter } from "./counter";
 
 export const system = createSystem({ module: counter, dynamic: dynamic() });
 

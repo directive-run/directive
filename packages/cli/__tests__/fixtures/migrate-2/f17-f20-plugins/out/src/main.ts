@@ -1,9 +1,9 @@
 import { createSystem } from "@directive-run/core";
+import { inspect } from "@directive-run/core/inspect";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
 import { clobberAlertPlugin, clobberLoopPlugin, createAuditLedger, devtoolsPlugin } from "@directive-run/core/plugins";
 import { counter } from "./counter";
-import { inspect } from "@directive-run/core/inspect";
-import { observe } from "@directive-run/core/observe";
-import { meta } from "@directive-run/core/meta";
 
 const ledger = createAuditLedger();
 

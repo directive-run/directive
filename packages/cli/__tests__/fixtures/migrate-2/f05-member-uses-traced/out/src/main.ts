@@ -1,9 +1,9 @@
 import { createModule, createSystem } from "@directive-run/core";
-import { counter } from "./counter";
-import { inspect } from "@directive-run/core/inspect";
-import { observe } from "@directive-run/core/observe";
-import { meta } from "@directive-run/core/meta";
 import { distributable } from "@directive-run/core/distributable";
+import { inspect } from "@directive-run/core/inspect";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
+import { counter } from "./counter";
 
 export const system = createSystem({
   module: counter,

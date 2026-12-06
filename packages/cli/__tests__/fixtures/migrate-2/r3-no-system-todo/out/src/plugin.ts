@@ -1,4 +1,4 @@
+// TODO(directive-2): the system passed in as `system` uses observe; every createSystem whose system reaches here needs `observe: observe()` from "@directive-run/core/observe"
 export function watch(system: any, cb: (e: unknown) => void) {
-  // TODO(directive-2): observe needs observe() on the system it runs on; add `observe: observe()` from "@directive-run/core/observe" to that createSystem
   return system.observe(cb);
 }

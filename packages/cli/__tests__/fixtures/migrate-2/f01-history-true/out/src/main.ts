@@ -1,6 +1,6 @@
 import { createModule, createSystem } from "@directive-run/core";
-import { counter } from "./counter";
 import { history } from "@directive-run/core/history";
+import { counter } from "./counter";
 
 export const system = createSystem({
   module: counter,
