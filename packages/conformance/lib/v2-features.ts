@@ -75,6 +75,8 @@ export const V2_SHIM_USERS: readonly string[] = [
   "vitest.config.ts",
   // The census models the shim's aliases (V2_WRAPPED), so it reads them.
   "lib/census.ts",
+  // The type contracts' core-next fixtures pass every feature (featuresFixture).
+  "contracts/lib/types.ts",
 ];
 
 /**

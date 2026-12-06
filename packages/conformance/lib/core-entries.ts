@@ -141,23 +141,87 @@ export function v1Entries(
 }
 
 /**
- * core-next's file for each core entry point: the same path under
- * `packages/core-next/src` as core's source, or `src/unbuilt.ts` while
- * core-next has not built that entry. Shared by the vitest config, the
- * census and the engine-identity test.
+ * Entries whose core-next source does not sit at core's relative path. Keyed
+ * by core's path under `packages/core/src`, valued by core-next's under
+ * `packages/core-next/src`. Each named file must exist: a stale row throws
+ * instead of falling back to the stub.
  */
-export function v2Entries(repoRoot = defaultRepoRoot): CoreEntry[] {
+export const V2_SOURCE_MOVES: Readonly<Record<string, string>> = {
+  // 1.35 keeps it with the other utilities; core-next builds it as its own
+  // entry with no engine imports (core-next/tsup.config.ts `stubEntry`).
+  "utils/migration.ts": "migration.ts",
+};
+
+/** The last layer of the plan: from here every entry must be built. */
+export const FINAL_LAYER = "L13";
+
+/** layers.rules.json `current`: the highest layer core-next has built. */
+export function currentLayer(repoRoot = defaultRepoRoot): string | null {
+  const rules = JSON.parse(
+    readFileSync(
+      join(repoRoot, "packages/conformance/layers.rules.json"),
+      "utf8",
+    ),
+  );
+
+  return rules.current ?? null;
+}
+
+/**
+ * The stub fallback, made loud: once `current` is the final layer no entry
+ * may resolve to `src/unbuilt.ts`. Throws naming each one that does.
+ */
+export function assertAllBuilt(
+  entries: CoreEntry[],
+  current: string | null,
+): CoreEntry[] {
+  if (current !== FINAL_LAYER) {
+    return entries;
+  }
+  const stubbed = entries
+    .filter((e) => e.file.endsWith("/unbuilt.ts"))
+    .map((e) => e.specifier);
+  if (stubbed.length > 0) {
+    throw new Error(
+      `layers.rules.json current is ${FINAL_LAYER}, but ${stubbed.join(", ")} resolve${stubbed.length === 1 ? "s" : ""} to core-next's src/unbuilt.ts; map ${stubbed.length === 1 ? "it" : "them"} in V2_SOURCE_MOVES (lib/core-entries.ts) or build ${stubbed.length === 1 ? "it" : "them"}`,
+    );
+  }
+
+  return entries;
+}
+
+/**
+ * core-next's file for each core entry point: the same path under
+ * `packages/core-next/src` as core's source (or the V2_SOURCE_MOVES row), or
+ * `src/unbuilt.ts` while core-next has not built that entry. Shared by the
+ * vitest config, the census and the engine-identity test. At the final layer
+ * the stub is an error (assertAllBuilt).
+ */
+export function v2Entries(
+  repoRoot = defaultRepoRoot,
+  current: string | null = currentLayer(repoRoot),
+): CoreEntry[] {
   const coreSrc = join(repoRoot, "packages/core/src");
   const nextSrc = join(repoRoot, "packages/core-next/src");
 
-  return coreEntries(repoRoot).map((entry) => {
-    const file = join(nextSrc, relative(coreSrc, entry.file));
+  return assertAllBuilt(
+    coreEntries(repoRoot).map((entry) => {
+      const rel = relative(coreSrc, entry.file);
+      const moved = V2_SOURCE_MOVES[rel];
+      const file = join(nextSrc, moved ?? rel);
+      if (moved !== undefined && !existsSync(file)) {
+        throw new Error(
+          `V2_SOURCE_MOVES maps ${rel} to core-next's src/${moved}, which does not exist`,
+        );
+      }
 
-    return {
-      ...entry,
-      file: existsSync(file) ? file : join(nextSrc, "unbuilt.ts"),
-    };
-  });
+      return {
+        ...entry,
+        file: existsSync(file) ? file : join(nextSrc, "unbuilt.ts"),
+      };
+    }),
+    current,
+  );
 }
 
 /** core-next's package directory. */
@@ -181,8 +245,9 @@ export function v2DistEntries(
   const nextRoot = nextPackageDir(repoRoot);
   const pkg = JSON.parse(readFileSync(join(nextRoot, "package.json"), "utf8"));
   const exportsMap = pkg.exports as Record<string, unknown>;
+  const current = currentLayer(repoRoot);
 
-  return v2Entries(repoRoot).map((entry) => {
+  const entries = v2Entries(repoRoot, current).map((entry) => {
     if (entry.file.endsWith("/unbuilt.ts")) {
       return entry;
     }
@@ -212,4 +277,6 @@ export function v2DistEntries(
 
     return { ...entry, file };
   });
+
+  return assertAllBuilt(entries, current);
 }
