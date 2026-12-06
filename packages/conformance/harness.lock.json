@@ -155,7 +155,7 @@
     "lib/v2-features.ts": "3070e18f86193b5e286be4b16eeef744626d65d45a28db21ef438876a09c4de3",
     "lib/v2-root.ts": "442e9cfc68966eaed7dbfd4496d874050a63ac027d31ac89434d7ada60e68b1b",
     "lib/v2-testing.ts": "a31e024d13bd5a368dd49f830883f2e4d9d4ebef758910b09a4295efddf4dfb9",
-    "oracle-baseline.json": "9bf6cff184dfde7d7e504e9e8556760b772be27fcffee8c402fce2fc8f289f70",
+    "oracle-baseline.json": "cd9ebf146c951f61362b2dd17219dbc903d8cca9d7949b03376d26a06366410c",
     "package.json": "8f7fe19c3bccb7336544581acbd2212e38272def701dd5de48908c2aac3195c2",
     "scripts/__tests__/check.test.ts": "6d6c6eead949df59f585b22c4fcc022afd3009400c78afaee6068e400e444e5c",
     "scripts/__tests__/core-entries.test.ts": "7707905b7920bd6f07bf92019d19bfd6814de589b2da7e53b0298a6151d0cae2",
