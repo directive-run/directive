@@ -171,11 +171,65 @@ function runtimeTarget(target: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * Route a workspace source file's `require("@directive-run/x")` through vite.
+ *
+ * The adapters load `@directive-run/query` lazily with a CommonJS `require`
+ * (`useQuerySystem`). Under vitest that `require` is Node's own: it skips the
+ * aliases above and loads query's built `dist/`, which loads core's `dist/`.
+ * So those tests ran query's build against 1.35 even under
+ * DIRECTIVE_ENGINE=v2 (L13 principal review, lens "switch"). Test-only: the
+ * file's `require(...)` becomes a static namespace import, which the aliases
+ * resolve to the package's source and, on v2, to core-next. Adapter source is
+ * unchanged. A `require` this misses is caught by the engine-identity check
+ * (test-utils/engine-identity.ts), which fails if query's or core's dist, or
+ * core's source, is loaded on v2.
+ */
+const WORKSPACE_REQUIRE =
+  /\brequire\(\s*["'](@directive-run\/[\w./-]+)["']\s*\)/g;
+
+function workspaceRequiresThroughVite() {
+  return {
+    name: "directive:workspace-require-through-vite",
+    enforce: "pre" as const,
+    transform(code: string, id: string) {
+      const file = id.split("?")[0] as string;
+      if (
+        !file.startsWith(packagesDir) ||
+        !/\/packages\/[^/]+\/src\//.test(file) ||
+        file.includes("/node_modules/")
+      ) {
+        return null;
+      }
+      const names = new Map<string, string>();
+      const body = code.replace(WORKSPACE_REQUIRE, (_, spec: string) => {
+        let name = names.get(spec);
+        if (!name) {
+          name = `__directiveRequire${names.size}`;
+          names.set(spec, name);
+        }
+
+        return name;
+      });
+      if (names.size === 0) {
+        return null;
+      }
+      const imports = [...names]
+        .map(([spec, name]) => `import * as ${name} from "${spec}";`)
+        .join(" ");
+
+      // One line, so every original line keeps its number.
+      return { code: `${imports} ${body}`, map: null };
+    },
+  };
+}
+
 export default defineConfig({
+  // Temporary (RFC Q7): engineTestFeatures() gives v2 test files every
+  // feature; it is empty on v1.
+  plugins: [workspaceRequiresThroughVite(), ...engineTestFeatures()],
   // engineAlias() is empty unless DIRECTIVE_ENGINE=v2; it goes first so it wins.
   resolve: { alias: [...engineAlias(), ...buildAlias()] },
-  // Temporary (RFC Q7): v2 test files get every feature; empty on v1.
-  plugins: engineTestFeatures(),
   test: {
     globals: true,
     environment: "node",

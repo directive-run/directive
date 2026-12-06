@@ -129,7 +129,12 @@ describe("the run-4 entries are signed on the owner's instruction", () => {
     ).toEqual(A_IDS);
     expect(
       ALL.filter((d) => d.fromChangesetEnd !== undefined).map((d) => d.id),
-    ).toEqual([BE_ID]);
+      // The navigate call's twin (seed 282449414's case 2056,
+      // diff/self/l13-be-navigate-first.test.ts).
+    ).toEqual([
+      BE_ID,
+      "l13-fuzz-be-hook-onHistoryNavigate-changed-back-from-changeset-end",
+    ]);
   });
 });
 
