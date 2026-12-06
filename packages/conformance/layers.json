@@ -11048,8 +11048,9 @@
           "by": ["option crossModuleDeps", "option modules"]
         },
         "the status properties > \"%s: enumerable, configurable accessors\"": {
-          "layer": "L1",
-          "by": ["option crossModuleDeps", "option modules", "reflection"],
+          "layer": "L9",
+          "by": ["member .trace"],
+          "above": ["member .trace"],
           "dynamic": true
         },
         "the status properties > \"%s: meta is an enumerable, configurable value\"": {
@@ -17477,7 +17478,7 @@
       "category": "black-box",
       "rule": "L9",
       "tests": {
-        "Trace > returns null when trace is not enabled": {
+        "Trace > is not available when trace is not enabled": {
           "layer": "L9",
           "by": ["member .trace"]
         },

@@ -2879,10 +2879,10 @@
         "Trace > includes dependency arrays on constraint hit entries",
         "Trace > includes fromConstraint on removed requirements",
         "Trace > includes trace in inspect() when enabled",
+        "Trace > is not available when trace is not enabled",
         "Trace > keeps trace pending while multiple resolvers are inflight",
         "Trace > returns cached array on repeat access without changes (E1)",
         "Trace > returns deep-copied trace from inspect()",
-        "Trace > returns null when trace is not enabled",
         "Trace > skips traces with no activity",
         "Trace > tracks constraints and requirements when triggered",
         "Trace > tracks derivation recomputation with dependency edges",
@@ -3677,6 +3677,12 @@
       "file": "tests/core/l8-history-pins-oracle.test.ts",
       "test": "the members of system.history (U12) > is null when history is not asked for",
       "reason": "B6-3, RFC B5 row F2 (owner, \"Approve all as recommended (Recommended)\", 2026-12-05; Q10: \"Throw (with hasFeature for probing); adapters keep returning null\"): reading system.history with history off answers null on 1.35 and throws featureMissing on 2.0. The owner chose \"Yes, edit them (Recommended)\" (2026-12-05) for the test originals, so the case is renamed to \"is not available when history is not asked for\" and keeps what both engines share: it asks whether history is on with a probe that answers false on both (null on 1.35, the throw on 2.0). 2.0's throw is pinned in core-next b6-history (\"off like absent; history and onHistoryChange throw featureMissing only on use\")."
+    },
+    {
+      "project": "conformance:v2",
+      "file": "tests/core/trace.test.ts",
+      "test": "Trace > returns null when trace is not enabled",
+      "reason": "B6-4, RFC B5 row F4 (Jason, 2026-12-05: \"Approve all as recommended (Recommended)\" (RFC B5 rows F4, F14); Q10: \"Throw (with hasFeature for probing); adapters keep returning null\"): reading system.trace with trace off answers null on 1.35 and throws featureMissing on 2.0. The owner chose \"Edit them like history (Recommended)\" (Jason, 2026-12-06) for the test originals, so the case is renamed to \"is not available when trace is not enabled\" and keeps what both engines share: it asks whether trace is on with a probe that answers false on both (null on 1.35, the throw on 2.0). 2.0's throw is pinned in core-next b6-trace (\"%s form (F4, Q6) > absent: off; system.trace throws featureMissing naming the import, only on use\")."
     }
   ]
 }
