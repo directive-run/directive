@@ -13,6 +13,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as lib from "../index.js";
+import { source } from "../source.js";
 
 const { createModule, createSystem, t } = lib as any;
 
@@ -75,11 +76,11 @@ describe("development warnings match 1.35's once-per rules", () => {
         },
       },
       sources: {
-        feed: {
+        feed: source({
           // A bare name under crossModuleDeps: undefined, and a mistake.
           active: (f: any) => f.f0 >= 1,
           attach: () => () => undefined,
-        },
+        }),
       },
     });
     const sys: any = createSystem({ modules: { a, b } });

@@ -23,7 +23,7 @@ import isDevelopment from "#is-development";
 import type { DefinitionMeta } from "../types/meta.js";
 import { type SystemContext, type SystemPart, validateKeys } from "./core.js";
 import { BLOCKED_PROPS, MEMBER_DEP_PREFIX } from "./facts.js";
-import { batchDefs, predicateDefs } from "./feature.js";
+import { batchDefs, predicateDefs, sourceDefs } from "./feature.js";
 import { observedOf } from "./inspect.js";
 import { SEPARATOR } from "./namespaced.js";
 import { HOOKS } from "./plugins.js";
@@ -569,10 +569,14 @@ const modules = (ctx: SystemContext): Fn[] => {
     const facts = mod.schema?.facts ?? {};
     // M1, 1.35's validateKeys (engine.ts:4449–4466), with its shorter text.
     validateKeys(id, mod, facts, 1, "");
+    // F13, before anything is registered or installed: its data forms need
+    // predicates() (B6-7).
+    predicateDefs(ctx, mod);
     // F12, before anything is registered: its batched resolvers need batch().
     batchDefs(ctx, mod.resolvers);
-    // F13, likewise: its data forms need predicates() (B6-7).
-    predicateDefs(ctx, mod);
+    // F11, likewise: its sources need source(); the first one installs the
+    // sources part on a system built without it (B6-6).
+    sourceDefs(ctx, mod.sources, id);
     for (const key of Object.keys(facts)) {
       if (Object.hasOwn(schema, key)) {
         throw new Error(

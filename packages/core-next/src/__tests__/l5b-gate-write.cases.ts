@@ -6,6 +6,7 @@
  * the fact keeps its value. Shared by the development and production files.
  */
 import { expect, it, vi } from "vitest";
+import { source } from "../source.js";
 
 const text = (ns: string, key: string) =>
   `[Directive] Module "${ns}": a source's key/active gate wrote "${key}". Gates are pure reads of facts; change facts from an event handler or resolver.`;
@@ -20,14 +21,14 @@ export function gateWriteCases(lib: any, mode: string) {
         f.v = 0;
       },
       sources: {
-        w: {
+        w: source({
           key: (f: any) => {
             write(f);
 
             return "k";
           },
           attach: () => () => undefined,
-        },
+        }),
       },
     });
 

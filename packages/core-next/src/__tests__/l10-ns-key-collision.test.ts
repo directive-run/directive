@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSystem } from "../api/system.js";
 import { createModule, t } from "../index.js";
+import { source } from "../source.js";
 
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -26,7 +27,7 @@ const PARTS: Record<string, (key: string) => Record<string, unknown>> = {
     derive: { [key]: () => 1 },
   }),
   effect: (key) => ({ effects: { [key]: { run: () => {} } } }),
-  source: (key) => ({ sources: { [key]: { attach: () => () => {} } } }),
+  source: (key) => ({ sources: { [key]: source({ attach: () => () => {} }) } }),
   constraint: (key) => ({
     schema: NEVER,
     constraints: { [key]: { when: () => false, require: { type: "NEVER" } } },

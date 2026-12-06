@@ -421,10 +421,11 @@ const inlineIsDevelopment = {
 // strings, so an under-derived list fails loudly.
 // All seven entries are in it: /testing's own text since L13a built it,
 // /worker since L13c, and /adapter-utils and /migration since L13b
-// (`assertSystem` throws in development only, AU3). /predicates too since
-// B6-7: the data forms' development warnings are reachable only from it.
+// (`assertSystem` throws in development only, AU3). /source since B6-6: the
+// sources part, and its development text, is reachable only from it.
+// /predicates likewise since B6-7, for the data forms' development warnings.
 const entryContents =
-  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts"; export * as h from "./predicates.ts";';
+  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts"; export * as h from "./source.ts"; export * as i from "./predicates.ts";';
 const bundleEntry = async (nodeEnv) => {
   const result = await build({
     stdin: { contents: entryContents, resolveDir: src, loader: "ts" },
@@ -577,8 +578,8 @@ for (const [name, engine] of Object.entries(engines)) {
 // size-budgets.next.json, and nothing here sets an exit code). `createSystem`
 // wires every part into every app; the beta turns the five below (inspect and
 // distributable are imports since B6-1, observe and meta since B6-2, history
-// since B6-3, the trace since B6-4, batch since B6-5, the data forms since
-// B6-7) into imports,
+// since B6-3, the trace since B6-4, batch since B6-5, sources since B6-6,
+// the data forms since B6-7) into imports,
 // so an app that does not use one does not pay for it. This builds the same
 // fixture against api/system.ts with those parts' imports and `parts` entries
 // removed, as a source edit at bundle time (the inlining of `#is-development`
@@ -586,7 +587,6 @@ for (const [name, engine] of Object.entries(engines)) {
 // validation stay: the fixture uses them. If system.ts no longer has that
 // shape the line is skipped with a warning rather than reported wrong.
 const BETA_OMITTED = [
-  "withSources",
   "withRestore",
   // L10a: register, assign, unregister and call (at the beta, as an import).
   "withDynamic",
@@ -634,7 +634,7 @@ if (betaApplied) {
   );
 } else {
   const message =
-    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withSources, withRestore, withDynamic and withPredicates as one import and one `parts` entry each; update BETA_OMITTED / betaWiringSource in scripts/size.mjs";
+    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withRestore, withDynamic and withPredicates as one import and one `parts` entry each; update BETA_OMITTED / betaWiringSource in scripts/size.mjs";
   // Not a budget, but under --check (CI) a skipped line fails, so it cannot
   // vanish from the report unnoticed.
   if (process.argv.includes("--check")) {

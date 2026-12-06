@@ -269,6 +269,24 @@
         "default": "./dist/batch.js"
       }
     },
+    "./source": {
+      "development": {
+        "import": "./dist/development/source.js",
+        "require": "./dist/development/source.cjs"
+      },
+      "production": {
+        "import": "./dist/production/source.js",
+        "require": "./dist/production/source.cjs"
+      },
+      "require": {
+        "types": "./dist/source.d.cts",
+        "default": "./dist/source.cjs"
+      },
+      "import": {
+        "types": "./dist/source.d.ts",
+        "default": "./dist/source.js"
+      }
+    },
     "./predicates": {
       "development": {
         "import": "./dist/development/predicates.js",

@@ -18,11 +18,12 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule, createSystemCore } from "../api/core.js";
+import { withEvict } from "../api/evict.js";
 import { withPlugins } from "../api/plugins.js";
 import { t } from "../api/schema-builders.js";
 import { withSources } from "../api/sources.js";
 import { createVirtualClock } from "../clock.js";
-import { createSystem } from "./with-features.js";
+import { createSystem, sourced } from "./with-features.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -49,7 +50,8 @@ function gatedModule(sources: Record<string, unknown>) {
       },
       poke: () => undefined,
     },
-    sources,
+    // B6-6: each source through source() (F11).
+    sources: sourced(sources),
   } as any);
 }
 
@@ -74,7 +76,7 @@ function onClock(sources: Record<string, unknown>) {
   const { log, plugin } = recorder();
   const system = createSystemCore(
     { module: gatedModule(sources) } as any,
-    [withSources, withPlugins([plugin as any])],
+    [withSources, withEvict, withPlugins([plugin as any])],
     { clock },
   ) as any;
 

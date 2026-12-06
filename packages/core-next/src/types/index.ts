@@ -79,6 +79,7 @@ export type { EffectDef, EffectsDef, EffectCleanup } from "./effects.js";
 export type {
   SourceDef,
   SourcesDef,
+  SourcesOption,
   SourceGateFacts,
   SourcePublish,
   SourceUnsubscribe,

@@ -94,6 +94,7 @@ const entry = {
   history: "src/history.ts",
   trace: "src/trace.ts",
   batch: "src/batch.ts",
+  source: "src/source.ts",
   predicates: "src/predicates.ts",
 };
 

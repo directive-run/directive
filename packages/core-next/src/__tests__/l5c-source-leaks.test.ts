@@ -13,12 +13,13 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule, createSystemCore } from "../api/core.js";
+import { withEvict } from "../api/evict.js";
 import { withInspect } from "../api/inspect.js";
 import { withPlugins } from "../api/plugins.js";
 import { t } from "../api/schema-builders.js";
 import { withSources } from "../api/sources.js";
 import { createVirtualClock } from "../clock.js";
-import { createSystem } from "./with-features.js";
+import { createSystem, sourced } from "./with-features.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -35,7 +36,8 @@ function module(sources: Record<string, unknown>) {
       facts.open = true;
       facts.room = "a";
     },
-    sources,
+    // B6-6: each source through source() (F11).
+    sources: sourced(sources),
   } as any);
 }
 
@@ -200,7 +202,7 @@ describe("(ae) a linger pending at stopAsync", () => {
           },
         }),
       } as any,
-      [withSources, withInspect, withPlugins([plugin as any])],
+      [withSources, withEvict, withInspect, withPlugins([plugin as any])],
       { clock },
     ) as any;
     system.start();

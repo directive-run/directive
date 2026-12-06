@@ -22,6 +22,7 @@ import { inspect } from "../api/inspect.js";
 import { meta } from "../api/meta.js";
 import { observe } from "../api/observe.js";
 import { predicates } from "../api/predicate.js";
+import { source } from "../api/sources.js";
 import { createSystem as base } from "../api/system.js";
 import { trace } from "../api/trace.js";
 import type {
@@ -81,3 +82,11 @@ export function createSystem(options: any): any {
     trace: traceOf(options),
   });
 }
+
+/** B6-6: each entry of a 1.35 `sources:` map wrapped in source() (F11). */
+export const sourced = (
+  sources: Record<string, unknown>,
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(sources).map(([key, def]) => [key, source(def as never)]),
+  );

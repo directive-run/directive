@@ -71,6 +71,11 @@ export function engineAlias(
       find: exact("@directive-run/core/batch"),
       replacement: join(root, "packages/core-next/src/batch.ts"),
     },
+    // B6-6: likewise `source`.
+    {
+      find: exact("@directive-run/core/source"),
+      replacement: join(root, "packages/core-next/src/source.ts"),
+    },
     // B6-7: likewise `predicates`.
     {
       find: exact("@directive-run/core/predicates"),

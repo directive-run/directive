@@ -175,6 +175,38 @@ export const predicateDefs = (
 };
 
 /**
+ * F11: each entry of a module's `sources:` needs `source()` from
+ * "@directive-run/core/source". One not wrapped throws
+ * featureMissing("source"), naming the module and the key, before the part
+ * is installed; then the first wrapped one installs the sources part (it
+ * defines the kernel's `sources`), unless the system has it. No key, or an
+ * empty map, needs nothing. Run on `createSystem`'s sources (namespaced:
+ * `ns::key`, named by its namespace) and on each module registered later.
+ */
+export const sourceDefs = (
+  rt: SystemContext,
+  defs: Record<string, any> | undefined,
+  moduleId: string,
+): void => {
+  let first: Feature | undefined;
+  for (const id of Object.keys(defs ?? {})) {
+    const def = defs![id];
+    if (def?.[FEATURE] !== "source") {
+      const at = id.indexOf("::");
+      featureMissing(
+        "source",
+        at < 0
+          ? `module "${moduleId}" source "${id}"`
+          : `module "${id.slice(0, at)}" source "${id.slice(at + 2)}"`,
+        1,
+      );
+    }
+    first ??= def;
+  }
+  first && !rt.kernel.features.sources && first.install(rt);
+};
+
+/**
  * The slot values `createSystem` installs: `options`, with each feature a
  * configured feature needs (`with_`) in its slot when that slot is empty
  * (null, undefined or false), so it installs at that slot's own place,
