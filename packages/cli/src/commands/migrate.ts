@@ -1,5 +1,5 @@
 /**
- * `directive migrate 2 [paths...] [--dry-run] [--check]`
+ * `directive migrate 2 [paths...] [--dry-run] [--check] [--scope project|file]`
  *
  * The narrow 1.x -> 2.0 codemod (RFC B5, B7): feature settings and feature
  * member uses become `@directive-run/core/<feature>` imports. Anything it
@@ -8,6 +8,8 @@
  *   (default)   rewrite files in place and print what changed
  *   --dry-run   print a diff summary, write nothing
  *   --check     write nothing; exit 1 if any file would change (CI)
+ *   --scope     project (default) or file: with file, each file is migrated
+ *               on its own (test suites)
  *
  * Running it twice changes nothing the second time.
  */
@@ -15,7 +17,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import pc from "picocolors";
-import type { MigrateResult } from "../lib/migrate-2/engine.js";
+import type { MigrateResult, MigrateScope } from "../lib/migrate-2/engine.js";
 
 interface MigrateCliOptions {
   target?: string;
@@ -24,6 +26,9 @@ interface MigrateCliOptions {
   check: boolean;
   help: boolean;
   root: string;
+  scope: MigrateScope;
+  /** Set when --scope has a value other than project or file. */
+  badScope?: string;
 }
 
 function parseArgs(args: string[]): MigrateCliOptions {
@@ -33,6 +38,7 @@ function parseArgs(args: string[]): MigrateCliOptions {
     check: false,
     help: false,
     root: process.cwd(),
+    scope: "project",
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
@@ -42,6 +48,10 @@ function parseArgs(args: string[]): MigrateCliOptions {
     else if (arg === "--root") {
       const val = args[++i];
       if (val) opts.root = resolve(val);
+    } else if (arg === "--scope" || arg.startsWith("--scope=")) {
+      const val = arg === "--scope" ? args[++i] : arg.slice("--scope=".length);
+      if (val === "project" || val === "file") opts.scope = val;
+      else opts.badScope = val ?? "(none)";
     } else if (opts.target === undefined) opts.target = arg;
     else opts.paths.push(arg);
   }
@@ -50,7 +60,7 @@ function parseArgs(args: string[]): MigrateCliOptions {
 
 function printUsage(): void {
   console.error(`
-Usage: directive migrate 2 [paths...] [--dry-run] [--check]
+Usage: directive migrate 2 [paths...] [--dry-run] [--check] [--scope project|file]
 
 Rewrites Directive 1.x code for the 2.0 feature imports: history/trace
 settings, inspect/observe/meta/dynamic/distributable member uses, module
@@ -66,6 +76,11 @@ Options:
   --dry-run      Print a diff summary; write nothing
   --check        Write nothing; exit 1 if any file would change
   --root <dir>   Project root for tsconfig.json and report paths (default: cwd)
+  --scope <s>    project (default): a feature use the codemod cannot trace to
+                 one system is added to every createSystem in the run.
+                 file: each file is migrated on its own, so such a use only
+                 adds the feature to systems created in the same file (for
+                 test suites, where every file builds its own systems)
   --help         Show this help
 `);
 }
@@ -150,10 +165,21 @@ export async function migrateCommand(args: string[]): Promise<void> {
     process.exit(1);
   }
 
+  if (opts.badScope !== undefined) {
+    console.error(
+      pc.red(
+        `error: unknown --scope: ${opts.badScope} (use "project" or "file")`,
+      ),
+    );
+    printUsage();
+    process.exit(1);
+  }
+
   const { migrate2 } = await import("../lib/migrate-2/engine.js");
   const result = await migrate2({
     root: opts.root,
     paths: opts.paths.length ? opts.paths : undefined,
+    scope: opts.scope,
   });
 
   if (opts.check) {

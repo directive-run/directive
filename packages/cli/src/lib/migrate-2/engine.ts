@@ -97,7 +97,18 @@ export interface MigrateOptions {
   paths?: string[];
   /** In-memory files (tests). Keys are absolute paths. */
   files?: Record<string, string>;
+  /**
+   * `"project"` (default): one analysis over every file, so a use the
+   * codemod cannot trace to one system (rule 3) adds its feature to every
+   * createSystem in the run. `"file"`: each file is migrated on its own, as
+   * if run alone (other files are read for types and re-exports only), so
+   * rule 3 adds a feature only to the systems that file creates. For test
+   * suites, where every file builds its own systems.
+   */
+  scope?: MigrateScope;
 }
+
+export type MigrateScope = "project" | "file";
 
 /** Biome's and Prettier's default line width. */
 const LINE_WIDTH = 80;
@@ -158,13 +169,32 @@ export async function migrate2(
       ])
       .filter((p) => SKIPPED_RE.test(p));
   }
-  const result = new Migration(project, options.root).run();
+  let result: Omit<MigrateResult, "skipped">;
+  if (options.scope === "file") {
+    result = { changed: [], hits: [], filesScanned: 0 };
+    for (const file of sourceFiles(project)) {
+      const one = new Migration(project, options.root, [file]).run();
+      result.changed.push(...one.changed);
+      result.hits.push(...one.hits);
+      result.filesScanned += one.filesScanned;
+    }
+  } else {
+    result = new Migration(project, options.root).run();
+  }
   return {
     ...result,
     skipped: [...new Set(skipped)]
       .map((p) => relative(options.root, p) || p)
       .sort(),
   };
+}
+
+/** The project's source files (no .d.ts), in a stable order. */
+function sourceFiles(project: Project): SourceFile[] {
+  return project
+    .getSourceFiles()
+    .filter((f) => !f.isDeclarationFile())
+    .sort((a, b) => a.getFilePath().localeCompare(b.getFilePath()));
 }
 
 // ============================================================================
@@ -242,16 +272,15 @@ class Migration {
   /** Module definitions (step 5), collected before the member scan. */
   private defs = new Set<ObjectLiteralExpression>();
 
+  /** `only`: migrate these files (scope "file"); default every source file. */
   constructor(
     private project: Project,
     private root: string,
+    private only?: SourceFile[],
   ) {}
 
   run(): Omit<MigrateResult, "skipped"> {
-    this.files = this.project
-      .getSourceFiles()
-      .filter((f) => !f.isDeclarationFile())
-      .sort((a, b) => a.getFilePath().localeCompare(b.getFilePath()));
+    this.files = this.only ?? sourceFiles(this.project);
     const files = this.files;
     for (const f of files) this.collectFactories(f);
     this.rewriteOptions();
@@ -365,9 +394,9 @@ class Migration {
       for (let i = 0; i < objects.length; i++) {
         for (const p of objects[i]!.getProperties()) {
           if (!tm.Node.isSpreadAssignment(p)) continue;
-          const inner = this.resolveObject(p.getExpression());
+          const inner = this.spreadObjects(p.getExpression());
           if (inner) {
-            if (!objects.includes(inner)) objects.push(inner);
+            for (const o of inner) if (!objects.includes(o)) objects.push(o);
             continue;
           }
           this.todo(
@@ -495,37 +524,47 @@ class Migration {
   private rewriteOptions(): void {
     const { SyntaxKind } = tm;
     for (const [obj, adapter] of this.optionObjects) {
-      const file = obj.getSourceFile();
       for (const rule of OPTION_RULES) {
         const row = adapter ? "F14" : rule.row;
         const prop = this.findProp(obj, rule.key);
         if (!prop) continue;
-        if (tm.Node.isShorthandPropertyAssignment(prop)) {
+        const shorthand = tm.Node.isShorthandPropertyAssignment(prop);
+        if (!shorthand && !tm.Node.isPropertyAssignment(prop)) continue;
+        const init = shorthand ? prop.getNameNode() : prop.getInitializer();
+        if (!init) continue;
+        const leaves = this.literalValues(init, rule.feature);
+        if (!leaves) {
           this.todo(
             prop,
             row,
-            `\`${rule.key}\` is not a literal; 2.0 takes ${rule.key}() from "${featureModule(rule.feature)}" (e.g. \`cond ? ${rule.key}() : undefined\`)`,
+            shorthand
+              ? `\`${rule.key}\` is not a literal; 2.0 takes ${rule.key}() from "${featureModule(rule.feature)}" (e.g. \`cond ? ${rule.key}() : undefined\`)`
+              : `\`${rule.key}: ${this.short(init)}\` is not a literal; 2.0 takes ${rule.key}() from "${featureModule(rule.feature)}" (e.g. \`cond ? ${rule.key}() : undefined\`)`,
           );
           continue;
         }
-        if (!tm.Node.isPropertyAssignment(prop)) continue;
-        const init = prop.getInitializer();
-        if (!init || this.isOff(init) || this.isFeatureCall(init, rule.feature))
-          continue;
-        if (init.getKind() === SyntaxKind.TrueKeyword) {
-          const local = this.localName(file, rule.feature);
-          this.replace(file, init.getStart(), init.getEnd(), `${local}()`);
-          this.hit(init, row, `${rule.key}: true -> ${rule.key}: ${local}()`);
-        } else if (tm.Node.isObjectLiteralExpression(init)) {
-          const local = this.localName(file, rule.feature);
-          this.wrap(file, init, local);
-          this.hit(init, row, `${rule.key}: {…} -> ${local}({…})`);
-        } else {
-          this.todo(
-            prop,
-            row,
-            `\`${rule.key}: ${this.short(init)}\` is not a literal; 2.0 takes ${rule.key}() from "${featureModule(rule.feature)}" (e.g. \`cond ? ${rule.key}() : undefined\`)`,
-          );
+        for (const leaf of leaves) {
+          if (this.isOff(leaf) || this.isFeatureCall(leaf, rule.feature))
+            continue;
+          const where =
+            leaf === this.strip(init)
+              ? ""
+              : leaf.getFirstAncestor((a) => a === init)
+                ? " (conditional branch)"
+                : " (via a helper parameter)";
+          const lf = leaf.getSourceFile();
+          const local = this.localName(lf, rule.feature);
+          if (leaf.getKind() === SyntaxKind.TrueKeyword) {
+            this.replace(lf, leaf.getStart(), leaf.getEnd(), `${local}()`);
+            this.hit(
+              leaf,
+              row,
+              `${rule.key}: true -> ${rule.key}: ${local}()${where}`,
+            );
+          } else {
+            this.wrap(lf, leaf, local);
+            this.hit(leaf, row, `${rule.key}: {…} -> ${local}({…})${where}`);
+          }
         }
       }
       const zc = this.findProp(obj, ZERO_CONFIG_RULE.key);
@@ -1132,12 +1171,18 @@ class Migration {
       this.hit(literal, row, `batch: {…} -> ${local}({…})`);
       return;
     }
+    // The TODO sits above the whole statement, so it names the resolver.
+    const owner = def.getParent();
+    const id =
+      owner && tm.Node.isPropertyAssignment(owner)
+        ? ` \`${this.propName(owner)}\`'s`
+        : "";
     this.todo(
       p,
       row,
       literal
-        ? `resolver \`batch\` does not set \`enabled: true\` literally; if batching is on, wrap it in batch() from "${featureModule(feature)}"`
-        : `resolver \`batch\` is not an object literal; wrap it in batch() from "${featureModule(feature)}" when batching is enabled`,
+        ? `resolver${id} \`batch\` does not set \`enabled: true\` literally; if batching is on, wrap it in batch() from "${featureModule(feature)}"`
+        : `resolver${id} \`batch\` is not an object literal; wrap it in batch() from "${featureModule(feature)}" when batching is enabled`,
     );
   }
 
@@ -1288,6 +1333,20 @@ class Migration {
               .getDeclarations()
               .some((d) => this.requireOf(d.getInitializer()) !== undefined),
           );
+    // A file that loads Directive only through top-level
+    // `const { … } = await import("@directive-run/…")` (it mocks or sets up
+    // the environment first) gets its feature imports the same way, right
+    // after those, so they load at the same point.
+    const dynamic = file
+      .getImportDeclarations()
+      .some((d) => DIRECTIVE_MODULE.test(d.getModuleSpecifierValue()))
+      ? []
+      : file.getVariableStatements().filter((st) =>
+          st.getDeclarations().some((d) => {
+            const m = this.importCallOf(d.getInitializer());
+            return m !== undefined && DIRECTIVE_MODULE.test(m);
+          }),
+        );
     const fresh: string[] = [];
     const freshImports: { module: string; line: string }[] = [];
     for (const feature of FEATURE_ORDER) {
@@ -1310,6 +1369,11 @@ class Migration {
         fresh.push(
           `const { ${binding} } = require(${quote}${featureModule(feature)}${quote});`,
         );
+      } else if (dynamic.length) {
+        const binding = local === feature ? feature : `${feature}: ${local}`;
+        fresh.push(
+          `const { ${binding} } = await import(${quote}${featureModule(feature)}${quote});`,
+        );
       } else {
         const module = featureModule(feature);
         const line = `import { ${spec} } from ${quote}${module}${quote};`;
@@ -1318,8 +1382,9 @@ class Migration {
       }
     }
     if (!fresh.length) return;
-    if (requires.length) {
-      this.insert(file, requires.at(-1)!.getEnd(), `${eol}${fresh.join(eol)}`);
+    const after = requires.at(-1) ?? dynamic.at(-1);
+    if (after) {
+      this.insert(file, after.getEnd(), `${eol}${fresh.join(eol)}`);
       return;
     }
     const imports = file.getImportDeclarations();
@@ -1701,13 +1766,13 @@ class Migration {
     }
     if (tm.Node.isBindingElement(d)) {
       const vd = d.getFirstAncestorByKind(tm.SyntaxKind.VariableDeclaration);
-      const module = vd ? this.requireOf(vd.getInitializer()) : undefined;
+      const module = vd ? this.moduleOf(vd.getInitializer()) : undefined;
       if (!module) return undefined;
       const name = d.getPropertyNameNode()?.getText() ?? d.getName();
       return { module, name, namespace: false };
     }
     if (tm.Node.isVariableDeclaration(d)) {
-      const module = this.requireOf(d.getInitializer());
+      const module = this.moduleOf(d.getInitializer());
       if (!module || !tm.Node.isIdentifier(d.getNameNode())) return undefined;
       return { module, name: d.getName(), namespace: true };
     }
@@ -1751,6 +1816,32 @@ class Migration {
       }
     }
     return undefined;
+  }
+
+  /**
+   * The module a binding's initializer loads: `require("<module>")` or a
+   * dynamic `await import("<module>")` (a test file that imports Directive
+   * after mocking, a production-build test), so
+   * `const { createSystem } = await import("@directive-run/core")` is
+   * Directive's createSystem exactly as the static import is.
+   */
+  private moduleOf(init: Node | undefined): string | undefined {
+    return this.requireOf(init) ?? this.importCallOf(init);
+  }
+
+  /** `await import("<module>")` (or the bare `import("<module>")`) → the module. */
+  private importCallOf(init: Node | undefined): string | undefined {
+    if (!init) return undefined;
+    const e = this.strip(init);
+    if (!tm.Node.isCallExpression(e)) return undefined;
+    if (e.getExpression().getKind() !== tm.SyntaxKind.ImportKeyword)
+      return undefined;
+    const arg = e.getArguments()[0];
+    return arg &&
+      (tm.Node.isStringLiteral(arg) ||
+        tm.Node.isNoSubstitutionTemplateLiteral(arg))
+      ? arg.getLiteralValue()
+      : undefined;
   }
 
   /** `require("<module>")` → the module string. */
@@ -1860,6 +1951,157 @@ class Migration {
       if (obj) return obj;
     }
     return undefined;
+  }
+
+  /**
+   * Every value an option can take, when each is a literal the rules know
+   * (`true`, an object literal, off, or the feature call already): the
+   * value itself, both branches of a conditional, or, for a parameter of a
+   * same-file helper that passes it straight into the options, the
+   * literal arguments at every call (and its default). Undefined when any
+   * value is not provable.
+   */
+  private literalValues(
+    value: Node,
+    feature: FeatureName,
+    depth = 0,
+  ): Node[] | undefined {
+    if (depth > 3) return undefined;
+    const e = this.strip(value);
+    if (
+      this.isOff(e) ||
+      this.isFeatureCall(e, feature) ||
+      e.getKind() === tm.SyntaxKind.TrueKeyword ||
+      tm.Node.isObjectLiteralExpression(e)
+    )
+      return [e];
+    if (tm.Node.isConditionalExpression(e)) {
+      const a = this.literalValues(e.getWhenTrue(), feature, depth + 1);
+      const b = a && this.literalValues(e.getWhenFalse(), feature, depth + 1);
+      return a && b ? [...a, ...b] : undefined;
+    }
+    if (!tm.Node.isIdentifier(e)) return undefined;
+    const args = this.helperArguments(e, false);
+    if (!args) return undefined;
+    const out: Node[] = [];
+    for (const arg of args) {
+      const v = this.literalValues(arg, feature, depth + 1);
+      if (!v) return undefined;
+      out.push(...v);
+    }
+    return out;
+  }
+
+  /**
+   * The object literals a spread in createSystem options can carry: a
+   * `const` object, both branches of a conditional (`...(x ? { a } : {})`),
+   * or the literal arguments of a same-file helper parameter. Off values
+   * spread nothing. Undefined when any is not provable.
+   */
+  private spreadObjects(
+    value: Node,
+    depth = 0,
+  ): ObjectLiteralExpression[] | undefined {
+    if (depth > 3) return undefined;
+    const obj = this.resolveObject(value);
+    if (obj) return [obj];
+    const e = this.strip(value);
+    if (this.isOff(e)) return [];
+    if (tm.Node.isConditionalExpression(e)) {
+      const a = this.spreadObjects(e.getWhenTrue(), depth + 1);
+      const b = a && this.spreadObjects(e.getWhenFalse(), depth + 1);
+      return a && b ? [...a, ...b] : undefined;
+    }
+    if (!tm.Node.isIdentifier(e)) return undefined;
+    const args = this.helperArguments(e, true);
+    if (!args) return undefined;
+    const out: ObjectLiteralExpression[] = [];
+    for (const arg of args) {
+      const v = this.spreadObjects(arg, depth + 1);
+      if (!v) return undefined;
+      for (const o of v) if (!out.includes(o)) out.push(o);
+    }
+    return out;
+  }
+
+  /**
+   * `id` is a plain parameter of a function in this file whose only use is
+   * right here (it flows straight into the options), the function is not
+   * exported and is only ever called directly in its own file: the
+   * arguments every call passes for it, plus its default. A call that
+   * leaves it out passes `undefined` (off). The parameter's type must not
+   * pin the 1.x value (none, `unknown`, `any`; `object`-like for a spread),
+   * so a rewritten argument still type-checks.
+   */
+  private helperArguments(
+    id: TsMorph.Identifier,
+    spread: boolean,
+  ): Node[] | undefined {
+    const decls = this.declsOf(id);
+    if (decls.length !== 1) return undefined;
+    const p = decls[0]!;
+    if (!tm.Node.isParameterDeclaration(p) || p.isRestParameter())
+      return undefined;
+    const nameNode = p.getNameNode();
+    if (!tm.Node.isIdentifier(nameNode)) return undefined;
+    const type = p.getTypeNode()?.getText().replace(/\s+/g, "");
+    const loose = ["unknown", "any"];
+    if (spread)
+      loose.push("object", "Record<string,unknown>", "Record<string,any>");
+    if (type !== undefined && !loose.includes(type)) return undefined;
+    const fn = p.getParent();
+    if (fn.getSourceFile() !== id.getSourceFile()) return undefined;
+    let callee: TsMorph.Identifier | undefined;
+    if (tm.Node.isFunctionDeclaration(fn)) {
+      if (fn.isExported() || fn.isDefaultExport()) return undefined;
+      callee = fn.getNameNode();
+    } else if (
+      tm.Node.isArrowFunction(fn) ||
+      tm.Node.isFunctionExpression(fn)
+    ) {
+      let holder: Node | undefined = fn.getParent();
+      while (holder && tm.Node.isParenthesizedExpression(holder))
+        holder = holder.getParent();
+      if (!holder || !tm.Node.isVariableDeclaration(holder)) return undefined;
+      const st = holder.getVariableStatement();
+      const name = holder.getNameNode();
+      if (
+        !st ||
+        st.isExported() ||
+        holder.getVariableStatement()?.getDeclarationKind() !==
+          tm.VariableDeclarationKind.Const ||
+        !tm.Node.isIdentifier(name)
+      )
+        return undefined;
+      callee = name;
+    }
+    if (!callee) return undefined;
+    // By name, not by symbol: any other use of the name (a shadowing
+    // binding included) is treated as an escape, which only costs a TODO.
+    const uses = this.valueRefs(fn, nameNode.getText(), nameNode);
+    if (uses.length !== 1 || uses[0] !== id) return undefined;
+    const index = (fn as TsMorph.FunctionDeclaration)
+      .getParameters()
+      .indexOf(p);
+    const out: Node[] = [];
+    const init = p.getInitializer();
+    if (init) out.push(init);
+    const file = id.getSourceFile();
+    for (const ref of this.valueRefs(file, callee.getText(), callee)) {
+      const call = ref.getParent();
+      if (
+        !call ||
+        !tm.Node.isCallExpression(call) ||
+        call.getExpression() !== ref
+      )
+        return undefined;
+      const args = call.getArguments();
+      if (args.slice(0, index + 1).some((a) => tm.Node.isSpreadElement(a)))
+        return undefined;
+      const arg = args[index];
+      if (arg) out.push(arg);
+    }
+    return out;
   }
 
   /** Value of a property (shorthand returns its name, which resolves). */
@@ -2014,7 +2256,7 @@ class Migration {
       for (const d of st.getDeclarations()) {
         const pattern = d.getNameNode();
         if (
-          this.requireOf(d.getInitializer()) !== featureModule(feature) ||
+          this.moduleOf(d.getInitializer()) !== featureModule(feature) ||
           !tm.Node.isObjectBindingPattern(pattern)
         )
           continue;
@@ -2045,34 +2287,50 @@ class Migration {
     if (cached) return cached;
     const out = new Set<string>();
     for (const id of file.getDescendantsOfKind(tm.SyntaxKind.Identifier)) {
-      const p = id.getParent();
-      if (!p) continue;
-      if (tm.Node.isPropertyAccessExpression(p) && p.getNameNode() === id)
-        continue;
-      if (tm.Node.isQualifiedName(p) && p.getRight() === id) continue;
-      if (
-        (tm.Node.isPropertyAssignment(p) ||
-          tm.Node.isPropertySignature(p) ||
-          tm.Node.isPropertyDeclaration(p) ||
-          tm.Node.isMethodDeclaration(p) ||
-          tm.Node.isMethodSignature(p) ||
-          tm.Node.isGetAccessorDeclaration(p) ||
-          tm.Node.isSetAccessorDeclaration(p) ||
-          tm.Node.isEnumMember(p)) &&
-        p.getNameNode() === id
-      )
-        continue;
-      if (tm.Node.isJsxAttribute(p)) continue;
-      if (
-        tm.Node.isImportSpecifier(p) &&
-        p.getAliasNode() &&
-        p.getNameNode() === id
-      )
-        continue;
-      out.add(id.getText());
+      if (this.isValueRef(id)) out.add(id.getText());
     }
     this.takenNames.set(file, out);
     return out;
+  }
+
+  /** An identifier that names a binding or value (not a property name). */
+  private isValueRef(id: TsMorph.Identifier): boolean {
+    const p = id.getParent();
+    if (!p) return false;
+    if (tm.Node.isPropertyAccessExpression(p) && p.getNameNode() === id)
+      return false;
+    if (tm.Node.isQualifiedName(p) && p.getRight() === id) return false;
+    if (
+      (tm.Node.isPropertyAssignment(p) ||
+        tm.Node.isPropertySignature(p) ||
+        tm.Node.isPropertyDeclaration(p) ||
+        tm.Node.isMethodDeclaration(p) ||
+        tm.Node.isMethodSignature(p) ||
+        tm.Node.isGetAccessorDeclaration(p) ||
+        tm.Node.isSetAccessorDeclaration(p) ||
+        tm.Node.isEnumMember(p)) &&
+      p.getNameNode() === id
+    )
+      return false;
+    if (tm.Node.isJsxAttribute(p)) return false;
+    if (
+      tm.Node.isImportSpecifier(p) &&
+      p.getAliasNode() &&
+      p.getNameNode() === id
+    )
+      return false;
+    return true;
+  }
+
+  /** Value identifiers named `name` inside `scope`, except `self`. */
+  private valueRefs(
+    scope: Node,
+    name: string,
+    self: Node,
+  ): TsMorph.Identifier[] {
+    return scope
+      .getDescendantsOfKind(tm.SyntaxKind.Identifier)
+      .filter((i) => i !== self && i.getText() === name && this.isValueRef(i));
   }
 
   private quoteOf(file: SourceFile): string {
@@ -2224,7 +2482,8 @@ class Migration {
   }
 
   /**
-   * Queue a TODO line above the nearest line where a comment is safe, and
+   * Queue a TODO line above the enclosing statement (never inside an
+   * expression, so never inside an `expect(…)` argument or a JSX tree), and
    * above any next-line directive comments (eslint-disable-next-line,
    * @ts-expect-error, …) that belong to that line.
    */
@@ -2237,13 +2496,11 @@ class Migration {
       const lineStart = text.lastIndexOf("\n", start - 1) + 1;
       const parent = anchor.getParent();
       const startsLine = /^[ \t]*$/.test(text.slice(lineStart, start));
-      const jsx =
+      if (
+        (startsLine && this.isStatementLine(anchor)) ||
         !parent ||
-        tm.Node.isJsxElement(parent) ||
-        tm.Node.isJsxFragment(parent) ||
-        parent.getKind() === tm.SyntaxKind.JsxAttributes ||
-        tm.Node.isJsxAttribute(anchor);
-      if ((startsLine && !jsx) || !parent || tm.Node.isSourceFile(parent)) {
+        tm.Node.isSourceFile(parent)
+      ) {
         let at = lineStart;
         while (at > 0) {
           const prev = text.lastIndexOf("\n", at - 2) + 1;
@@ -2264,6 +2521,87 @@ class Migration {
       }
       anchor = parent;
     }
+  }
+
+  /**
+   * A statement (or class member) a comment line can go above without
+   * landing inside an expression: every function it sits in is a
+   * declaration, a class member, a `const`'s value, or a callback passed
+   * straight to a call that is itself a whole statement
+   * (`it("…", () => { … })`, `await run(async () => { … })`). A callback
+   * inside `expect(() => { … })`, an object literal or JSX is not: its
+   * TODO goes above the statement that holds it.
+   */
+  private isStatementLine(node: Node): boolean {
+    const N = tm.Node;
+    const member = (n: Node) =>
+      (N.isMethodDeclaration(n) ||
+        N.isPropertyDeclaration(n) ||
+        N.isConstructorDeclaration(n) ||
+        N.isGetAccessorDeclaration(n) ||
+        N.isSetAccessorDeclaration(n) ||
+        N.isClassStaticBlockDeclaration(n)) &&
+      N.isClassDeclaration(n.getParent());
+    const container = (n: Node | undefined) =>
+      !n ||
+      N.isSourceFile(n) ||
+      N.isBlock(n) ||
+      N.isModuleBlock(n) ||
+      N.isCaseClause(n) ||
+      N.isDefaultClause(n);
+    if (!(N.isStatement(node) && container(node.getParent())) && !member(node))
+      return false;
+    for (let p = node.getParent(); p; p = p.getParent()) {
+      if (N.isSourceFile(p)) return true;
+      if (
+        N.isBlock(p) ||
+        N.isModuleBlock(p) ||
+        N.isCaseBlock(p) ||
+        N.isCaseClause(p) ||
+        N.isDefaultClause(p) ||
+        N.isCatchClause(p) ||
+        N.isStatement(p) ||
+        N.isVariableDeclarationList(p) ||
+        member(p)
+      )
+        continue;
+      if (N.isVariableDeclaration(p)) continue;
+      if (N.isArrowFunction(p) || N.isFunctionExpression(p)) {
+        let up = p.getParent();
+        while (up && N.isParenthesizedExpression(up)) up = up.getParent();
+        if (up && N.isVariableDeclaration(up)) {
+          p = up;
+          continue;
+        }
+        if (
+          up &&
+          (N.isCallExpression(up) || N.isNewExpression(up)) &&
+          up.getArguments().some((a) => a === p)
+        ) {
+          let top: Node = up;
+          for (
+            let q = top.getParent();
+            q && (N.isAwaitExpression(q) || N.isParenthesizedExpression(q));
+            q = q.getParent()
+          )
+            top = q;
+          const holder = top.getParent();
+          if (
+            holder &&
+            (N.isExpressionStatement(holder) ||
+              N.isReturnStatement(holder) ||
+              N.isExportAssignment(holder) ||
+              (N.isVariableDeclaration(holder) &&
+                holder.getInitializer() === top))
+          ) {
+            p = top;
+            continue;
+          }
+        }
+      }
+      return false;
+    }
+    return true;
   }
 
   private render(file: SourceFile, before: string): string {
