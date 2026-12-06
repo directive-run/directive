@@ -17,7 +17,8 @@ import { migrate2 } from "../src/lib/migrate-2/engine.js";
  * Fixture pairs live in __tests__/fixtures/migrate-2/<case>/{in,out}/.
  * `in/` is the 1.x source; `out/` holds every file the codemod changes,
  * exactly. A case with no `out/` must come through unchanged ("leave
- * alone" cases). Paths under `in/` map to absolute in-memory paths.
+ * alone" cases). Paths under `in/` map to absolute in-memory paths. An
+ * optional `options.json` holds extra migrate2 options (e.g. a scope).
  */
 const FIXTURES = join(__dirname, "fixtures", "migrate-2");
 const CASES = readdirSync(FIXTURES).sort();
@@ -43,7 +44,11 @@ describe("directive migrate 2 — fixtures", () => {
     it(name, { timeout: 60_000 }, async () => {
       const input = readTree(join(FIXTURES, name, "in"));
       const expected = readTree(join(FIXTURES, name, "out"));
-      const result = await migrate2({ root: "/", files: input });
+      const optionsFile = join(FIXTURES, name, "options.json");
+      const extra = existsSync(optionsFile)
+        ? JSON.parse(readFileSync(optionsFile, "utf8"))
+        : {};
+      const result = await migrate2({ root: "/", files: input, ...extra });
 
       const actual = Object.fromEntries(
         result.changed.map((f) => [f.path, f.after]),
@@ -65,6 +70,7 @@ describe("directive migrate 2 — fixtures", () => {
       const second = await migrate2({
         root: "/",
         files: { ...input, ...actual },
+        ...extra,
       });
       expect(second.changed.map((f) => f.path)).toEqual([]);
     });
@@ -209,6 +215,29 @@ describe("directive migrate 2 — command", () => {
     await migrateCommand(["2", dir, "--root", dir]);
     expect(main()).toBe(once);
   }, 60_000);
+
+  it("--scope file adds an untraced use's feature only to that file's systems", async () => {
+    writeFileSync(
+      join(dir, "src", "debug.ts"),
+      'import { createSystem } from "@directive-run/core";\nimport { counter } from "./counter";\n\nexport function dump(system: any) {\n  return system.inspect();\n}\n\nexport const local = createSystem({ module: counter });\n',
+    );
+    await migrateCommand(["2", dir, "--root", dir, "--scope", "file"]);
+    expect(main()).not.toContain("inspect");
+    const debug = readFileSync(join(dir, "src", "debug.ts"), "utf8");
+    expect(debug).toContain(
+      "createSystem({ module: counter, inspect: inspect() })",
+    );
+
+    await migrateCommand(["2", dir, "--root", dir, "--scope=file", "--check"]);
+  }, 60_000);
+
+  it("rejects an unknown --scope", async () => {
+    const before = main();
+    await expect(
+      migrateCommand(["2", dir, "--root", dir, "--scope", "repo"]),
+    ).rejects.toThrow("__exit__1");
+    expect(main()).toBe(before);
+  });
 
   it("rejects an unknown target", async () => {
     await expect(migrateCommand(["3", dir])).rejects.toThrow("__exit__1");
