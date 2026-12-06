@@ -5,8 +5,10 @@
  */
 
 import { createSystem } from "../api/system.js";
+import type { FeatureOptions } from "../types/features.js";
 import type {
   ErrorBoundaryConfig,
+  HistoryOption,
   ModuleDef,
   ModuleSchema,
   Plugin,
@@ -15,12 +17,19 @@ import type {
 } from "../types/index.js";
 import { createRequirementStatusPlugin } from "./requirement-status.js";
 
-/** Options for createSystemWithStatus */
-export interface CreateSystemWithStatusOptions<M extends ModuleSchema> {
+/**
+ * Options for createSystemWithStatus: createSystem's single-module options,
+ * feature imports included (meta, inspect, observe, distributable, history),
+ * each passed through as given.
+ */
+export interface CreateSystemWithStatusOptions<M extends ModuleSchema>
+  extends FeatureOptions {
   /** The module to use for the system */
   module: ModuleDef<M>;
   /** Additional plugins to include alongside the status plugin */
   plugins?: Plugin<any>[];
+  /** `history()` from "@directive-run/core/history"; absent, false or null is off */
+  history?: HistoryOption;
   /** Trace: per-run reconciliation changelog */
   trace?: TraceOption;
   /** Error boundary configuration */
@@ -84,20 +93,12 @@ export function createSystemWithStatus<M extends ModuleSchema>(
   // Create the status plugin
   const statusPlugin = createRequirementStatusPlugin();
 
-  // Add the plugin to the options
-  const existingPlugins = options.plugins ?? [];
-
-  // Create the system with the status plugin included
-  // Use type assertion to bypass overload resolution issues
-  const allPlugins = [...existingPlugins, statusPlugin.plugin] as Plugin<any>[];
+  // Every other option, feature imports included, passes through as given;
+  // the status plugin joins the caller's plugins.
+  const { plugins = [], ...rest } = options;
   const system = createSystem({
-    module: options.module,
-    plugins: allPlugins,
-    trace: options.trace,
-    errorBoundary: options.errorBoundary,
-    tickMs: options.tickMs,
-    zeroConfig: options.zeroConfig,
-    initialFacts: options.initialFacts,
+    ...rest,
+    plugins: [...plugins, statusPlugin.plugin] as Plugin<any>[],
   } as any);
 
   return {

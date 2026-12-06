@@ -238,8 +238,8 @@ The `SourceDropReason` union is the single source of truth for drop reasons – 
 
 ## Documentation
 
-- [Getting Started](https://directive.run/docs/getting-started)
-- [API Reference](https://directive.run/docs/api)
+- [Getting Started](https://directive.run/docs/quick-start)
+- [API Reference](https://directive.run/docs/api/core)
 - [GitHub](https://github.com/directive-run/directive)
 
 ## License

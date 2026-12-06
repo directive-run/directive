@@ -1,0 +1,303 @@
+[
+  {
+    "modules": [
+      {
+        "facts": 1,
+        "date": false,
+        "derivations": [
+          {
+            "facts": [0],
+            "derived": [],
+            "threshold": 4,
+            "throwsAt": 7
+          },
+          {
+            "facts": [0],
+            "derived": [0],
+            "threshold": 1,
+            "throwsAt": null
+          }
+        ],
+        "events": [
+          {
+            "target": 0,
+            "add": false
+          },
+          {
+            "target": 0,
+            "add": false
+          },
+          {
+            "target": 0,
+            "add": false
+          }
+        ],
+        "constraints": [
+          {
+            "fact": 0,
+            "atLeast": 2,
+            "crossAtLeast": null,
+            "priority": 0,
+            "writes": 0,
+            "value": 5,
+            "delay": 1,
+            "fails": 0,
+            "retry": 0,
+            "timeout": 10
+          },
+          {
+            "fact": 0,
+            "atLeast": 1,
+            "crossAtLeast": null,
+            "priority": 3,
+            "writes": 0,
+            "value": 4,
+            "delay": 20,
+            "fails": 2,
+            "retry": 2,
+            "timeout": 10
+          },
+          {
+            "fact": 0,
+            "atLeast": 2,
+            "crossAtLeast": null,
+            "priority": 1,
+            "writes": 0,
+            "value": 3,
+            "delay": 20,
+            "fails": 0,
+            "retry": 0,
+            "timeout": 3
+          }
+        ],
+        "effects": [],
+        "source": null,
+        "snapshotEvents": [1]
+      }
+    ],
+    "boundary": "throw",
+    "history": true,
+    "trace": true,
+    "steps": [
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 6,
+        "value": 2
+      },
+      {
+        "op": "batch",
+        "module": 0,
+        "writes": [[1275856132, 0]]
+      },
+      {
+        "op": "begin"
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 2097205354,
+        "value": 4
+      },
+      {
+        "op": "end"
+      },
+      {
+        "op": "back",
+        "steps": 2
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 815861508,
+        "value": -1
+      },
+      {
+        "op": "date",
+        "module": 0,
+        "ms": 2
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 1590945978,
+        "value": 0
+      },
+      {
+        "op": "tick"
+      },
+      {
+        "op": "tick"
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1229245125,
+        "value": 0
+      }
+    ],
+    "batch": null,
+    "maxSnapshots": 3,
+    "respectsAbort": false,
+    "maxRuns": 1
+  },
+  {
+    "modules": [
+      {
+        "facts": 1,
+        "date": false,
+        "derivations": [
+          {
+            "facts": [0],
+            "derived": [],
+            "threshold": 4,
+            "throwsAt": 7
+          },
+          {
+            "facts": [0],
+            "derived": [0],
+            "threshold": 1,
+            "throwsAt": null
+          }
+        ],
+        "events": [
+          {
+            "target": 0,
+            "add": false
+          },
+          {
+            "target": 0,
+            "add": false
+          },
+          {
+            "target": 0,
+            "add": false
+          }
+        ],
+        "constraints": [
+          {
+            "fact": 0,
+            "atLeast": 2,
+            "crossAtLeast": null,
+            "priority": 0,
+            "writes": 0,
+            "value": 5,
+            "delay": 1,
+            "fails": 0,
+            "retry": 0,
+            "timeout": 10
+          },
+          {
+            "fact": 0,
+            "atLeast": 1,
+            "crossAtLeast": null,
+            "priority": 3,
+            "writes": 0,
+            "value": 4,
+            "delay": 20,
+            "fails": 2,
+            "retry": 2,
+            "timeout": 10
+          },
+          {
+            "fact": 0,
+            "atLeast": 2,
+            "crossAtLeast": null,
+            "priority": 1,
+            "writes": 0,
+            "value": 3,
+            "delay": 20,
+            "fails": 0,
+            "retry": 0,
+            "timeout": 3
+          }
+        ],
+        "effects": [],
+        "source": null,
+        "snapshotEvents": [1]
+      }
+    ],
+    "boundary": "throw",
+    "history": true,
+    "trace": true,
+    "steps": [
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 6,
+        "value": 2
+      },
+      {
+        "op": "batch",
+        "module": 0,
+        "writes": [[1275856132, 0]]
+      },
+      {
+        "op": "begin"
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 6,
+        "value": 2
+      },
+      {
+        "op": "batch",
+        "module": 0,
+        "writes": [[1275856132, 0]]
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 2097205354,
+        "value": 4
+      },
+      {
+        "op": "end"
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 0,
+        "value": 7
+      },
+      {
+        "op": "back",
+        "steps": 2
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 815861508,
+        "value": -1
+      },
+      {
+        "op": "date",
+        "module": 0,
+        "ms": 2
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 1590945978,
+        "value": 0
+      },
+      {
+        "op": "tick"
+      },
+      {
+        "op": "tick"
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1229245125,
+        "value": 0
+      }
+    ],
+    "batch": null,
+    "maxSnapshots": 10,
+    "respectsAbort": false,
+    "maxRuns": 1
+  }
+]

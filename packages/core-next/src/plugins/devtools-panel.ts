@@ -5,6 +5,7 @@
  * Imported by devtools.ts; depends only on devtools-types.ts.
  */
 
+import { hasFeature } from "../api/feature.js";
 import type { ModuleSchema, System } from "../types/index.js";
 import type { ClauseResult } from "../types/predicate.js";
 import {
@@ -884,12 +885,16 @@ export function updatePerfSection(refs: PanelRefs, perf: PerfMetrics) {
   }
 }
 
+/** Detects the history feature (§1.1): null without history(). */
+const historyOf = (system: System<ModuleSchema>) =>
+  hasFeature(system, "history") ? system.history : null;
+
 /** @internal Update time-travel button states and snapshot label. */
 export function updateHistoryControls(
   refs: PanelRefs,
   system: System<ModuleSchema>,
 ) {
-  const tt = system.history;
+  const tt = historyOf(system);
   if (!tt) {
     refs.historySection.style.display = "none";
 
@@ -916,16 +921,15 @@ export function setupHistoryButtons(
   system: System<ModuleSchema>,
 ) {
   refs.undoBtn.addEventListener("click", () => {
-    if (system.history && system.history.currentIndex > 0) {
-      system.history.goBack(1);
+    const tt = historyOf(system);
+    if (tt && tt.currentIndex > 0) {
+      tt.goBack(1);
     }
   });
   refs.redoBtn.addEventListener("click", () => {
-    if (
-      system.history &&
-      system.history.currentIndex < system.history.snapshots.length - 1
-    ) {
-      system.history.goForward(1);
+    const tt = historyOf(system);
+    if (tt && tt.currentIndex < tt.snapshots.length - 1) {
+      tt.goForward(1);
     }
   });
 }

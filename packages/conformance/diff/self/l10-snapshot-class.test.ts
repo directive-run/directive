@@ -161,8 +161,12 @@ describe("only the L10 (ay) twin names snapshotDynamic", () => {
   const L8 = "l8-fuzz-ay-hook-onSnapshot-missing";
 
   it("is the L8 requires entry's twin, with the class swapped", () => {
-    const naming = all.filter((e) =>
-      JSON.stringify(e.bound ?? {}).includes('"snapshotDynamic"'),
+    // Row (ay)'s thrown form (afterPausedThrow, seed 282449414) names it
+    // too, narrowed by its own mark (diff/self/l13-ay-throw-while-paused).
+    const naming = all.filter(
+      (e) =>
+        e.afterPausedThrow !== true &&
+        JSON.stringify(e.bound ?? {}).includes('"snapshotDynamic"'),
     );
     expect(naming.map((e) => e.id)).toEqual([TWIN]);
     const twin = naming[0] as Divergence;

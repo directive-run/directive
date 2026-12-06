@@ -9,6 +9,7 @@
 
 import type {
   ErrorBoundaryConfig,
+  HistoryOption,
   InferDerivations,
   InferEvents,
   InferFacts,
@@ -769,9 +770,13 @@ export function useHistory(
   const state = shallowRef<ReturnType<typeof buildHistoryState>>(
     buildHistoryState(system),
   );
-  const unsub = system.onHistoryChange(() => {
-    state.value = buildHistoryState(system);
-  });
+  // Detects history (Q10): on 2.0 without history() onHistoryChange throws,
+  // and 1.35's off history never fires, so null means nothing to hear.
+  const unsub = state.value
+    ? system.onHistoryChange(() => {
+        state.value = buildHistoryState(system);
+      })
+    : () => {};
   onScopeDispose(unsub);
   return state;
 }
@@ -784,6 +789,8 @@ export function useHistory(
 interface UseDirectiveConfig {
   plugins?: Plugin<any>[];
   trace?: TraceOption;
+  /** `history()` from "@directive-run/core/history" (2.0, F14). */
+  history?: HistoryOption;
   errorBoundary?: ErrorBoundaryConfig;
   tickMs?: number;
   zeroConfig?: boolean;
@@ -833,6 +840,7 @@ function _createDirectiveSystem<M extends ModuleSchema>(
   const systemConfig = {
     module: moduleDef,
     plugins: plugins.length > 0 ? plugins : undefined,
+    history: config?.history,
     trace: config?.trace,
     errorBoundary: config?.errorBoundary,
     tickMs: config?.tickMs,

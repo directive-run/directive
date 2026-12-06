@@ -2,6 +2,7 @@
  * System Types - Type definitions for the system
  */
 
+import type { Feature } from "../api/feature.js";
 import type { ErrorBoundaryConfig } from "./errors.js";
 import type { EventsAccessorFromSchema, SystemEvent } from "./events.js";
 import type { Facts } from "./facts.js";
@@ -116,8 +117,11 @@ export interface HistoryConfig {
   redactSnapshot?: (facts: Record<string, unknown>) => Record<string, unknown>;
 }
 
-/** History option: boolean shorthand or full config (presence implies enabled) */
-export type HistoryOption = boolean | HistoryConfig;
+/**
+ * createSystem's `history:` (B6-3, F1): `history(config)` from
+ * "@directive-run/core/history"; false, null or undefined is off.
+ */
+export type HistoryOption = Feature<"history"> | false | null;
 
 /** Trace configuration for per-run reconciliation changelogs */
 export interface TraceConfig {

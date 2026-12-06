@@ -10,6 +10,7 @@
 import type {
   CreateSystemOptionsNamed,
   CreateSystemOptionsSingle,
+  HistoryOption,
   ModuleSchema,
   ModulesMap,
   NamespacedSystem,
@@ -22,15 +23,22 @@ export * from "../../packages/core-next/dist/index.js";
  * Every slot `index.ts` adds, spelled out: `FeatureName` would leak an
  * unnameable `FeatureMembers` into adapters' inferred declarations (TS4058).
  */
-type Every = "meta" | "inspect" | "observe" | "distributable";
+type Every = "meta" | "inspect" | "observe" | "history" | "distributable";
+
+/** 1.35's `history:` shapes, which `index.ts` translates (B6-3). */
+type History135 = {
+  history?: HistoryOption | boolean | Record<string, unknown>;
+};
 
 export declare function createSystem<
   S extends ModuleSchema,
   const O extends object = object,
->(options: CreateSystemOptionsSingle<S> & O): SingleModuleSystem<S, Every>;
+>(
+  options: Omit<CreateSystemOptionsSingle<S>, "history"> & History135 & O,
+): SingleModuleSystem<S, Every>;
 export declare function createSystem<
   const Modules extends ModulesMap,
   const O extends object = object,
 >(
-  options: CreateSystemOptionsNamed<Modules> & O,
+  options: Omit<CreateSystemOptionsNamed<Modules>, "history"> & History135 & O,
 ): NamespacedSystem<Modules, Every>;

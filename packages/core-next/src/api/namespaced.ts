@@ -459,8 +459,10 @@ export function createNamespacedSystem(
   // module's own list prefixed, or all its events; a module left out of
   // `history.snapshotModules` lists none (system-module-transform.ts:1003).
   // Built only with history on: a system without it pays nothing (L8a).
-  const kept = (options.history as { snapshotModules?: string[] })
-    ?.snapshotModules;
+  // B6-3: from the `history()` value's options (history.ts).
+  const kept = (
+    options.history as { options_?: { snapshotModules?: string[] } } | null
+  )?.options_?.snapshotModules;
   const snapEvents: string[] | undefined = history ? [] : undefined;
   let filtered = false;
   /** Each namespace's flattened module, which unregisterModule takes out. */
@@ -868,8 +870,17 @@ export function createNamespacedSystem(
         let view = eventViews.get(ns);
         if (!view) {
           view = hardened({
-            get: (name) => (payload?: Rec) =>
-              system.dispatch({ type: ns + SEPARATOR + name, ...payload }),
+            // Not a thenable: `then` reads as undefined, so awaiting a
+            // namespace view resolves to it. An event literally named "then"
+            // still dispatches through system.dispatch({ type: "ns::then" }).
+            get: (name) =>
+              name === "then"
+                ? undefined
+                : (payload?: Rec) =>
+                    system.dispatch({
+                      type: ns + SEPARATOR + name,
+                      ...payload,
+                    }),
           });
           eventViews.set(ns, view);
         }

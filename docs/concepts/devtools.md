@@ -164,7 +164,7 @@ every 100 ms for up to 10 s).
 - [`loggingPlugin`](./logging.md) – same events, in stdout.
 - [`performancePlugin`](./performance.md) – perf metrics as a
   programmatic snapshot rather than a panel section.
-- [`createAuditLedger`](./audit-ledger.md) – tamper-evident persistence
+- [`createAuditLedger`](./audit-ledger.md) – hash-chained event persistence (detects accidental corruption only)
   with PII redaction.
 - [`emitDevToolsEvent`](https://github.com/directive-run/directive/blob/main/packages/core/src/plugins/devtools-ai-bridge.ts)
   – emit AI agent events into the devtools event stream.

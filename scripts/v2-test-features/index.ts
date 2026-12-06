@@ -10,7 +10,10 @@
  * still fails. Never shipped.
  */
 
+import isDevelopment from "#is-development";
+import { FEATURE } from "../../packages/core-next/src/api/feature.js";
 import { distributable } from "../../packages/core-next/src/distributable.js";
+import { history } from "../../packages/core-next/src/history.js";
 import { createSystem as createSystemV2 } from "../../packages/core-next/src/index.js";
 import { inspect } from "../../packages/core-next/src/inspect.js";
 import { meta } from "../../packages/core-next/src/meta.js";
@@ -29,6 +32,15 @@ export function withEveryFeature<O extends object>(options: O): O {
   const out: Record<string, unknown> = { ...options };
   for (const [slot, make] of Object.entries(all)) {
     out[slot] ??= make();
+  }
+  // B6-3: history is translated, not added (1.35 has it off by default):
+  // `history: true` or a config becomes `history(config)`, and zeroConfig
+  // with no `history:` key becomes `history()` in development (F1, F3).
+  const h = out.history as Record<string, unknown> | boolean | undefined;
+  if (h === true || (h && typeof h === "object" && !(FEATURE in h))) {
+    out.history = history(h === true ? {} : (h as never));
+  } else if (h === undefined && out.zeroConfig && isDevelopment) {
+    out.history = history();
   }
 
   return out as O;

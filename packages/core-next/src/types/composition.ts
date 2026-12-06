@@ -288,8 +288,11 @@ export interface NamespacedSystem<
   readonly _mode: "namespaced";
   /** Namespaced facts accessor: system.facts.auth.token */
   readonly facts: MutableNamespacedFacts<Modules>;
-  /** History API for undo/redo, rollback, audit trails (if enabled) */
-  readonly history: HistoryAPI | null;
+  /**
+   * History API for undo/redo, rollback, audit trails: with `history()`
+   * from "@directive-run/core/history" (F2).
+   */
+  readonly history: Slot<F, "history", HistoryAPI>;
   /** Namespaced derivations accessor: system.derive.auth.status */
   readonly derive: NamespacedDerivations<Modules> & DerivationsControl;
   /** Events accessor (union of all module events) */
@@ -409,8 +412,15 @@ export interface NamespacedSystem<
    */
   onSettledChange(listener: () => void): () => void;
 
-  /** Subscribe to history state changes (snapshot taken, navigation). */
-  onHistoryChange(listener: () => void): () => void;
+  /**
+   * Subscribe to history state changes (snapshot taken, navigation): with
+   * `history()` (F2).
+   */
+  readonly onHistoryChange: Slot<
+    F,
+    "history",
+    (listener: () => void) => () => void
+  >;
 
   /**
    * Read a derivation value by namespaced key.
@@ -738,8 +748,11 @@ export interface SingleModuleSystem<
   readonly _mode: "single";
   /** Direct facts accessor: system.facts.count */
   readonly facts: Facts<S["facts"]>;
-  /** History API for undo/redo, rollback, audit trails (if enabled) */
-  readonly history: HistoryAPI | null;
+  /**
+   * History API for undo/redo, rollback, audit trails: with `history()`
+   * from "@directive-run/core/history" (F2).
+   */
+  readonly history: Slot<F, "history", HistoryAPI>;
   /** Direct derivations accessor: system.derive.doubled */
   readonly derive: InferDerivations<S> & DerivationsControl<S>;
   /** Direct events accessor: system.events.increment() */
@@ -838,8 +851,15 @@ export interface SingleModuleSystem<
    */
   onSettledChange(listener: () => void): () => void;
 
-  /** Subscribe to history state changes (snapshot taken, navigation). */
-  onHistoryChange(listener: () => void): () => void;
+  /**
+   * Subscribe to history state changes (snapshot taken, navigation): with
+   * `history()` (F2).
+   */
+  readonly onHistoryChange: Slot<
+    F,
+    "history",
+    (listener: () => void) => () => void
+  >;
 
   /**
    * Read a derivation value by key.

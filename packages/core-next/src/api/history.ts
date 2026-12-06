@@ -1,9 +1,10 @@
 /**
- * History (L8a, L8b), as a system part: 1.35's `history:` option, with no import.
- * `createSystem` wires it on every system (L8 RFC, A1, O1); `createSystemCore`
- * and the floor go without it. With the option off it creates nothing: no
- * buffer, no listener set; `system.history` is null and `onHistoryChange`
- * adds a listener nothing calls (1.35 engine.ts:2605, 4343–4348).
+ * History (L8a, L8b) as a feature import (B6-3, F1): `history: history({ … })`
+ * from `@directive-run/core/history`. Without it `system.history` and
+ * `system.onHistoryChange` throw featureMissing (F2), and no buffer or
+ * listener set is made. `withHistory(false)` is still 1.35's off manager for
+ * `createHistoryManager` (history-manager.ts): `history` null, and an
+ * `onHistoryChange` nothing calls (1.35 engine.ts:2605, 4343–4348).
  *
  * The manager is 1.35's (utils/history.ts). The core keeps the seam
  * (core.ts): the pass asks `history_` for its one snapshot, folds an effect
@@ -33,9 +34,10 @@
  */
 
 import isDevelopment from "#is-development";
-import type { Snapshot } from "../types/index.js";
+import type { HistoryConfig, Snapshot } from "../types/index.js";
 import type { SystemPart } from "./core.js";
 import { DEV_PROXY_TARGET, isPrototypeSafe } from "./facts.js";
+import { FEATURE, type Feature } from "./feature.js";
 
 type Rec = Record<string, unknown>;
 
@@ -466,3 +468,47 @@ export const withHistory =
       snap_: (label) => (label ? takeSnapshot(label) : refreshLatestSnapshot()),
     };
   };
+
+/** A `history()` value: the feature, and its options for the namespaced form. */
+export interface HistoryFeature extends Feature<"history"> {
+  /** Read by createNamespacedSystem for `snapshotModules` (L8). */
+  readonly options_: HistoryConfig;
+}
+
+/**
+ * The `history` feature (F1): `createSystem({ …, history: history({
+ * maxSnapshots }) })`. Adds `system.history` and `system.onHistoryChange`.
+ */
+export const history = (config?: HistoryConfig | null): HistoryFeature => {
+  // history(null) is history(): the defaults, not a TypeError on its reads.
+  const options = config ?? {};
+
+  return {
+    [FEATURE]: "history",
+    options_: options,
+    install: (context) => {
+      if (isDevelopment) {
+        // 1.35's snapshotModules checks (system.ts:271–280, 1116–1122), here
+        // since B6-3 (RFC §7): only the namespaced form's module has `ns_`,
+        // whose second entry is the modules map.
+        const listed = options.snapshotModules;
+        const ns = (context.module as { ns_?: [unknown, object] }).ns_;
+        if (listed && !ns) {
+          console.warn(
+            "[Directive] history.snapshotModules has no effect in single-module mode. Use history.snapshotEvents on the module definition instead, or switch to createSystem({ modules: { ... } }) for multi-module filtering.",
+          );
+        } else if (listed) {
+          const names = Object.keys(ns![1]);
+          for (const name of listed) {
+            if (!names.includes(name)) {
+              console.warn(
+                `[Directive] history.snapshotModules entry "${name}" doesn't match any module. Available modules: ${names.join(", ")}`,
+              );
+            }
+          }
+        }
+      }
+      withHistory(options)(context);
+    },
+  };
+};

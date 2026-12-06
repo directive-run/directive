@@ -149,9 +149,9 @@
       </div>
       <div id="verify-status" class="verify-status"></div>
       <small class="muted" style="display:block; margin-bottom:0.5rem;">
-        djb2 32-bit chain — detects accidental + light-adversarial tamper.
+        djb2 32-bit chain — detects accidental mid-log corruption only (not a last-entry edit, a dropped tail, or a recomputed chain).
         <strong>NOT cryptographic.</strong> For production, pair with WORM
-        storage + signing keys (v2). Tamper button simulates on a JSON
+        storage and keep signed copies outside the log. Tamper button simulates on a JSON
         clone — live entries are <code>Object.freeze</code>d at write
         time, so in-process mutation throws.
       </small>

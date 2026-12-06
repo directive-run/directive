@@ -1,8 +1,9 @@
 /**
  * P3-F3 in production: silent for options, codes not text for stubs.
  * - The trace option, built in L9b, warns nothing and makes `system.trace`
- *   the trace (null without it). The history option, built in L8, makes `system.history` the
- *   manager; with it off, history is null and onHistoryChange never fires.
+ *   the trace (null without it). `history: history()` (an import since
+ *   B6-3) makes `system.history` the manager; without it, history and
+ *   onHistoryChange throw featureMissing on use (F2).
  * - The unbuilt system members are left out (their names alone would put the
  *   minimal app past its 28,800 B ceiling): a call is the platform's
  *   TypeError, as before this slice.
@@ -19,6 +20,7 @@ vi.mock("#is-development", () => ({ default: false }));
 const { createModule } = await import("../api/core.js");
 const { FEATURE_MISSING, featureMissing } = await import("../api/missing.js");
 const { distributable } = await import("../api/distributable.js");
+const { history } = await import("../api/history.js");
 const { t } = await import("../api/schema-builders.js");
 const { createSystem } = await import("../api/system.js");
 
@@ -49,24 +51,28 @@ describe.each(["single", "namespaced"])("production, %s system", (form) => {
       ? createSystem({ module: mod(), ...options } as any)
       : createSystem({ modules: { m: mod() }, ...options } as any);
 
-  it("the trace option warns nothing and turns the trace on; history off is null", () => {
+  it("the trace option warns nothing and turns the trace on; history off throws featureMissing on use (F2)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const system = build({ history: false, trace: true });
     system.start();
     expect(warn).not.toHaveBeenCalled();
-    expect(system.history).toBeNull();
+    expect(() => system.history).toThrow(
+      expect.objectContaining({ code: FEATURE_MISSING, feature: "history" }),
+    );
+    expect(() => system.onHistoryChange).toThrow(
+      expect.objectContaining({ code: FEATURE_MISSING, feature: "history" }),
+    );
     expect(system.trace).toEqual([]);
-    const listener = vi.fn();
-    const off = system.onHistoryChange(listener);
     (form === "single" ? system.facts : system.facts.m).n = 1;
-    off();
-    expect(listener).not.toHaveBeenCalled();
     system.destroy();
   });
 
   it("with history set, system.history is the manager and nothing warns", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const system = build({ history: { maxSnapshots: 10 }, trace: true });
+    const system = build({
+      history: history({ maxSnapshots: 10 }),
+      trace: true,
+    });
     system.start();
     expect(warn).not.toHaveBeenCalled();
     expect(system.history).not.toBeNull();
@@ -99,12 +105,27 @@ describe("production stub exports", () => {
 });
 
 describe("production plugins: [undefined]", () => {
-  it("throws 1.35's TypeError, reading 'name'", () => {
-    const error = thrown(() =>
-      createSystem({ module: mod(), plugins: [undefined] } as any),
-    );
+  it("as in 1.35, a lone one builds, and start() throws the TypeError reading 'name'", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const system = createSystem({ module: mod(), plugins: [undefined] } as any);
+    const error = thrown(() => system.start());
     expect(error).toBeInstanceOf(TypeError);
     expect(error.message).toContain("reading 'name'");
     expect(error.code).toBeUndefined();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errors.mock.calls.map((call) => call[0])).toContain(
+      "[Directive] Plugin emitInit failure",
+    );
+  });
+
+  it("before another plugin, it throws that TypeError at createSystem, as 1.35 does", () => {
+    const error = thrown(() =>
+      createSystem({
+        module: mod(),
+        plugins: [undefined, { name: "real" }],
+      } as any),
+    );
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error.message).toContain("reading 'name'");
   });
 });
