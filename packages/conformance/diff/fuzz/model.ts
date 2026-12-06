@@ -3267,7 +3267,7 @@ function steps(spec: FuzzSpec): Step[] {
           op: "run",
           label,
           fn: (system, ctx) => {
-            if (system.history) {
+            if (historyIsOn(system, ctx)) {
               historyStepRun(system.history, s);
               historyRecord(system.history, ctx);
             }
@@ -3509,6 +3509,20 @@ function metaRecord(system: any, spec: FuzzSpec, ctx: BuildContext): void {
  * `self` and `a` pivots), and `doctor.checkAgainst` against
  * `inspect().constraints`. Each answer, or what it throws, is recorded.
  */
+/**
+ * Whether history is on, asked the way the engine under test answers it:
+ * 2.0's root `hasFeature` (its `history` member throws when the part is off,
+ * RFC B5 row F2, Q10), and 1.35's `history`, null when off. Navigation steps
+ * run exactly when this is true, on both engines.
+ */
+function historyIsOn(system: any, ctx: BuildContext): boolean {
+  const hasFeature = (ctx.core as any).hasFeature;
+
+  return typeof hasFeature === "function"
+    ? hasFeature(system, "history")
+    : system.history != null;
+}
+
 function toolsRecord(system: any, spec: FuzzSpec, ctx: BuildContext): void {
   const multi = spec.modules.length > 1;
   const preds = spec.predicates;

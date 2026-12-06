@@ -12039,7 +12039,7 @@
           "layer": "L8",
           "by": ["member .history", "option history"]
         },
-        "the members of system.history (U12) > is null when history is not asked for": {
+        "the members of system.history (U12) > is not available when history is not asked for": {
           "layer": "L8",
           "by": ["member .history"]
         },
