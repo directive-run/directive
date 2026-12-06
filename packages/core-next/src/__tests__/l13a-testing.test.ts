@@ -135,8 +135,11 @@ describe.each(["single", "namespaced"])("row (bz), %s test system", (form) => {
 
     ts.start();
     // 1.35: isReady and trace are read once, when the object is spread.
+    // B6-4 (F4): without trace() the copy keeps trace's featureMissing getter.
     expect(Object.getOwnPropertyDescriptor(ts, "isReady")?.get).toBeUndefined();
-    expect(Object.getOwnPropertyDescriptor(ts, "trace")?.get).toBeUndefined();
+    expect(() => ts.trace).toThrow(
+      expect.objectContaining({ feature: "trace" }),
+    );
     expect(ts.isReady).toBe(ready);
     // No member is added or dropped by the getters.
     expect(Object.keys(ts)).toEqual(keys);

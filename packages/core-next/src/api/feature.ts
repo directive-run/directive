@@ -27,6 +27,11 @@ export interface Feature<K extends string = string, Api = unknown> {
   install(rt: SystemContext): void;
   /** Type only: the members the slot adds. */
   readonly api_?: Api;
+  /**
+   * Features this one needs, each installed in its own slot when the caller
+   * left that slot empty (Q6: `trace()` brings `inspect()`).
+   */
+  readonly with_?: readonly Feature[];
 }
 
 /**
@@ -38,6 +43,7 @@ const MEMBERS: Record<string, string[]> = {
   inspect: ["inspect"],
   observe: ["observe"],
   history: ["history", "onHistoryChange"],
+  trace: ["trace"],
   distributable: ["getDistributableSnapshot", "watchDistributableSnapshot"],
 };
 
@@ -93,32 +99,44 @@ export const slotPart =
   };
 
 /**
+ * The slot values `createSystem` installs: `options`, with each feature a
+ * configured feature needs (`with_`) in its slot when that slot is empty
+ * (null, undefined or false), so it installs at that slot's own place,
+ * before the plugins see the system (Q6).
+ */
+export const featureValues = (
+  options: Record<string, unknown>,
+): Record<string, unknown> => {
+  const values = { ...options };
+  for (const value of Object.values(options)) {
+    for (const needed of (value as Feature | null)?.[FEATURE]
+      ? ((value as Feature).with_ ?? [])
+      : []) {
+      values[needed[FEATURE]] ||= needed;
+    }
+  }
+
+  return values;
+};
+
+/**
  * The first part: records `slots` (filled as each slot part installs) on the
  * system, so `hasFeature` answers inside a plugin's onInit, which
- * `withPlugins` runs before the last part.
+ * `withPlugins` runs before the last parts; and gives each member of a slot
+ * `values` leaves empty a getter that throws `featureMissing` (the getter
+ * table), so a plugin's onInit that reads one already gets the error.
  */
 export const slotListPart =
-  (slots: Set<string>): SystemPart =>
+  (slots: Set<string>, values: Record<string, unknown>): SystemPart =>
   ({ system }) => {
     // Enumerable, so a copy of the system (`{ ...system }`, as
     // createTestSystem makes) keeps it.
     Object.defineProperty(system, SLOTS, { value: slots, enumerable: true });
-  };
-
-/**
- * The last part: gives each member of an empty slot a getter that throws
- * `featureMissing`.
- */
-export const slotsPart =
-  (slots: Set<string>): SystemPart =>
-  ({ system }) => {
-    // No constraints and no resolvers: no requirement to explain (1.35).
-    system.explain ??= () => null;
     for (const slot of Object.keys(MEMBERS)) {
-      if (!slots.has(slot)) {
+      if (!values[slot]) {
         for (const member of MEMBERS[slot]!) {
-          // Not enumerable, even over the base system's own `meta: {}`, so a
-          // spread copy (`{ ...system }`) does not call it.
+          // Not enumerable, even over the base system's own `meta: {}` and
+          // `trace` getter, so a spread copy (`{ ...system }`) does not call it.
           Object.defineProperty(system, member, {
             configurable: true,
             enumerable: false,
@@ -128,6 +146,11 @@ export const slotsPart =
       }
     }
   };
+
+/** The last part: no constraints and no resolvers, no requirement to explain (1.35). */
+export const slotsPart: SystemPart = ({ system }) => {
+  system.explain ??= () => null;
+};
 
 /**
  * Copies `system`'s featureMissing getters onto `copy`: a spread

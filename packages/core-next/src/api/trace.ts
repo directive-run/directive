@@ -1,9 +1,10 @@
 /**
- * `system.trace`, as a system part (L9b; 1.35 core/engine-trace.ts and its
- * call sites in engine.ts): with the `trace` option on, each pass that did
- * something becomes an entry in a ring of `maxRuns` (100). It is built from
- * the kernel's records; with the option off the part subscribes to nothing,
- * so a pass does main's work.
+ * `system.trace` as a feature import (B6-4, F4; L9b, 1.35
+ * core/engine-trace.ts and its call sites in engine.ts): with `trace: trace()`
+ * from `@directive-run/core/trace`, each pass that did something becomes an
+ * entry in a ring of `maxRuns` (100). It is built from the kernel's records;
+ * without it the system carries none of this, and `system.trace` throws
+ * featureMissing (F2's rule).
  *
  * - A write is queued when it happens and moved into the next pass's entry
  *   when that pass starts (R3). A pass with no fact change, constraint hit,
@@ -25,7 +26,10 @@
  */
 
 import type { KernelEvent } from "../kernel.js";
+import type { TraceConfig } from "../types/index.js";
 import type { SystemPart } from "./core.js";
+import { FEATURE, type Feature } from "./feature.js";
+import { inspect } from "./inspect.js";
 import type { RequirementWithId } from "./requirements.js";
 import type { FactChange } from "./types.js";
 
@@ -79,14 +83,10 @@ const chain: [string, (row: Rec) => string][] = [
 ];
 
 export const withTrace =
-  (option: boolean | { maxRuns?: number } | undefined): SystemPart =>
+  (option: TraceConfig): SystemPart =>
   (context) => {
-    // 1.35 turns it on with `true` or any object (engine-trace.ts:162–165).
-    if ((option !== true && typeof option !== "object") || !option) {
-      return;
-    }
     const { kernel, module, system, emit_: emit } = context;
-    const maxRuns = (option as { maxRuns?: number }).maxRuns ?? 100;
+    const maxRuns = option.maxRuns ?? 100;
     const m = module as Rec;
     const metaOf = (defs: Rec | undefined, id: string) => defs?.[id]?.meta;
     const entries: Entry[] = [];
@@ -342,13 +342,28 @@ export const withTrace =
     context.trace_ = true;
     const read = () => (cache ??= Object.freeze(entries.slice(head)));
     Object.defineProperty(system, "trace", { get: read });
-    // Without the inspect feature there is no inspect() to extend (B6-1).
-    const inspect = system.inspect as (() => Rec) | undefined;
-    if (inspect) {
-      system.inspect = () => ({
-        ...inspect(),
-        traceEnabled: true,
-        trace: structuredClone(read()),
-      });
-    }
+    // trace() brings inspect() (Q6), so there is always one to extend.
+    const inspect = system.inspect as () => Rec;
+    system.inspect = () => ({
+      ...inspect(),
+      traceEnabled: true,
+      trace: structuredClone(read()),
+    });
   };
+
+/** A `trace()` value: the feature, which brings `inspect()` (Q6). */
+export interface TraceFeature extends Feature<"trace"> {
+  readonly with_: readonly [Feature<"inspect">];
+}
+
+/**
+ * The `trace` feature (F4): `createSystem({ …, trace: trace({ maxRuns })
+ * })`. Adds `system.trace`, a ring of `maxRuns` (100) per-run entries, and
+ * the trace fields of `system.inspect()`; installs `inspect()` when the
+ * caller did not pass it (Q6).
+ */
+export const trace = (options: TraceConfig = {}): TraceFeature => ({
+  [FEATURE]: "trace",
+  with_: [inspect()],
+  install: withTrace(options),
+});

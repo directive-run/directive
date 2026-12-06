@@ -18,6 +18,7 @@ import { createSystem as createSystemV2 } from "../../packages/core-next/src/ind
 import { inspect } from "../../packages/core-next/src/inspect.js";
 import { meta } from "../../packages/core-next/src/meta.js";
 import { observe } from "../../packages/core-next/src/observe.js";
+import { trace } from "../../packages/core-next/src/trace.js";
 
 export * from "../../packages/core-next/src/index.js";
 
@@ -41,6 +42,12 @@ export function withEveryFeature<O extends object>(options: O): O {
     out.history = history(h === true ? {} : (h as never));
   } else if (h === undefined && out.zeroConfig && isDevelopment) {
     out.history = history();
+  }
+  // B6-4: trace likewise (off by default in 1.35): `trace: true` or a config
+  // becomes `trace(config)` (F4).
+  const t = out.trace as Record<string, unknown> | boolean | undefined;
+  if (t === true || (t && typeof t === "object" && !(FEATURE in t))) {
+    out.trace = trace(t === true ? {} : (t as never));
   }
 
   return out as O;
