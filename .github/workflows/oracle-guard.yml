@@ -5,7 +5,10 @@ name: Oracle guard
 # touches packages/core-next may not also touch the conformance harness,
 # except to add or change signed entries in diff/divergences.json (with
 # harness.lock.json), or to remove entries (removal only tightens), or to
-# remove the names it ships from contracts/next-unshipped.json.
+# remove the names it ships from contracts/next-unshipped.json. The named
+# stacked feature steps in contracts/stacked-steps.json (read from the base
+# checkout, never the head; number + head branch + base main) may carry both;
+# the label and the other checks still apply to them.
 #
 # Why pull_request_target, and why it is safe here:
 # - The guard must not run the PR's own code, or a PR could rewrite the rules

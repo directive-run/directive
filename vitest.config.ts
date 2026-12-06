@@ -225,8 +225,7 @@ function workspaceRequiresThroughVite() {
 }
 
 export default defineConfig({
-  // Temporary (RFC Q7): engineTestFeatures() gives v2 test files every
-  // feature; it is empty on v1.
+  // One plugins key: main's workspace-require rewrite, then the temporary v2 feature resolver.
   plugins: [workspaceRequiresThroughVite(), ...engineTestFeatures()],
   // engineAlias() is empty unless DIRECTIVE_ENGINE=v2; it goes first so it wins.
   resolve: { alias: [...engineAlias(), ...buildAlias()] },
