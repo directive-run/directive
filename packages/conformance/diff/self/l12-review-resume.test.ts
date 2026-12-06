@@ -285,6 +285,7 @@ describe("row (ay) excuses nothing after an explicit resume (the L12 principal r
         UNANNOUNCED,
         "l10-fuzz-ay-hook-onSnapshot-missing",
         "l10-fuzz-ay-hook-onSnapshot-missing-unannounced",
+        "l13-fuzz-ay-hook-onSnapshot-missing-after-paused-throw",
         FOLLOWS,
       ].sort(),
     );

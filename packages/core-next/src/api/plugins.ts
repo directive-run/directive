@@ -166,7 +166,9 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
       const hook = HOOKS[at]?.[0];
       if (hook) {
         for (const plugin of plugins) {
-          if (plugin.event_ || plugin[hook]) {
+          // 1.35's broadcast reads `name` off each plugin on every hook.
+          // biome-ignore lint/style/noCommaOperator: the read is the parity point; minified output is unchanged
+          if ((plugin.name, plugin.event_ || plugin[hook])) {
             return true;
           }
         }
@@ -197,21 +199,12 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
     const manager: PluginManager = {
       list: plugins,
       register(plugin) {
-        // Not a plugin object (`plugins: [undefined]`): a clear error in
-        // development (P3-F3). Production reads `name` first, so undefined
-        // or null throws 1.35's TypeError ("reading 'name'") here, not a
-        // mangled one at the first hook. 1.35 throws it here too when the
-        // array has two or more entries; for a lone entry it throws at start().
-        if (isDevelopment && (!plugin || typeof plugin !== "object")) {
-          throw Object.assign(
-            new Error(
-              `[Directive] A plugin must be an object such as { name: "my-plugin", onStart() {} }; got ${String(plugin)}. Check the \`plugins\` array for an undefined entry (an import that does not exist, or a factory that was not called).`,
-            ),
-            { code: "E_INVALID_PLUGIN" },
-          );
-        }
-        const name = plugin.name;
-        const index = plugins.findIndex((p) => p.name === name);
+        // As 1.35 (plugins.ts:317–325): no shape check, and `name` is read
+        // only inside the duplicate search, so a non-object entry (the
+        // `cond && plugin()` idiom's `false`) is kept and ignored by every
+        // hook, while undefined or null throws 1.35's TypeError ("reading
+        // 'name'") at the next register, or at the first hook when alone.
+        const index = plugins.findIndex((p) => p.name === plugin.name);
         if (index !== -1) {
           console.warn(
             `[Directive] Plugin "${plugin.name}" is already registered, replacing...`,
@@ -295,6 +288,10 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
     for (const plugin of initial) {
       manager.register(plugin);
     }
-    init(plugins, system).catch(() => {});
+    // A non-object entry fails the WeakSet add and ends the init pass, as in
+    // 1.35 (engine.ts:4902), which logs it.
+    init(plugins, system).catch((error: unknown) => {
+      console.error("[Directive] Plugin emitInit failure", { error });
+    });
   };
 }
