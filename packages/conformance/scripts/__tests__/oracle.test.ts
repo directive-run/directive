@@ -1560,6 +1560,95 @@ describe("the oracle guard", () => {
       }
     });
 
+    // The wiring, not just the helper: run scripts/oracle-guard.ts --pr as the
+    // workflow does, with fetch stubbed to serve the PR's files and, at the
+    // head sha only, a list that adds the PR. The script must judge from its
+    // checkout's list and never ask the API for the head's.
+    it("the PR-mode script reads the list from its checkout, never the head", () => {
+      const dir = mkdtempSync(join(tmpdir(), "oracle-guard-pr-"));
+      try {
+        const stub = join(dir, "stub.mjs");
+        writeFileSync(
+          stub,
+          `const files = JSON.parse(process.env.FAKE_FILES);
+const contents = JSON.parse(process.env.FAKE_CONTENTS);
+globalThis.fetch = async (url) => {
+  const u = new URL(url);
+  console.log("[fetch] " + u.pathname + u.search);
+  if (u.pathname.endsWith("/files")) {
+    return new Response(JSON.stringify(files.map((filename) => ({ filename }))));
+  }
+  const key = u.pathname.split("/contents/")[1] + "@" + u.searchParams.get("ref");
+  return key in contents ? new Response(contents[key]) : new Response("nf", { status: 404 });
+};
+`,
+        );
+        const run = (number: number, head: string, changed: string[]) => {
+          const event = join(dir, "event.json");
+          writeFileSync(
+            event,
+            JSON.stringify({
+              repository: { full_name: "o/r" },
+              pull_request: {
+                number,
+                head: { sha: "HEADSHA", ref: head },
+                base: { sha: "BASESHA", ref: "main" },
+                labels: [{ name: "oracle-change" }],
+              },
+            }),
+          );
+          const r = spawnSync(
+            join(conformance, "node_modules/.bin/tsx"),
+            [
+              "--import",
+              stub,
+              join(conformance, "scripts/oracle-guard.ts"),
+              "--pr",
+            ],
+            {
+              cwd: conformance,
+              encoding: "utf8",
+              env: {
+                ...process.env,
+                GITHUB_EVENT_PATH: event,
+                GH_TOKEN: "x",
+                FAKE_FILES: JSON.stringify(changed),
+                FAKE_CONTENTS: JSON.stringify({
+                  [`${listPath}@HEADSHA`]: list(
+                    step(listed.number, listed.head),
+                    step(999, "x/sneak"),
+                  ),
+                }),
+              },
+            },
+          );
+          return { status: r.status, out: r.stdout + r.stderr };
+        };
+        // Control: a PR the committed list names passes through the script.
+        const ok = run(listed.number, listed.head, [engine, harness, lock]);
+        expect(ok.out).toMatch(/\[oracle-guard\] ok/);
+        expect(ok.status, ok.out).toBe(0);
+        // #999 is named only by the head's copy, whether or not it changes it.
+        for (const changed of [
+          [engine, harness, lock],
+          [engine, harness, listPath, lock],
+        ]) {
+          const sneak = run(999, "x/sneak", changed);
+          expect(sneak.out).toMatch(
+            /\[fetch\] \/repos\/o\/r\/pulls\/999\/files/,
+          );
+          expect(sneak.out).toMatch(
+            /\[oracle-guard\] PR #999 \(x\/sneak -> main\)/,
+          );
+          expect(sneak.out).toMatch(rule3);
+          expect(sneak.out).not.toMatch(/contents\/[^\s]*stacked-steps\.json/);
+          expect(sneak.status, sneak.out).toBe(1);
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60_000);
+
     it("fails closed on a list it cannot read", () => {
       for (const [steps, why] of [
         [null, /stacked-steps\.json is missing from the base/],
