@@ -250,6 +250,24 @@
         "types": "./dist/trace.d.ts",
         "default": "./dist/trace.js"
       }
+    },
+    "./batch": {
+      "development": {
+        "import": "./dist/development/batch.js",
+        "require": "./dist/development/batch.cjs"
+      },
+      "production": {
+        "import": "./dist/production/batch.js",
+        "require": "./dist/production/batch.cjs"
+      },
+      "require": {
+        "types": "./dist/batch.d.cts",
+        "default": "./dist/batch.cjs"
+      },
+      "import": {
+        "types": "./dist/batch.d.ts",
+        "default": "./dist/batch.js"
+      }
     }
   },
   "files": ["dist"],

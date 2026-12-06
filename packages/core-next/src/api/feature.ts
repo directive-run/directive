@@ -109,6 +109,27 @@ export const slotPart =
   };
 
 /**
+ * F12: a resolver whose `batch:` is enabled needs `batch()` from
+ * "@directive-run/core/batch". The first wrapped one installs the batching
+ * part (it sets `rt.batch_`); one not wrapped throws featureMissing("batch"),
+ * naming the resolver. `enabled: false`, undefined and no key need nothing.
+ * Run on `createSystem`'s resolvers and on each one registered later.
+ */
+export const batchDefs = (
+  rt: SystemContext,
+  defs: Record<string, any> | undefined,
+): void => {
+  for (const id of Object.keys(defs ?? {})) {
+    const value = defs![id]?.batch;
+    if (value?.enabled) {
+      value[FEATURE] === "batch"
+        ? rt.batch_ || value.install(rt)
+        : featureMissing("batch", `resolver "${id}"`, 1);
+    }
+  }
+};
+
+/**
  * The slot values `createSystem` installs: `options`, with each feature a
  * configured feature needs (`with_`) in its slot when that slot is empty
  * (null, undefined or false), so it installs at that slot's own place,

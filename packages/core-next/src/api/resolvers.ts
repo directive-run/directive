@@ -174,7 +174,7 @@ export interface ResolversOptions {
   onEnd: (run: Run) => void;
   onRequeue: (requirementId: string) => void;
   /** The batch part's factory (SystemContext `batch_`), if wired. */
-  batch_?: (host: BatchHost) => Batcher;
+  batch_?: (host: BatchHost) => Batcher | undefined;
 }
 
 /** The run machinery the batch part drives (batch.ts). */
@@ -777,15 +777,18 @@ export function createResolvers(options: ResolversOptions): Resolvers {
    */
   const started = <R extends Run | undefined>(runs: R[]) =>
     [...detached, ...runs].sort((a, b) => a!.stamp_ - b!.stamp_);
-  // The batch part, given the machinery it shares; nothing without it.
-  const batcher = options.batch_?.({
+  // The batch part, given the machinery it shares, at the first batched
+  // requirement (B6-5: batch() may be installed after the resolvers);
+  // nothing without it.
+  let batcher: Batcher | undefined;
+  const host: BatchHost = {
     run_: make,
     start_: start,
     execute_: execute,
     tell_: tell,
     canceled_: canceled,
     leave_: leave,
-  });
+  };
 
   return {
     inflight,
@@ -834,7 +837,12 @@ export function createResolvers(options: ResolversOptions): Resolvers {
       // The seam: the batch part queues it. Without the part (the system
       // core) the requirement waits unmet.
       if (def.batch?.enabled) {
-        batcher?.add_(resolverId, def, req, baseline);
+        (batcher ??= options.batch_?.(host))?.add_(
+          resolverId,
+          def,
+          req,
+          baseline,
+        );
       } else {
         start(def, resolverId, req, baseline);
       }

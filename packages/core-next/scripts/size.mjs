@@ -576,7 +576,7 @@ for (const [name, engine] of Object.entries(engines)) {
 // size-budgets.next.json, and nothing here sets an exit code). `createSystem`
 // wires every part into every app; the beta turns the five below (inspect and
 // distributable are imports since B6-1, observe and meta since B6-2, history
-// since B6-3, the trace since B6-4) into imports,
+// since B6-3, the trace since B6-4, batch since B6-5) into imports,
 // so an app that does not use one does not pay for it. This builds the same
 // fixture against api/system.ts with those parts' imports and `parts` entries
 // removed, as a source edit at bundle time (the inlining of `#is-development`
@@ -584,7 +584,6 @@ for (const [name, engine] of Object.entries(engines)) {
 // validation stay: the fixture uses them. If system.ts no longer has that
 // shape the line is skipped with a warning rather than reported wrong.
 const BETA_OMITTED = [
-  "withBatch",
   "withSources",
   "withRestore",
   // L10a: register, assign, unregister and call (at the beta, as an import).
@@ -635,7 +634,7 @@ if (betaApplied) {
   );
 } else {
   const message =
-    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withBatch, withSources, withRestore, withDynamic and withPredicates as one import and one `parts` entry each; update BETA_OMITTED / betaWiringSource in scripts/size.mjs";
+    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withSources, withRestore, withDynamic and withPredicates as one import and one `parts` entry each; update BETA_OMITTED / betaWiringSource in scripts/size.mjs";
   // Not a budget, but under --check (CI) a skipped line fails, so it cannot
   // vanish from the report unnoticed.
   if (process.argv.includes("--check")) {

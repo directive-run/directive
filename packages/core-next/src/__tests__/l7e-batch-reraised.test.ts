@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { batch } from "../batch.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -54,7 +55,7 @@ describe("a batched requirement raised again while its batch runs", () => {
         fetch: {
           requirement: "FETCH",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 1000, maxSize: 2 },
+          batch: batch({ enabled: true, windowMs: 1000, maxSize: 2 }),
           resolveBatch: async (reqs: any[], ctx: any) => {
             calls.push(reqs.map((r) => r.id));
             await new Promise((r) => setTimeout(r, 20));
@@ -119,7 +120,7 @@ describe("a batched requirement raised again while its batch runs", () => {
         fetch: {
           requirement: "FETCH",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 10, maxSize: 2 },
+          batch: batch({ enabled: true, windowMs: 10, maxSize: 2 }),
           resolveBatch: async (_reqs: any[], ctx: any) => {
             const n = calls.push(calls.length + 1);
             await new Promise((r) => setTimeout(r, 20));

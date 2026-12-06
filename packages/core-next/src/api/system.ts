@@ -15,7 +15,6 @@ import type {
   NamespacedSystem,
   SingleModuleSystem,
 } from "../types/index.js";
-import { withBatch } from "./batch.js";
 import {
   type ErrorSource,
   type SystemPart,
@@ -26,7 +25,7 @@ import { withDefaults } from "./defaults.js";
 import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
-import { featureValues, slotPart, slotsPart } from "./feature.js";
+import { batchDefs, featureValues, slotPart, slotsPart } from "./feature.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
 import { withPredicates } from "./predicate.js";
@@ -86,9 +85,10 @@ export function createSystem<
     // the definitions' meta, so without it they are not frozen.
     slot("meta"),
     withEffects,
-    // L7a: a resolver's `batch:` option needs no import (A1); before the
-    // resolvers, which take its window from the context.
-    withBatch,
+    // B6-5: a resolver's `batch: batch({…})` from "@directive-run/core/batch"
+    // installs the batching part, and an unwrapped enabled one throws (F12);
+    // before the resolvers, which take its window from the context.
+    (rt) => batchDefs(rt, rt.module.resolvers as never),
     // L2: constraints -> requirements -> resolvers.
     withReconcile,
     // B6-1: `inspect: inspect()` from "@directive-run/core/inspect" (F5).

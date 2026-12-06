@@ -15,6 +15,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
+import { batch } from "../batch.js";
 import { createSystem } from "./with-features.js";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -498,7 +499,7 @@ describe("the resolver a run names", () => {
         resolvers: {
           many: {
             requirement: "B",
-            batch: { enabled: true, maxSize: 1 },
+            batch: batch({ enabled: true, maxSize: 1 }),
             resolveBatch: () => wait(5),
           },
         },

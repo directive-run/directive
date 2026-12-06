@@ -1,9 +1,13 @@
 /**
- * Batch resolvers (L7a), as a system part: 1.35's `batch:` option on a
- * resolver, with no import. `createSystem` wires it on every system (A1,
- * O1); `createSystemCore` and the floor go without it, and their resolvers
- * leave a batched requirement unmet. A system with no batched resolver gets
- * nothing from it: no queue, no timer, no listener.
+ * Batch resolvers (L7a), as a feature import since B6-5 (F12): a resolver's
+ * `batch: batch({ windowMs, maxSize, timeoutMs })` from
+ * `@directive-run/core/batch` is 1.35's `batch: { enabled: true, … }`. The
+ * wrapped value carries this part; `createSystem` (and a resolver or module
+ * registered later) installs it at the first enabled one, and an enabled
+ * `batch:` that is not wrapped throws featureMissing("batch") there
+ * (feature.ts `batchDefs`). A system with no batched resolver carries none of
+ * this; `createSystemCore` and the floor go without it, and their resolvers
+ * leave a batched requirement unmet.
  *
  * - The window: one queue per definition. `windowMs` (default 50) runs it,
  *   so does reaching `maxSize`, or 10,000 with none (1.35's cap), and so
@@ -40,7 +44,9 @@
  *   requirements' `abortOn` keys (resolvers.ts; 1.35 binds it to none).
  */
 
+import type { BatchConfig } from "../types/index.js";
 import type { SystemContext, SystemPart } from "./core.js";
+import { FEATURE, type Feature } from "./feature.js";
 import type { RequirementWithId } from "./requirements.js";
 import type { BatchHost, Batcher, ResolverDef, Run } from "./resolvers.js";
 import { withTimeout } from "./timeout.js";
@@ -285,3 +291,20 @@ const build = (
     return batcher;
   };
 };
+
+/** A resolver's `batch:` value from batch(): its config and the batching part. */
+export interface BatchFeature extends Feature<"batch">, BatchConfig {}
+
+/**
+ * The `batch` feature (F12): a resolver's `batch: batch({ windowMs: 10,
+ * maxSize: 25 })` batches its requirements as 1.35's `batch: { enabled:
+ * true, … }` does. `enabled` defaults to true (`enabled: false` stays off)
+ * and `windowMs` to 50, 1.35's default. batch(batch(x)) is batch(x).
+ */
+export const batch = (config: Partial<BatchConfig> = {}): BatchFeature => ({
+  enabled: true,
+  windowMs: 50,
+  ...config,
+  [FEATURE]: "batch",
+  install: withBatch,
+});

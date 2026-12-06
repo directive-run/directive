@@ -247,7 +247,9 @@ const build = (context: SystemContext) => {
     // each draw (as 1.35 does).
     random: rng ?? (() => Math.random()),
     emit: emitRun,
-    batch_: context.batch_,
+    // Read at the first batched requirement: a resolver registered later
+    // installs batch() then (B6-5).
+    batch_: (host) => context.batch_?.(host),
     onComplete(run, req) {
       emitRun("resolver.complete", () => ({
         resolver: run.resolver_,

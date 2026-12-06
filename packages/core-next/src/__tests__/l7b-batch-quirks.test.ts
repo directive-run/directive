@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { batch } from "../batch.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -93,7 +94,7 @@ describe("quirk g and (aq): retracting one requirement of a running batch", () =
   it("cancels only that one, with the whole requirement; the rest complete and the signal stays clean", async () => {
     const signals: AbortSignal[] = [];
     const { system, log, cancels } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: async (_reqs: Ids, ctx: any) => {
         signals.push(ctx.signal);
         await sleep(60);
@@ -120,7 +121,7 @@ describe("quirk g and (aq): retracting one requirement of a running batch", () =
   it("aborts the signal when the last one leaves, each canceled once", async () => {
     const signals: AbortSignal[] = [];
     const { system, log, cancels } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: async (_reqs: Ids, ctx: any) => {
         signals.push(ctx.signal);
         await sleep(60);
@@ -146,7 +147,7 @@ describe("quirk g and (aq): retracting one requirement of a running batch", () =
 
 describe("quirk h and (ar): an all-failed with-results batch", () => {
   const failing = (calls: string[], asked: string[]) => ({
-    batch: { enabled: true, windowMs: 10 },
+    batch: batch({ enabled: true, windowMs: 10 }),
     retry: {
       attempts: 3,
       backoff: "exponential",
@@ -213,7 +214,7 @@ describe("quirk i: a partly failed with-results batch", () => {
     const calls: string[] = [];
     const resolve = vi.fn();
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "none", initialDelay: 50 },
       resolve,
       resolveBatchWithResults: async (reqs: Ids) => {
@@ -246,7 +247,7 @@ describe("quirk i: a partly failed with-results batch", () => {
   it("a sibling's write that satisfied its own requirement does not end the retry", async () => {
     let call = 0;
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 2, backoff: "none", initialDelay: 50 },
       resolveBatchWithResults: async (reqs: Ids, ctx: any) => {
         call += 1;
@@ -268,7 +269,7 @@ describe("quirk i: a partly failed with-results batch", () => {
   it("shouldRetry saying no, or a retraction during the smaller retry, ends it with one outcome", async () => {
     const calls: string[] = [];
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: {
         attempts: 3,
         backoff: "none",
@@ -302,7 +303,7 @@ describe("quirk i: a partly failed with-results batch", () => {
 
 describe("quirk k: a mixed-source batch is bound to the union of its keys", () => {
   const writer = (key: "x" | "y") => ({
-    batch: { enabled: true, windowMs: 30 },
+    batch: batch({ enabled: true, windowMs: 30 }),
     resolveBatch: async (_reqs: Ids, ctx: any) => {
       await sleep(60);
       ctx.facts.x = "from-batch";

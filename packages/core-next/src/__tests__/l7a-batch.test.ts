@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DirectiveError } from "../api/core.js";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
+import { batch } from "../batch.js";
 import { createSystem } from "./with-features.js";
 
 beforeEach(() => {
@@ -81,7 +82,7 @@ describe("the binding takes the last baseline (W5)", () => {
     const calls: string[][] = [];
     const { system, log } = build(
       {
-        batch: { enabled: true, windowMs: 50 },
+        batch: batch({ enabled: true, windowMs: 50 }),
         resolveBatch: async (reqs: Array<{ id: string }>, ctx: any) => {
           calls.push(reqs.map((r) => r.id));
           ctx.facts.status = "from-batch";
@@ -109,7 +110,7 @@ describe("the window starts at the first add (ap)", () => {
   it("adds at 0, 40 and 80 with a 50 ms window run as two calls", async () => {
     const calls: Array<[string[], number]> = [];
     const { system, at } = build({
-      batch: { enabled: true, windowMs: 50 },
+      batch: batch({ enabled: true, windowMs: 50 }),
       resolveBatch: async (reqs: Array<{ id: string }>) => {
         calls.push([reqs.map((r) => r.id), at()]);
       },
@@ -132,7 +133,7 @@ describe("the window starts at the first add (ap)", () => {
 describe("settle() counts a running batch (as)", () => {
   it("waits for the batch, and the settled notification fires when it ends", async () => {
     const { system, log, at } = build({
-      batch: { enabled: true, windowMs: 50 },
+      batch: batch({ enabled: true, windowMs: 50 }),
       resolveBatch: async () => {
         await sleep(100);
       },
@@ -168,7 +169,7 @@ describe("settle() counts a running batch (as)", () => {
 
   it("rejects at its 5 s limit for a slow batch with no timeoutMs", async () => {
     const { system } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: async () => {
         await sleep(60_000);
       },
@@ -216,7 +217,7 @@ describe("settle() counts a running batch (as)", () => {
           fetch: {
             requirement: "FETCH",
             key: (r: any) => r.id,
-            batch: { enabled: true, windowMs: 10 },
+            batch: batch({ enabled: true, windowMs: 10 }),
             resolveBatch: async () => {
               failed = true;
               throw new Error("batch boom");
@@ -275,7 +276,7 @@ describe("settle() counts a running batch (as)", () => {
 describe("the resolve() fallback runs ordinary runs (at)", () => {
   const fallback = () =>
     build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolve: async () => {
         await sleep(60);
       },
@@ -325,7 +326,7 @@ describe("nothing is left behind", () => {
   it("retracted mid-window, then stopped: no timer, no outcome after the stop", async () => {
     const calls: string[][] = [];
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 50 },
+      batch: batch({ enabled: true, windowMs: 50 }),
       resolveBatch: async (reqs: Array<{ id: string }>) => {
         calls.push(reqs.map((r) => r.id));
       },
@@ -346,7 +347,7 @@ describe("nothing is left behind", () => {
   it("a running batch stopped mid-run reports one cancel each and its signal aborts", async () => {
     const signals: AbortSignal[] = [];
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: async (_reqs: unknown, ctx: any) => {
         signals.push(ctx.signal);
         await sleep(60);
@@ -413,7 +414,7 @@ describe("a superseded batch member reports a cancel from the old batch (au)", (
         load: {
           requirement: "LOAD",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 10 },
+          batch: batch({ enabled: true, windowMs: 10 }),
           [opts.withResults ? "resolveBatchWithResults" : "resolveBatch"]:
             handler,
         },

@@ -23,6 +23,7 @@ import isDevelopment from "#is-development";
 import type { DefinitionMeta } from "../types/meta.js";
 import { type SystemContext, type SystemPart, validateKeys } from "./core.js";
 import { BLOCKED_PROPS, MEMBER_DEP_PREFIX } from "./facts.js";
+import { batchDefs } from "./feature.js";
 import { observedOf } from "./inspect.js";
 import { SEPARATOR } from "./namespaced.js";
 import { HOOKS } from "./plugins.js";
@@ -390,6 +391,10 @@ const registry = (ctx: SystemContext): Kinds => {
       type === "resolver" &&
       ctx.kinds_.resolver?.unkey_!(m.resolvers?.[id]);
     check(op, type, id);
+    // F12: a batched resolver registered or assigned later needs batch() as
+    // one in createSystem's options does (B6-5), checked at the call even
+    // when the change is deferred.
+    op !== "unregister" && type === "resolver" && batchDefs(ctx, { [id]: def });
     if (!ctx.inPass_) {
       return apply(op, type, id, def);
     }
@@ -558,6 +563,8 @@ const modules = (ctx: SystemContext): Fn[] => {
     const facts = mod.schema?.facts ?? {};
     // M1, 1.35's validateKeys (engine.ts:4449–4466), with its shorter text.
     validateKeys(id, mod, facts, 1, "");
+    // F12, before anything is registered: its batched resolvers need batch().
+    batchDefs(ctx, mod.resolvers);
     for (const key of Object.keys(facts)) {
       if (Object.hasOwn(schema, key)) {
         throw new Error(

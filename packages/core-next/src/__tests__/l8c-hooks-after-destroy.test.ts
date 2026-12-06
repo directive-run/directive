@@ -21,6 +21,7 @@ import { withPlugins } from "../api/plugins.js";
 import { withReconcile } from "../api/reconcile.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { batch } from "../batch.js";
 import { createVirtualClock } from "../clock.js";
 import { createScheduler } from "../scheduler.js";
 
@@ -228,7 +229,7 @@ describe("hooks after destroy() (1.35 parity)", () => {
       resolvers: {
         load: {
           requirement: "LOAD",
-          batch: { enabled: true, windowMs: 0, maxSize: 1 },
+          batch: batch({ enabled: true, windowMs: 0, maxSize: 1 }),
           // Ignores its abort: writes late, after destroy() aborted it.
           resolveBatch: async (_reqs: unknown[], ctx: any) => {
             await new Promise((r) => setTimeout(r, 50));
