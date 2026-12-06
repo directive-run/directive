@@ -23,6 +23,7 @@ import isDevelopment from "#is-development";
 import { type DefinitionMeta, freezeMeta } from "../types/meta.js";
 import { type SystemContext, type SystemPart, validateKeys } from "./core.js";
 import { BLOCKED_PROPS, MEMBER_DEP_PREFIX } from "./facts.js";
+import { observedOf } from "./inspect.js";
 import { SEPARATOR } from "./namespaced.js";
 import { HOOKS } from "./plugins.js";
 
@@ -228,7 +229,6 @@ export const withDynamic: SystemPart = (ctx) => {
 };
 
 const registry = (ctx: SystemContext): Kinds => {
-  const system = ctx.system as Record<string, any>;
   const m = ctx.module as Record<string, any>;
   const dynamic: Record<string, Set<string>> = {};
   const queue: [string, string, string, any][] = [];
@@ -351,7 +351,7 @@ const registry = (ctx: SystemContext): Kinds => {
       const member = MEMBER_DEP_PREFIX + id;
       const fresh = [...written].slice(n);
       owed =
-        (system.inspect().observedDerivations &&
+        (observedOf(ctx).size &&
           (op === "assign" || fresh.some((key) => key !== member))) ||
         (op === "register" && ctx.kinds_.constraint?.reads_?.(member));
       if (!owed) {

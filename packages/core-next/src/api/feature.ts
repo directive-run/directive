@@ -1,0 +1,148 @@
+/**
+ * The feature seam (B6-0 of the feature-imports RFC, §2.2 and §2.3): a part
+ * an app opts into is a `Feature` value it passes to `createSystem` under
+ * the slot's own key (`inspect: inspect()`), imported from the slot's
+ * subpath (`@directive-run/core/inspect`). `createSystem` installs each one
+ * at the part's fixed place in the wiring order; a slot left empty gets a
+ * getter per member that throws `featureMissing` (the getter table).
+ *
+ * The symbols are registered (`Symbol.for`), so two copies of this module
+ * (two entry bundles) agree on them.
+ */
+
+import isDevelopment from "#is-development";
+import type { SystemContext, SystemPart } from "./core.js";
+import { featureMissing } from "./missing.js";
+
+/** The key a feature value carries its slot name under. */
+export const FEATURE: unique symbol = Symbol.for("directive.feature") as never;
+
+/**
+ * The slots each system was built with, by system. A WeakMap and not a key on
+ * the system, so the system has no own key 1.35's lacks (a plugin listing
+ * its symbols finds none). Kept on `globalThis` under a registered symbol, so
+ * two copies of this module share it.
+ */
+const SLOTS = Symbol.for("directive.slots");
+const slotsBySystem = (): WeakMap<object, Set<string>> =>
+  ((globalThis as { [SLOTS]?: WeakMap<object, Set<string>> })[SLOTS] ??=
+    new WeakMap());
+
+/** A feature value: the slot it fills and the part that fills it. */
+export interface Feature<K extends string = string, Api = unknown> {
+  readonly [FEATURE]: K;
+  /** Adds the slot's members to the system (today's `withX` part). */
+  install(rt: SystemContext): void;
+  /** Type only: the members the slot adds. */
+  readonly api_?: Api;
+}
+
+/**
+ * Each system member a slot adds, by slot: the getter table. A slot not
+ * listed here (none yet) adds no system member.
+ */
+const MEMBERS: Record<string, string[]> = {
+  inspect: ["inspect"],
+  distributable: ["getDistributableSnapshot", "watchDistributableSnapshot"],
+};
+
+/**
+ * True when `system` was built with `feature` (the factory, a value it made,
+ * or the slot's name). Never throws.
+ */
+export const hasFeature = (
+  system: unknown,
+  feature: string | Feature | (() => Feature),
+): boolean => {
+  const slot =
+    typeof feature === "string"
+      ? feature
+      : (typeof feature === "function" ? feature() : feature)[FEATURE];
+
+  return !!slotsBySystem()
+    .get(system as object)
+    ?.has(slot);
+};
+
+/**
+ * Throws `featureMissing(slot, { by })` unless `system` has `slot`: the
+ * "requires" rule for an entry that needs a slot (§1.1).
+ */
+export const requireFeature = (
+  system: unknown,
+  slot: string,
+  by: string,
+): void => {
+  hasFeature(system, slot) || featureMissing(slot, by);
+};
+
+/**
+ * The part for slot `slot`: installs `options[slot]` when it is set, and
+ * records the slot in `slots`.
+ */
+export const slotPart =
+  (options: Record<string, unknown>, slot: string, slots: Set<string>) =>
+  (rt: SystemContext): void => {
+    const value = options[slot] as Feature | undefined;
+    if (value == null) {
+      return;
+    }
+    if (value[FEATURE] !== slot) {
+      throw new Error(
+        isDevelopment
+          ? `[Directive] createSystem's \`${slot}:\` takes ${slot}() from "@directive-run/core/${slot}".`
+          : `[Directive] E_FEATURE_INVALID ${slot}`,
+      );
+    }
+    slots.add(slot);
+    value.install(rt);
+  };
+
+/**
+ * The first part: records `slots` (filled as each slot part installs) on the
+ * system, so `hasFeature` answers inside a plugin's onInit, which
+ * `withPlugins` runs before the last part.
+ */
+export const slotListPart =
+  (slots: Set<string>): SystemPart =>
+  ({ system }) => {
+    slotsBySystem().set(system, slots);
+  };
+
+/**
+ * The last part: gives each member of an empty slot a getter that throws
+ * `featureMissing`.
+ */
+export const slotsPart =
+  (slots: Set<string>): SystemPart =>
+  ({ system }) => {
+    // No constraints and no resolvers: no requirement to explain (1.35).
+    system.explain ??= () => null;
+    for (const slot of Object.keys(MEMBERS)) {
+      if (!slots.has(slot)) {
+        for (const member of MEMBERS[slot]!) {
+          Object.defineProperty(system, member, {
+            configurable: true,
+            get: () => featureMissing(slot),
+          });
+        }
+      }
+    }
+  };
+
+/**
+ * Copies `system`'s slots and featureMissing getters onto `copy`: a spread
+ * (`{ ...system }`) drops both.
+ */
+export const copyFeatureGetters = (system: object, copy: object): void => {
+  const slots = slotsBySystem().get(system);
+  slots && slotsBySystem().set(copy, slots);
+  for (const slot of Object.keys(MEMBERS)) {
+    for (const member of MEMBERS[slot]!) {
+      const own = Object.getOwnPropertyDescriptor(system, member);
+      if (own?.get && !own.enumerable && !(member in copy)) {
+        Object.defineProperty(copy, member, own);
+      }
+    }
+  }
+};

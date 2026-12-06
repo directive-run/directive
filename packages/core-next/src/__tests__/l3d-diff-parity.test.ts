@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
-import { createSystem } from "../api/system.js";
+import { createSystem } from "./with-features.js";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 

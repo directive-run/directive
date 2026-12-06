@@ -142,6 +142,42 @@
         "types": "./dist/worker.d.ts",
         "default": "./dist/worker.js"
       }
+    },
+    "./inspect": {
+      "development": {
+        "import": "./dist/development/inspect.js",
+        "require": "./dist/development/inspect.cjs"
+      },
+      "production": {
+        "import": "./dist/production/inspect.js",
+        "require": "./dist/production/inspect.cjs"
+      },
+      "require": {
+        "types": "./dist/inspect.d.cts",
+        "default": "./dist/inspect.cjs"
+      },
+      "import": {
+        "types": "./dist/inspect.d.ts",
+        "default": "./dist/inspect.js"
+      }
+    },
+    "./distributable": {
+      "development": {
+        "import": "./dist/development/distributable.js",
+        "require": "./dist/development/distributable.cjs"
+      },
+      "production": {
+        "import": "./dist/production/distributable.js",
+        "require": "./dist/production/distributable.cjs"
+      },
+      "require": {
+        "types": "./dist/distributable.d.cts",
+        "default": "./dist/distributable.cjs"
+      },
+      "import": {
+        "types": "./dist/distributable.d.ts",
+        "default": "./dist/distributable.js"
+      }
     }
   },
   "files": ["dist"],

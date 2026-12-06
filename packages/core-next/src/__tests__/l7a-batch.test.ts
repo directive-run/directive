@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DirectiveError } from "../api/core.js";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
-import { createSystem } from "../api/system.js";
+import { createSystem } from "./with-features.js";
 
 beforeEach(() => {
   vi.useFakeTimers();

@@ -276,3 +276,12 @@ export {
 export type { TimerFactOpts, TimerFactState } from "./api/timer.js";
 export { defaultClock, realClock, virtualClock } from "./api/clock.js";
 export type { SignalClock } from "./api/clock.js";
+// B6-0: the feature seam (feature-imports RFC §2.2). Each feature is its own
+// subpath (`@directive-run/core/inspect`, …); the root has no feature.
+export { FEATURE, hasFeature } from "./api/feature.js";
+export type { Feature } from "./api/feature.js";
+export type {
+  FeatureMembers,
+  FeatureName,
+  Missing,
+} from "./types/features.js";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
-import { createSystem } from "../api/system.js";
+import { createSystem } from "./with-features.js";
 
 // Five L9 gate stops (GATE-8.md), each matched to 1.35: destroy() and
 // destroyAsync() forget module and event meta, the build freezes only object

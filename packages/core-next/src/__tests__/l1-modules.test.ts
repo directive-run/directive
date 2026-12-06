@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../api/schema-builders.js";
-import {
-  createModule,
-  createModuleFactory,
-  createSystem,
-} from "../api/system.js";
+import { createModule, createModuleFactory } from "../api/system.js";
+import { createSystem } from "./with-features.js";
 
 const counterSchema = {
   facts: { count: t.number() },

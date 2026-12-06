@@ -18,6 +18,8 @@
  * - devtools-graph.ts — dependency graph and timeline SVG rendering
  */
 
+import isDevelopment from "#is-development";
+import { hasFeature } from "../api/feature.js";
 import type {
   FactChange,
   ModuleSchema,
@@ -71,6 +73,9 @@ import {
   updateTimeline,
 } from "./devtools-graph.js";
 
+/** Development: the missing-inspect warning is given once (F17). */
+let warnedInspect = false;
+
 // ============================================================================
 // Global Devtools Object
 // ============================================================================
@@ -113,7 +118,17 @@ function initDevtools(): NonNullable<Window["__DIRECTIVE__"]> {
       inspect(name) {
         const system = this.getSystem(name);
         const s = name ? systems.get(name) : systems.values().next().value;
-        const inspection = system?.inspect() ?? null;
+        // Detects the inspect feature (F17): without it there is no
+        // inspection, as when no system is registered.
+        let inspection = null;
+        if (system && hasFeature(system, "inspect")) {
+          inspection = system.inspect();
+        } else if (system && isDevelopment && !warnedInspect) {
+          warnedInspect = true;
+          console.warn(
+            '[Directive] devtools: inspect not configured: pass inspect() from "@directive-run/core/inspect" to createSystem to see the inspection.',
+          );
+        }
         if (inspection && s) {
           (inspection as unknown as Record<string, unknown>).resolverStats =
             s.resolverStats ? Object.fromEntries(s.resolverStats) : {};

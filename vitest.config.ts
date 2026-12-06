@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
-import { engineAlias } from "./vitest.engine.js";
+import { engineAlias, engineTestFeatures } from "./vitest.engine.js";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const packagesDir = resolve(root, "packages");
@@ -225,9 +225,11 @@ function workspaceRequiresThroughVite() {
 }
 
 export default defineConfig({
-  plugins: [workspaceRequiresThroughVite()],
+  // One plugins key: main's workspace-require rewrite, then the temporary v2 feature resolver.
+  plugins: [workspaceRequiresThroughVite(), ...engineTestFeatures()],
   // engineAlias() is empty unless DIRECTIVE_ENGINE=v2; it goes first so it wins.
   resolve: { alias: [...engineAlias(), ...buildAlias()] },
+  // Temporary (RFC Q7): v2 test files get every feature; empty on v1.
   test: {
     globals: true,
     environment: "node",
