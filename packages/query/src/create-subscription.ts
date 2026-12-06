@@ -14,6 +14,7 @@ import {
   buildEvent,
   buildKey,
   serializeKey,
+  wrapSources,
 } from "./internal.js";
 
 import type { ResourceState } from "./types.js";
@@ -355,12 +356,12 @@ export function createSubscription<
     // The stream arrives from outside, so it is a source, not an effect.
     effects: {},
 
-    sources: {
+    sources: wrapSources({
       [`${PREFIX}${name}_sub`]: {
         key: gateKey,
         attach,
       },
-    },
+    }),
 
     events: {
       [startedEvent]: (facts, event) => {

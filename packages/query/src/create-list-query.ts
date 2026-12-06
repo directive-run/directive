@@ -32,6 +32,7 @@ import {
   intervalSource,
   replaceEqualDeep,
   serializeKey,
+  wrapSources,
 } from "./internal.js";
 import type { QueryDefinition, QueryOptions, ResourceState } from "./types.js";
 import { createIdleResourceState } from "./types.js";
@@ -488,7 +489,7 @@ export function createListQuery<
     // that publish events; each handler bumps every active key's trigger.
     effects: {},
 
-    sources: {
+    sources: wrapSources({
       ...(refetchOnWindowFocus
         ? {
             [`${PREFIX}${name}_focus_list`]: domEventSource(
@@ -531,7 +532,7 @@ export function createListQuery<
             },
           }
         : {}),
-    },
+    }),
 
     events: {
       ...(refetchOnWindowFocus ? { [focusedEvent]: bumpAll } : {}),

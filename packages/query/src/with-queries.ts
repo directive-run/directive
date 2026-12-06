@@ -10,7 +10,7 @@
 
 import type { InfiniteQueryDefinition } from "./create-infinite-query.js";
 import type { SubscriptionDefinition } from "./create-subscription.js";
-import { PREFIX } from "./internal.js";
+import { PREFIX, wrapSources } from "./internal.js";
 import type { QueryDefinition } from "./types.js";
 import type { MutationDefinition } from "./types.js";
 
@@ -138,7 +138,10 @@ export function withQueries(
       events?: Record<string, unknown>;
     };
     if (sources) {
-      Object.assign(allSources, sources);
+      // RFC Q11: a fragment's sources are the query's own; wrap them (a no-op
+      // for an entry createQuery already wrapped). The caller's own
+      // `config.sources` stay the caller's to wrap.
+      Object.assign(allSources, wrapSources(sources));
     }
     if (events) {
       Object.assign(allEvents, events);

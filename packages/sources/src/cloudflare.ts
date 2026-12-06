@@ -55,6 +55,7 @@
  */
 
 import type { SourceDef, SourcePublish } from "@directive-run/core";
+import { type SourceFeature, source } from "@directive-run/core/source";
 
 // ============================================================================
 // Type stubs for the Cloudflare Workers / DO API surface we touch
@@ -115,11 +116,12 @@ export interface DOAlarmSourceOptions {
  * (or by stashing the source in a class field and invoking
  * `source.tick()` from your alarm method).
  *
- * @returns a `SourceDef` to drop into a module's `sources:` map.
+ * @returns a `SourceDef`, already wrapped in `source()` (RFC Q11), to drop
+ * into a module's `sources:` map.
  */
 export function sourceFromDOAlarm(
   options: DOAlarmSourceOptions,
-): SourceDef & { tick(): void } {
+): SourceFeature & { tick(): void } {
   const {
     storage,
     intervalMs,
@@ -202,7 +204,10 @@ export function sourceFromDOAlarm(
     },
   };
 
-  return def;
+  // RFC Q11: the adapter wraps its own definition for 2.0's `sources:`
+  // (source() keeps `tick` and `meta`, and is a no-op if the caller wraps
+  // again).
+  return source(def);
 }
 
 // ============================================================================
@@ -268,11 +273,12 @@ export interface WebSocketMessageSourceOptions {
  * the standard `addEventListener('message' | 'close' | 'error')`
  * surface.
  *
- * @returns a `SourceDef` to drop into a module's `sources:` map.
+ * @returns a `SourceDef`, already wrapped in `source()` (RFC Q11), to drop
+ * into a module's `sources:` map.
  */
 export function sourceFromWebSocketMessage(
   options: WebSocketMessageSourceOptions,
-): SourceDef {
+): SourceFeature {
   const {
     socket,
     decode,
@@ -295,7 +301,8 @@ export function sourceFromWebSocketMessage(
       }
     });
 
-  return {
+  // RFC Q11: wrapped for 2.0's `sources:` (see sourceFromDOAlarm).
+  return source({
     attach: (publish: SourcePublish) => {
       const onMessage = (event: { data?: unknown }) => {
         const decoded = decode(event.data);
@@ -336,5 +343,5 @@ export function sourceFromWebSocketMessage(
       label: "Cloudflare WebSocket message stream",
       tags: ["source", "cloudflare", "websocket"],
     },
-  };
+  });
 }
