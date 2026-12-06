@@ -264,6 +264,13 @@ describe("internal consumers (§1.1)", () => {
     expect(
       thrown(() => (named as any).watchDistributableSnapshot(() => {})),
     ).toMatchObject({ code: FEATURE_MISSING, feature: "distributable" });
+    // meta is a getter, not a method: the copy keeps it throwing.
+    for (const copy of [system, named]) {
+      expect(thrown(() => (copy as any).meta)).toMatchObject({
+        code: FEATURE_MISSING,
+        feature: "meta",
+      });
+    }
     system.destroy();
     named.destroy();
   });
@@ -403,6 +410,96 @@ describe("B6-2: observe and meta (F6, F7)", () => {
     for (const system of systems) {
       system.destroy();
     }
+  });
+});
+
+describe("B6-2: devtools detects meta (§1.1)", () => {
+  const labelled = () =>
+    createModule("lab", {
+      schema: {
+        facts: { n: t.number(), done: t.number() },
+        events: { inc: {} },
+        requirements: { LOAD: {} },
+      },
+      init: (facts: any) => {
+        facts.n = 0;
+        facts.done = 0;
+      },
+      events: {
+        inc: (facts: any) => {
+          facts.n = facts.n + 1;
+        },
+      },
+      constraints: {
+        c: {
+          when: (facts: any) => facts.n > facts.done,
+          require: { type: "LOAD" },
+          meta: { label: "C" },
+        },
+      },
+      resolvers: {
+        r: {
+          requirement: "LOAD",
+          resolve: async (_req: any, ctx: any) => {
+            ctx.facts.done = ctx.facts.n;
+          },
+          meta: { label: "R" },
+        },
+      },
+      effects: { e: { run: () => {}, meta: { label: "E" } } },
+    } as never);
+
+  const HOOKED = [
+    "constraint.evaluate",
+    "resolver.start",
+    "resolver.complete",
+    "effect.run",
+  ];
+
+  /** Two dispatches; returns the hooked events and the console errors. */
+  const run = async (name: string, options: Record<string, unknown>) => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const system = createSystem({
+      module: labelled(),
+      inspect: inspect(),
+      plugins: [devtoolsPlugin({ name, trace: true, panel: false } as never)],
+      ...options,
+    } as never) as any;
+    system.start();
+    for (let i = 0; i < 2; i++) {
+      system.dispatch({ type: "inc" });
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const events = (window as any).__DIRECTIVE__
+      .getEvents(name)
+      .filter((e: { type: string }) => HOOKED.includes(e.type));
+    const errors = error.mock.calls.length;
+    system.destroy();
+
+    return { events, errors };
+  };
+
+  it("without meta(), the hooks still log their events, with no label", async () => {
+    const { events, errors } = await run("b62-meta-off", {});
+    expect(errors).toBe(0);
+    for (const type of HOOKED) {
+      expect(events.some((e: { type: string }) => e.type === type)).toBe(true);
+    }
+    for (const e of events) {
+      expect(e.data).not.toHaveProperty("label");
+    }
+  });
+
+  it("with meta(), the hooks' events carry the label", async () => {
+    const { events, errors } = await run("b62-meta-on", { meta: meta() });
+    expect(errors).toBe(0);
+    const label = (type: string) =>
+      events.find((e: { type: string }) => e.type === type)?.data.label;
+    expect(label("constraint.evaluate")).toBe("C");
+    expect(label("resolver.start")).toBe("R");
+    expect(label("resolver.complete")).toBe("R");
+    expect(label("effect.run")).toBe("E");
   });
 });
 
