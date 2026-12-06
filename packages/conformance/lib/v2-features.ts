@@ -26,10 +26,15 @@ import { nextPackageDir, runtimeTarget } from "./core-entries.js";
 /**
  * Each feature core-next offers as an opt-in import. The slot name is the
  * `createSystem` option key, the subpath (`./<slot>`, `src/<slot>.ts`) and
- * the factory's export name. Later slices add their slot here: observe,
- * meta, history, trace, batch, sources, predicates, dynamic.
+ * the factory's export name. Later slices add their slot here: history,
+ * trace, batch, sources, predicates, dynamic.
  */
-export const V2_FEATURES: readonly string[] = ["inspect", "distributable"];
+export const V2_FEATURES: readonly string[] = [
+  "inspect",
+  "distributable",
+  "observe",
+  "meta",
+];
 
 /**
  * The exports the shim wraps, by entry: each takes the system's options
