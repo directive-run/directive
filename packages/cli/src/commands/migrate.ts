@@ -59,7 +59,8 @@ feature. Each feature is imported from @directive-run/core/<feature>.
 Anything it cannot prove safe gets a // TODO(directive-2): <reason> line.
 
 Paths are files, directories or globs (default: the current directory).
-node_modules, dist and .d.ts files are skipped.
+node_modules, dist and .d.ts files are skipped. .vue and .svelte files are
+not parsed; they are listed as skipped.
 
 Options:
   --dry-run      Print a diff summary; write nothing
@@ -111,6 +112,15 @@ export function formatReport(
         out.push(`  ${h.line}: ${tag} ${h.row} ${h.message}`);
       }
     }
+  }
+  const skipped = result.skipped ?? [];
+  if (skipped.length) {
+    out.push(
+      pc.yellow(
+        `skipped ${skipped.length} .vue/.svelte file${skipped.length === 1 ? "" : "s"} (not parsed; migrate their <script> blocks by hand):`,
+      ),
+    );
+    for (const p of skipped) out.push(`  ${p}`);
   }
   const verb =
     mode === "write"

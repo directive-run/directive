@@ -45,7 +45,8 @@ export const CORE_MODULE = /^@directive-run\/core(\/.*)?$/;
 
 /**
  * Calls that build a system. `implicit` lists features the factory installs
- * itself (RFC §1.1: `createTestSystem` installs inspect + observe).
+ * itself (RFC §1.1: `createTestSystem` installs inspect + observe). Proven
+ * by origin (imports, aliases, barrels, require) or by the type checker.
  */
 export const SYSTEM_FACTORIES: ReadonlyArray<{
   name: string;
@@ -55,7 +56,11 @@ export const SYSTEM_FACTORIES: ReadonlyArray<{
   { name: "createTestSystem", implicit: ["inspect", "observe"] },
 ];
 
-/** F14: adapter calls whose option objects take `history` / `trace`. */
+/**
+ * F14: adapter calls whose option objects take `history` / `trace`. They
+ * also build systems: features their system needs go into the options
+ * object that holds `module`/`modules`, or a TODO when there is none.
+ */
 export const ADAPTER_MODULE = /^@directive-run\/(react|vue|svelte|solid|lit)$/;
 export const ADAPTER_FACTORIES: readonly string[] = [
   "useDirective",
@@ -207,8 +212,9 @@ export const DIRECTIVE_MODULE = /^@directive-run\//;
 /**
  * Rule 4 (F11, F12): definition values wrapped in place.
  * - F11 wraps every entry of a module's `sources:` map in `source()`.
- * - F12 wraps a resolver's `batch:` object in `batch()`, unless it is
- *   `{ enabled: false }` (no batching needs no feature).
+ * - F12 wraps a resolver's `batch:` object in `batch()` only when it sets
+ *   `enabled: true` literally; `enabled: false` needs no feature; anything
+ *   else gets a TODO.
  */
 export const WRAP_RULES = {
   sources: { row: "F11", container: "sources", feature: "source" as const },
@@ -276,5 +282,26 @@ export const DATA_FORM_RULES: ReadonlyArray<{
   },
 ];
 
-/** Module definitions: an object with `schema`, or a `createModule*` argument. */
+/**
+ * Module definitions: an argument of a `createModule*` imported from
+ * `@directive-run/core`, or the `module:`/`modules:` value of a proven
+ * factory. A literal with a `schema` key alone proves nothing.
+ */
 export const MODULE_FACTORY = /^createModule(Factory)?$/;
+
+/** Module definition keys the codemod reads (F11, F12, F13). */
+export const MODULE_PARTS: readonly string[] = [
+  "sources",
+  "resolvers",
+  "constraints",
+  "effects",
+  "events",
+  "derive",
+];
+
+/** Comments that apply to the next line: a TODO goes above them, not between. */
+export const NEXT_LINE_DIRECTIVE =
+  /^\/\/\s*(eslint-disable-next-line|prettier-ignore|biome-ignore|@ts-expect-error|@ts-ignore|istanbul ignore next|c8 ignore next|deno-lint-ignore)/;
+
+/** Single-file components the codemod cannot parse: listed as skipped. */
+export const SKIPPED_EXTENSIONS: readonly string[] = ["vue", "svelte"];

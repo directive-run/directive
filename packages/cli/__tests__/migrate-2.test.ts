@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { migrateCommand } from "../src/commands/migrate.js";
+import { formatReport, migrateCommand } from "../src/commands/migrate.js";
 import { migrate2 } from "../src/lib/migrate-2/engine.js";
 
 /**
@@ -102,6 +102,53 @@ describe("directive migrate 2 — fixtures", () => {
       expect(existsSync(join(FIXTURES, `${g}-leave-alone`, "out"))).toBe(false);
     }
   });
+});
+
+describe("directive migrate 2 — file handling", () => {
+  it("keeps CRLF line endings in every inserted line", async () => {
+    const text = [
+      'import { createSystem } from "@directive-run/core";',
+      'import { counter } from "./counter";',
+      "const isDev = true;",
+      "export const system = createSystem({",
+      "  module: counter,",
+      "  trace: isDev,",
+      "});",
+      "system.inspect();",
+      "",
+    ].join("\r\n");
+    const result = await migrate2({
+      root: "/",
+      files: { "/src/main.ts": text },
+    });
+    const after = result.changed[0]!.after;
+    expect(after).toContain("// TODO(directive-2): ");
+    expect(after).toContain("inspect: inspect(),");
+    expect(after.replace(/\r\n/g, "")).not.toContain("\n");
+    const second = await migrate2({
+      root: "/",
+      files: { "/src/main.ts": after },
+    });
+    expect(second.changed).toEqual([]);
+  }, 60_000);
+
+  it("lists .vue and .svelte files as skipped instead of ignoring them", async () => {
+    const result = await migrate2({
+      root: "/",
+      files: {
+        "/src/App.vue":
+          "<script setup>useDirective(m, { history: true })</script>",
+        "/src/Counter.svelte":
+          "<script>const s = createSystem({ history: true });</script>",
+        "/src/main.ts": "export const x = 1;\n",
+      },
+    });
+    expect(result.skipped).toEqual(["src/App.vue", "src/Counter.svelte"]);
+    expect(result.filesScanned).toBe(1);
+    const report = formatReport(result, "/", "dry-run");
+    expect(report).toContain("skipped 2 .vue/.svelte files");
+    expect(report).toContain("  src/App.vue");
+  }, 60_000);
 });
 
 describe("directive migrate 2 — command", () => {

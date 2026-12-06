@@ -1,0 +1,10 @@
+import { createModule, createSystem, t } from "@directive-run/core";
+import { predicates } from "@directive-run/core/predicates";
+import { source } from "@directive-run/core/source";
+import { batch } from "@directive-run/core/batch";
+const schema = { facts: { count: t.number() }, derivations: {}, events: {}, requirements: {} };
+const sources = { tick: source({ subscribe: () => () => {} }) };
+const constraints = { c: { when: { count: 1 }, require: { type: "A" } } };
+const resolvers = { a: { requirement: "A", batch: batch({ enabled: true, windowMs: 5 }), resolve: async () => {} } };
+const m = createModule("m", { schema, sources, constraints, resolvers } as any);
+export const s = createSystem({ module: m, predicates: predicates() });
