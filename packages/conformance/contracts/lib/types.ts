@@ -25,7 +25,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { ts } from "ts-morph";
 import { defaultRepoRoot, v1PackageDir } from "../../lib/core-entries.js";
-import { V2_FEATURES } from "../../lib/v2-features.js";
+import { V2_DEFINITIONS, V2_FEATURES } from "../../lib/v2-features.js";
 import { declarationEntries } from "./surface.js";
 
 const typesDir = join(defaultRepoRoot, "packages/conformance/contracts/types");
@@ -147,7 +147,10 @@ export function featuresFixture(engine: TypeEngine): string {
     return "export const features = {};\n";
   }
   const entries = declarationEntries(nextDir);
-  const slots = V2_FEATURES.filter((slot) => `./${slot}` in entries);
+  // batch() and source() wrap a definition, not a createSystem slot.
+  const slots = V2_FEATURES.filter(
+    (slot) => !V2_DEFINITIONS.has(slot) && `./${slot}` in entries,
+  );
 
   return [
     ...slots.map(
@@ -261,6 +264,56 @@ const PAGE_CODE_CALLBACKS = [
   "modules/scene.ts(326,23)",
 ];
 
+/**
+ * Temporary (RFC Q7): delete before the beta tag, with the shim.
+ *
+ * `text` (a lab file, 1.35 code) with each entry of a `sources:` object
+ * wrapped in `source(…)` and `source` imported from "@directive-run/core/source",
+ * as a migrated 1.35 app has it (B6-6, RFC B5 row F11) and as the shim does at
+ * run time. Only text is inserted, inside the entry's own lines and before
+ * line 1's first import, so every other position (PAGE_CODE_CALLBACKS) stays.
+ */
+export function wrapApertureSources(text: string): string {
+  const file = ts.createSourceFile(
+    "lab.ts",
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const edits: Array<[at: number, insert: string]> = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      node.name.getText(file) === "sources" &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      for (const entry of node.initializer.properties) {
+        const value = ts.isPropertyAssignment(entry) ? entry.initializer : null;
+        if (
+          value &&
+          !(
+            ts.isCallExpression(value) &&
+            value.expression.getText(file) === "source"
+          )
+        ) {
+          edits.push([value.getStart(file), "source("], [value.getEnd(), ")"]);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  if (edits.length === 0) {
+    return text;
+  }
+  let out = text;
+  for (const [at, insert] of edits.sort((a, b) => b[0] - a[0])) {
+    out = out.slice(0, at) + insert + out.slice(at);
+  }
+
+  return `import { source } from "@directive-run/core/source"; ${out}`;
+}
+
 /** tsc's diagnostics for the Aperture lab files against core-next ("" when they compile). */
 export function compileAperture(editNext?: Edit): string {
   const missing = missingBuild("next");
@@ -275,7 +328,7 @@ export function compileAperture(editNext?: Edit): string {
     const files = Object.fromEntries(
       APERTURE_FILES.map((f) => [
         f,
-        readFileSync(join(apertureDir, f), "utf8"),
+        wrapApertureSources(readFileSync(join(apertureDir, f), "utf8")),
       ]),
     );
     for (const [f, text] of Object.entries(files)) {

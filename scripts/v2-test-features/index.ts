@@ -4,10 +4,13 @@
  * What a downstream test file gets for `@directive-run/core` when its suite
  * runs on core-next (`DIRECTIVE_ENGINE=v2`, see `vitest.engine.ts`):
  * core-next unchanged, except that `createSystem` adds every feature the
- * engine provides that the caller did not pass. Only test files resolve to
- * this module; library code (an adapter's own `createSystem`) still gets
- * plain core-next, so a library path that needs a feature it never installs
- * still fails. Never shipped.
+ * engine provides that the caller did not pass, and `createModule`,
+ * `createModuleFactory` and `createSystem` wrap 1.35's enabled `batch:`
+ * configs and `sources:` entries in `batch()` and `source()` (defs.ts).
+ * Only test files resolve to this module; library code (an adapter's own
+ * `createSystem`) still gets plain core-next, so a library path that needs a
+ * feature it never installs still fails (packages/query and packages/sources
+ * get defs.ts's `createModule` only, library.ts). Never shipped.
  */
 
 import isDevelopment from "#is-development";
@@ -19,9 +22,12 @@ import { createSystem as createSystemV2 } from "../../packages/core-next/src/ind
 import { inspect } from "../../packages/core-next/src/inspect.js";
 import { meta } from "../../packages/core-next/src/meta.js";
 import { observe } from "../../packages/core-next/src/observe.js";
+import { predicates } from "../../packages/core-next/src/predicates.js";
 import { trace } from "../../packages/core-next/src/trace.js";
+import { translateModules } from "./defs.js";
 
 export * from "../../packages/core-next/src/index.js";
+export { createModule, createModuleFactory } from "./defs.js";
 
 /** One value per opt-in slot core-next has; add a slot here when it lands. */
 export function withEveryFeature<O extends object>(options: O): O {
@@ -31,8 +37,10 @@ export function withEveryFeature<O extends object>(options: O): O {
     observe,
     distributable,
     dynamic,
+    predicates,
   };
-  const out: Record<string, unknown> = { ...options };
+  // B6-5, B6-6: the module's batched resolvers and sources (defs.ts).
+  const out: Record<string, unknown> = translateModules({ ...options });
   for (const [slot, make] of Object.entries(all)) {
     out[slot] ??= make();
   }

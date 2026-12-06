@@ -238,6 +238,177 @@
       "approvedBy": null,
       "status": "pending-gate",
       "date": "2026-12-05"
+    },
+    {
+      "kind": "add",
+      "export": "./batch batch",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the new ./batch entry point's factory, batch(config), the feature a resolver's `batch:` takes to batch its requirements, as 1.35's `batch: { enabled: true, … }` did (enabled defaults to true, windowMs to 50, 1.35's default; batch(batch(x)) is batch(x)). A plain enabled config no longer batches: registering a resolver with one throws featureMissing(\"batch\"), naming the resolver; `enabled: false` or no key is off. A system with no batched resolver carries none of the batching code. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./batch BatchFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the type of a batch() value, a Feature<\"batch\"> that also carries the BatchConfig it was given. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./batch BatchOption",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the type of a resolver's `batch:`, `BatchFeature | BatchOff | undefined`, so a plain enabled 1.35 config is a type error naming the import; also exported from the root. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./batch BatchOff",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): a resolver's batching left off, 1.35's `{ enabled: false, … }`, the one plain config a resolver's `batch:` still takes; also exported from the root. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". BatchOption",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the root's export of ./batch's BatchOption, the type of a resolver's `batch:` (ResolverDef, DynamicResolverDef and the ./internals resolver types use it in place of 1.35's BatchConfig). Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". BatchOff",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the root's export of ./batch's BatchOff, a resolver's batching left off (`{ enabled: false, … }`). Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./source source",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the new ./source entry point's factory, source(def), which wraps one entry of a module's `sources:` (1.35's SourceDef, `{ attach, … }`, unchanged inside). A plain definition no longer runs: createSystem or registerModule throws featureMissing(\"source\"), naming the module and the key. A system with no sources carries none of the sources code. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./source SourceFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the type of a source() value, a Feature<\"source\"> that also carries the SourceDef it was given. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./source SourcesOption",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the type of a module's `sources:`, a record of SourceFeature values, so a plain 1.35 SourceDef entry is a type error naming the import; also exported from the root. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". SourcesOption",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the root's export of ./source's SourcesOption, the type of a module's `sources:` (ModuleConfig, ModuleConfigWithDeps and ModuleDef use it in place of 1.35's SourcesDef). Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./predicates predicates",
+      "engine": "next",
+      "reason": "core-next only (B6-7, RFC B5 row F13): the new ./predicates entry point's factory, predicates(), the feature createSystem's `predicates:` (and handleWorkerMessages' `predicates`) takes to run the data forms (a constraint's object `when`, an effect's object `on`, a derivation's object `compute`, an event's `patch` or object handler). Without it a data form throws featureMissing(\"predicates\") when it registers, naming the definition and its module; function forms need nothing. It adds no system member. The predicate tools exported from the root are unchanged. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./predicates PredicatesFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-7, RFC B5 row F13): the type of a predicates() value, a Feature<\"predicates\">. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./dynamic dynamic",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): the new ./dynamic entry point's factory, dynamic(), the feature createSystem's `dynamic:` (and handleWorkerMessages' `dynamic`) takes for the six dynamic-definition members (register, assign, unregister, call, isDynamic, listDynamic) of system.constraints, resolvers, effects and derive, which 1.35 always had. Without it each throws featureMissing(\"dynamic\") on use and is not enumerable; registerModule and unregisterModule are unchanged. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./dynamic DynamicFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): the type of a dynamic() value, a Feature<\"dynamic\">. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". DynamicMember",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): the union of the six dynamic-definition member names (\"register\" | \"assign\" | \"unregister\" | \"call\" | \"isDynamic\" | \"listDynamic\"), exported because the system types' inferred members reference it. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". DynamicSlot",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): DynamicSlot<F, T>, the type of a kind's control (system.constraints, resolvers, effects, derive) on a system with feature slots F: T when F includes \"dynamic\", else T with its six dynamic members typed MissingMethod<\"dynamic\">, so it stays assignable to T. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". MissingMethod",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 rows F9, F15/F16): the type of an unconfigured feature's method: its `this` is the NotConfigured text, so every call is a compile error naming the import to add; still assignable to the configured method. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". NotConfigured",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 rows F9, F15/F16): the text an unconfigured feature's member carries, naming the import to add (Missing<K> is now `(() => never) & NotConfigured<K>`, the same type as before). Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./worker WorkerFeatures",
+      "engine": "next",
+      "reason": "core-next only (B6-7, B6-8, RFC B5 rows F13 and F9): the type of handleWorkerMessages' new optional parameter, `{ predicates?, dynamic? }`, the features the worker's system is built with, since a feature value cannot cross postMessage. handleWorkerMessages() with no argument behaves as before for a module with no data form and no dynamic registration. Unsigned: awaiting the owner's signature (approvedBy) before the core-next gate counts it.",
+      "approvedBy": null,
+      "status": "pending-gate",
+      "date": "2026-12-06"
     }
   ],
   "goldenChanges": [
