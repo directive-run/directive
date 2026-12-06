@@ -17,6 +17,8 @@
  * - Pending requirements tracking
  */
 
+import { copyFeatureGetters, requireFeature } from "../api/feature.js";
+import { inspect } from "../api/inspect.js";
 import { createSystem } from "../api/system.js";
 import type {
   FactChange,
@@ -175,6 +177,8 @@ export async function settleWithFakeTimers(
     maxIterations?: number;
   } = {},
 ): Promise<void> {
+  // Requires the inspect feature (F21), checked on entry.
+  requireFeature(system, "inspect", "settleWithFakeTimers");
   const { totalTime = 5000, stepSize = 10, maxIterations = 1000 } = options;
 
   let elapsed = 0;
@@ -511,6 +515,8 @@ function liveFlags<T extends object>(
   testSystem: T,
   system: { isRunning: boolean; isInitialized: boolean; isSettled: boolean },
 ): T {
+  // An empty slot's members throw featureMissing on the copy too (F3).
+  copyFeatureGetters(system, testSystem);
   for (const flag of ["isRunning", "isInitialized", "isSettled"] as const) {
     Object.defineProperty(testSystem, flag, {
       get: () => system[flag],
@@ -623,8 +629,10 @@ function createTestSystemSingle<S extends ModuleSchema>(
   };
 
   // Create the underlying single-module system
+  // Installs inspect() when the options lack it (waitForIdle reads it, §1.1).
   const system = createSystem({
     ...options,
+    inspect: options.inspect ?? inspect(),
     module: moduleWithMocks,
     plugins: [trackingPlugin, ...(options.plugins ?? [])],
   } as any) as SingleModuleSystem<S>;
@@ -843,8 +851,10 @@ function createTestSystemNamed<Modules extends ModulesMap>(
   };
 
   // Create the underlying system
+  // Installs inspect() when the options lack it (waitForIdle reads it, §1.1).
   const system = createSystem({
     ...options,
+    inspect: options.inspect ?? inspect(),
     modules: modulesWithMocks,
     plugins: [trackingPlugin, ...(options.plugins ?? [])],
   }) as NamespacedSystem<Modules>;
@@ -1094,6 +1104,8 @@ export function createCoverageTracker(
   /** Get the coverage report. */
   report: () => CoverageReport;
 } {
+  // Requires the inspect feature for report() (F21), checked on entry.
+  requireFeature(system, "inspect", "createCoverageTracker");
   const constraintsHit = new Set<string>();
   const resolversRun = new Set<string>();
   const effectsRun = new Set<string>();

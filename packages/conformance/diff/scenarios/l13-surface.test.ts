@@ -44,7 +44,15 @@ suite("L13 the public surface", () => {
         op: "run",
         label: "list exports",
         fn: (_s, { core, plugins, entries, external }) => {
-          external(["root", surface(core as Record<string, unknown>)]);
+          // The root, like /internals below: one record per name, so a name
+          // one engine adds or lacks is one record a signed entry names (the
+          // B6-0 feature exports FEATURE and hasFeature, RFC rows F15/F16,
+          // approved 2026-12-05), not a shift of every later position.
+          for (const [name, kind, keys] of surface(
+            core as Record<string, unknown>,
+          )) {
+            external([`root ${name}`, kind, keys]);
+          }
           external(["plugins", surface(plugins)]);
           for (const subpath of [
             "./testing",

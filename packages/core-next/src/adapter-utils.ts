@@ -14,6 +14,7 @@
 
 import isDevelopment from "#is-development";
 import { MEMBER_DEP_PREFIX, sharedTracker } from "./api/facts.js";
+import { requireFeature } from "./api/feature.js";
 import { scopes } from "./api/plugins.js";
 import type { Graph } from "./graph.js";
 import type { Facts } from "./types/facts.js";
@@ -115,6 +116,8 @@ export interface ConstraintInfo {
  * @internal
  */
 export function computeInspectState(system: SystemLike): InspectState {
+  // Requires the inspect feature (backs useInspect, §1.1).
+  requireFeature(system, "inspect", "computeInspectState");
   const inspection = system.inspect();
   return {
     isSettled: system.isSettled,

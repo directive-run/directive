@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
-import { engineAlias } from "./vitest.engine.js";
+import { engineAlias, engineTestFeatures } from "./vitest.engine.js";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const packagesDir = resolve(root, "packages");
@@ -228,6 +228,8 @@ export default defineConfig({
   plugins: [workspaceRequiresThroughVite()],
   // engineAlias() is empty unless DIRECTIVE_ENGINE=v2; it goes first so it wins.
   resolve: { alias: [...engineAlias(), ...buildAlias()] },
+  // Temporary (RFC Q7): v2 test files get every feature; empty on v1.
+  plugins: engineTestFeatures(),
   test: {
     globals: true,
     environment: "node",

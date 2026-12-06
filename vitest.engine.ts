@@ -37,6 +37,16 @@ export function engineAlias(
       find: exact("#is-development"),
       replacement: join(root, "packages/core-next/src/dev-true.ts"),
     },
+    // B6-1: `inspect` and `distributable` are core-next feature imports with
+    // no 1.35 subpath, so the v1-derived entries below cannot supply them.
+    {
+      find: exact("@directive-run/core/inspect"),
+      replacement: join(root, "packages/core-next/src/inspect.ts"),
+    },
+    {
+      find: exact("@directive-run/core/distributable"),
+      replacement: join(root, "packages/core-next/src/distributable.ts"),
+    },
     // Subpaths first: the bare name is anchored, but order keeps it obvious.
     ...entries
       .filter((e) => e.subpath !== ".")
@@ -44,5 +54,58 @@ export function engineAlias(
     ...entries
       .filter((e) => e.subpath === ".")
       .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
+  ];
+}
+
+/** A test file: one under `__tests__`, or named `*.test.*` / `*.spec.*`. */
+const TEST_FILE = /(?:[\\/]__tests__[\\/]|\.(?:test|spec)\.[cm]?[jt]sx?$)/;
+
+/**
+ * Temporary (RFC Q7): delete before the beta tag; downstream tests move to
+ * the codemod's output.
+ *
+ * On v2, a test file's `@directive-run/core` and `/testing` resolve to
+ * `scripts/v2-test-features/`, whose `createSystem` and
+ * `createTestSystem` add every opt-in feature the caller did not pass, so the
+ * unchanged 1.35 suites run. Library code keeps plain core-next: a library
+ * path that needs a feature on a system it builds itself still fails. The
+ * alias above has already turned the specifier into core-next's file when
+ * this runs (Vite applies `resolve.alias` before plugins), so it matches
+ * that file and the importer. Empty on v1.
+ */
+export function engineTestFeatures(
+  engine = process.env.DIRECTIVE_ENGINE,
+): Array<{
+  name: string;
+  enforce: "pre";
+  resolveId(source: string, importer?: string): string | undefined;
+}> {
+  if (engine !== "v2") {
+    return [];
+  }
+  const swap = new Map(
+    v2Entries(root)
+      .filter((e) => e.subpath === "." || e.subpath === "./testing")
+      .map((e) => [
+        e.file,
+        join(
+          root,
+          e.subpath === "."
+            ? "scripts/v2-test-features/index.ts"
+            : "scripts/v2-test-features/testing.ts",
+        ),
+      ]),
+  );
+
+  return [
+    {
+      name: "directive:v2-test-features",
+      enforce: "pre",
+      resolveId(source, importer) {
+        return importer && TEST_FILE.test(importer)
+          ? swap.get(source)
+          : undefined;
+      },
+    },
   ];
 }
