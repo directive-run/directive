@@ -4,6 +4,7 @@
  * inspect and distributable as imports (F5, F10), with their internal sites
  * (§1.1): devtools detects inspect (F17), clobberLoopPlugin, the testing
  * helpers and computeInspectState require it, createTestSystem installs it.
+ * B6-2: observe and meta as imports (F6, F7) and their sites (F18 to F21).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { computeInspectState } from "../adapter-utils.js";
@@ -13,15 +14,25 @@ import { createModule, createSystem } from "../api/system.js";
 import { distributable as distributableEntry } from "../distributable.js";
 import { FEATURE, hasFeature } from "../index.js";
 import { inspect as inspectEntry } from "../inspect.js";
-import { clobberLoopPlugin, devtoolsPlugin } from "../plugins/index.js";
+import { meta as metaEntry } from "../meta.js";
+import { observe as observeEntry } from "../observe.js";
+import {
+  clobberAlertPlugin,
+  clobberLoopPlugin,
+  createAuditLedger,
+  devtoolsPlugin,
+} from "../plugins/index.js";
 import {
   createCoverageTracker,
+  createTestObserver,
   createTestSystem,
   settleWithFakeTimers,
 } from "../utils/testing.js";
 
 const inspect = inspectEntry;
 const distributable = distributableEntry;
+const observe = observeEntry;
+const meta = metaEntry;
 
 const counter = () =>
   createModule("counter", {
@@ -166,7 +177,11 @@ describe("internal consumers (§1.1)", () => {
       feature: "inspect",
       by: "clobberLoopPlugin",
     });
-    const full = createSystem({ module: counter(), inspect: inspect() });
+    const full = createSystem({
+      module: counter(),
+      inspect: inspect(),
+      meta: meta(),
+    });
     expect(() =>
       clobberLoopPlugin().plugin.onInit!(full as never),
     ).not.toThrow();
@@ -208,6 +223,7 @@ describe("internal consumers (§1.1)", () => {
     const full = createSystem({
       module: counter(),
       inspect: inspect(),
+      meta: meta(),
       plugins: [probe as never, clobberLoopPlugin().plugin as never],
     });
     await Promise.resolve();
@@ -264,6 +280,256 @@ describe("internal consumers (§1.1)", () => {
     const named = createTestSystem({ modules: { c: counter() }, inspect: own });
     expect(install).toHaveBeenCalledTimes(1);
     expect(hasFeature(named, "inspect")).toBe(true);
+    named.destroy();
+  });
+});
+
+describe("B6-2: observe and meta (F6, F7)", () => {
+  it("unconfigured, they throw featureMissing naming the import, only on use", () => {
+    const bare = createSystem({ module: counter() });
+    const observeError = thrown(() => bare.observe);
+    expect(observeError).toMatchObject({
+      code: FEATURE_MISSING,
+      feature: "observe",
+    });
+    expect(observeError.message).toContain('"@directive-run/core/observe"');
+    const metaError = thrown(() => bare.meta);
+    expect(metaError).toMatchObject({ code: FEATURE_MISSING, feature: "meta" });
+    expect(metaError.message).toContain('"@directive-run/core/meta"');
+    expect(hasFeature(bare, observe)).toBe(false);
+    expect(hasFeature(bare, "meta")).toBe(false);
+    // A spread copy does not call the getters.
+    expect(() => ({ ...bare })).not.toThrow();
+    bare.destroy();
+  });
+
+  it("configured, observe hears the system and meta answers", () => {
+    const system = createSystem({
+      module: createModule("m", {
+        schema: { facts: { n: t.number() } },
+        init: (facts) => {
+          facts.n = 1;
+        },
+      }),
+      observe: observe(),
+      meta: meta(),
+    });
+    expect(hasFeature(system, observe)).toBe(true);
+    expect(hasFeature(system, meta)).toBe(true);
+    const seen: string[] = [];
+    const stop = system.observe((event) => seen.push(event.type));
+    system.start();
+    system.facts.n = 2;
+    expect(seen).toContain("fact.change");
+    expect(system.meta.byTag("pii")).toEqual([]);
+    stop();
+    system.destroy();
+  });
+
+  it("without meta(), definitions' meta is not frozen or read, at build or at registration (F7)", () => {
+    const build = () => {
+      const label = { label: "c", tags: ["pii"] };
+      const mod = createModule("m", {
+        schema: { facts: { n: t.number() } },
+        init: (facts) => {
+          facts.n = 0;
+        },
+        constraints: {
+          c: { when: () => false, require: { type: "X" }, meta: label },
+        } as never,
+      });
+
+      return { mod, label };
+    };
+    const later = () => ({
+      when: () => false,
+      require: { type: "Y" },
+      meta: { label: "later" },
+    });
+
+    const bare = build();
+    const off = createSystem({ module: bare.mod }) as any;
+    expect(bare.mod.constraints!.c!.meta).toBe(bare.label);
+    expect(Object.isFrozen(bare.label)).toBe(false);
+    const offLate = later();
+    off.constraints.register("late", offLate);
+    expect(Object.isFrozen(offLate.meta)).toBe(false);
+    off.destroy();
+
+    const full = build();
+    const on = createSystem({ module: full.mod, meta: meta() }) as any;
+    expect(Object.isFrozen(full.mod.constraints!.c!.meta)).toBe(true);
+    expect(on.meta.constraint("c")).toMatchObject({ label: "c" });
+    const onLate = later();
+    on.constraints.register("late", onLate);
+    expect(Object.isFrozen(onLate.meta)).toBe(true);
+    on.destroy();
+  });
+
+  it("registerModule works on a system without meta()", () => {
+    const system = createSystem({ module: counter() }) as any;
+    system.start();
+    system.registerModule(
+      createModule("extra", {
+        schema: { facts: { x: t.number() } },
+        init: (facts) => {
+          facts.x = 3;
+        },
+        meta: { label: "extra" },
+      }),
+    );
+    expect(system.facts.x).toBe(3);
+    system.destroy();
+  });
+
+  it("devtools warns about a missing inspect once per system, not once per process", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const api = () => (window as any).__DIRECTIVE__;
+    const names = ["b62-one", "b62-two"];
+    const systems = names.map((name) =>
+      createSystem({
+        module: counter(),
+        plugins: [devtoolsPlugin({ name, panel: false } as never)],
+      }),
+    );
+    for (const name of [...names, ...names]) {
+      expect(api().inspect(name)).toBeNull();
+    }
+    const warned = warn.mock.calls.filter((c) =>
+      String(c[0]).includes("inspect not configured"),
+    );
+    expect(warned).toHaveLength(2);
+    for (const system of systems) {
+      system.destroy();
+    }
+  });
+});
+
+describe("B6-2: plugins require their slots at attach (F18 to F20)", () => {
+  const ticks = async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  };
+  /** The onInit errors createSystem's plugin manager logged. */
+  const attach = async (options: Record<string, unknown>) => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const system = createSystem({ module: counter(), ...options } as never);
+    await ticks();
+    const errors = error.mock.calls
+      .filter((c) => String(c[0]).includes("Plugin error"))
+      .map((c) => c[1] as { plugin: string; hook: string; error: any });
+    error.mockRestore();
+    (system as any).destroy();
+
+    return errors;
+  };
+  const missing = (plugin: string, feature: string, by: string) => [
+    {
+      plugin,
+      hook: "onInit",
+      error: { code: FEATURE_MISSING, feature, by },
+    },
+  ];
+
+  it("clobberLoopPlugin requires meta as well as inspect (F18)", async () => {
+    expect(
+      await attach({
+        inspect: inspect(),
+        plugins: [clobberLoopPlugin().plugin],
+      }),
+    ).toMatchObject(missing("clobber-loop", "meta", "clobberLoopPlugin"));
+    expect(
+      await attach({
+        inspect: inspect(),
+        meta: meta(),
+        plugins: [clobberLoopPlugin().plugin],
+      }),
+    ).toEqual([]);
+  });
+
+  it("clobberAlertPlugin requires meta (F19)", async () => {
+    expect(await attach({ plugins: [clobberAlertPlugin()] })).toMatchObject(
+      missing("clobber-alert", "meta", "clobberAlertPlugin"),
+    );
+    expect(
+      await attach({ meta: meta(), plugins: [clobberAlertPlugin()] }),
+    ).toEqual([]);
+  });
+
+  it("createAuditLedger requires observe, inspect, and meta unless it captures PII (F20)", async () => {
+    const ledger = (capturePII = false) =>
+      createAuditLedger({ capturePII }).plugin;
+    expect(
+      await attach({ inspect: inspect(), meta: meta(), plugins: [ledger()] }),
+    ).toMatchObject(missing("audit-ledger", "observe", "createAuditLedger"));
+    expect(
+      await attach({ observe: observe(), meta: meta(), plugins: [ledger()] }),
+    ).toMatchObject(missing("audit-ledger", "inspect", "createAuditLedger"));
+    expect(
+      await attach({
+        observe: observe(),
+        inspect: inspect(),
+        plugins: [ledger()],
+      }),
+    ).toMatchObject(missing("audit-ledger", "meta", "createAuditLedger"));
+    expect(
+      await attach({
+        observe: observe(),
+        inspect: inspect(),
+        plugins: [ledger(true)],
+      }),
+    ).toEqual([]);
+    expect(
+      await attach({
+        observe: observe(),
+        inspect: inspect(),
+        meta: meta(),
+        plugins: [ledger()],
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("B6-2: testing helpers and observe (F21)", () => {
+  it("createTestObserver and createCoverageTracker require observe on entry", () => {
+    const bare = createSystem({ module: counter(), inspect: inspect() });
+    expect(thrown(() => createTestObserver(bare as never))).toMatchObject({
+      code: FEATURE_MISSING,
+      feature: "observe",
+      by: "createTestObserver",
+    });
+    expect(thrown(() => createCoverageTracker(bare as never))).toMatchObject({
+      code: FEATURE_MISSING,
+      feature: "observe",
+      by: "createCoverageTracker",
+    });
+    const full = createSystem({
+      module: counter(),
+      inspect: inspect(),
+      observe: observe(),
+    });
+    const observer = createTestObserver(full as never);
+    full.start();
+    expect(observer.ofType("system.start")).toHaveLength(1);
+    observer.dispose();
+    expect(() => createCoverageTracker(full as never)).not.toThrow();
+    bare.destroy();
+    full.destroy();
+  });
+
+  it("createTestSystem installs observe when the options lack it, and keeps a caller's own", () => {
+    const system = createTestSystem({ module: counter() });
+    expect(hasFeature(system, observe)).toBe(true);
+    const observer = createTestObserver(system as never);
+    system.start();
+    expect(observer.ofType("system.start")).toHaveLength(1);
+    observer.dispose();
+    system.destroy();
+    const own = observe();
+    const install = vi.spyOn(own, "install");
+    const named = createTestSystem({ modules: { c: counter() }, observe: own });
+    expect(install).toHaveBeenCalledTimes(1);
     named.destroy();
   });
 });

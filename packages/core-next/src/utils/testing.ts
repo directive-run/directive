@@ -19,6 +19,7 @@
 
 import { copyFeatureGetters, requireFeature } from "../api/feature.js";
 import { inspect } from "../api/inspect.js";
+import { observe } from "../api/observe.js";
 import { createSystem } from "../api/system.js";
 import type {
   FactChange,
@@ -629,10 +630,12 @@ function createTestSystemSingle<S extends ModuleSchema>(
   };
 
   // Create the underlying single-module system
-  // Installs inspect() when the options lack it (waitForIdle reads it, §1.1).
+  // Installs inspect() (waitForIdle reads it) and observe() when the options
+  // lack them (§1.1).
   const system = createSystem({
     ...options,
     inspect: options.inspect ?? inspect(),
+    observe: options.observe ?? observe(),
     module: moduleWithMocks,
     plugins: [trackingPlugin, ...(options.plugins ?? [])],
   } as any) as SingleModuleSystem<S>;
@@ -851,10 +854,12 @@ function createTestSystemNamed<Modules extends ModulesMap>(
   };
 
   // Create the underlying system
-  // Installs inspect() when the options lack it (waitForIdle reads it, §1.1).
+  // Installs inspect() (waitForIdle reads it) and observe() when the options
+  // lack them (§1.1).
   const system = createSystem({
     ...options,
     inspect: options.inspect ?? inspect(),
+    observe: options.observe ?? observe(),
     modules: modulesWithMocks,
     plugins: [trackingPlugin, ...(options.plugins ?? [])],
   }) as NamespacedSystem<Modules>;
@@ -1104,7 +1109,9 @@ export function createCoverageTracker(
   /** Get the coverage report. */
   report: () => CoverageReport;
 } {
-  // Requires the inspect feature for report() (F21), checked on entry.
+  // Requires observe for run() and inspect for report() (F21), checked on
+  // entry.
+  requireFeature(system, "observe", "createCoverageTracker");
   requireFeature(system, "inspect", "createCoverageTracker");
   const constraintsHit = new Set<string>();
   const resolversRun = new Set<string>();
@@ -1218,6 +1225,8 @@ export function createTestObserver(
   /** Stop observing. */
   dispose: () => void;
 } {
+  // Requires the observe feature (F21), checked on entry.
+  requireFeature(system, "observe", "createTestObserver");
   const events: ObservationEvent[] = [];
   const unsub = system.observe((event) => events.push(event));
 

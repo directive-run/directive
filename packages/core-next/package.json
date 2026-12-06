@@ -178,6 +178,42 @@
         "types": "./dist/distributable.d.ts",
         "default": "./dist/distributable.js"
       }
+    },
+    "./observe": {
+      "development": {
+        "import": "./dist/development/observe.js",
+        "require": "./dist/development/observe.cjs"
+      },
+      "production": {
+        "import": "./dist/production/observe.js",
+        "require": "./dist/production/observe.cjs"
+      },
+      "require": {
+        "types": "./dist/observe.d.cts",
+        "default": "./dist/observe.cjs"
+      },
+      "import": {
+        "types": "./dist/observe.d.ts",
+        "default": "./dist/observe.js"
+      }
+    },
+    "./meta": {
+      "development": {
+        "import": "./dist/development/meta.js",
+        "require": "./dist/development/meta.cjs"
+      },
+      "production": {
+        "import": "./dist/production/meta.js",
+        "require": "./dist/production/meta.cjs"
+      },
+      "require": {
+        "types": "./dist/meta.d.cts",
+        "default": "./dist/meta.cjs"
+      },
+      "import": {
+        "types": "./dist/meta.d.ts",
+        "default": "./dist/meta.js"
+      }
     }
   },
   "files": ["dist"],

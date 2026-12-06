@@ -34,7 +34,9 @@ export interface Feature<K extends string = string, Api = unknown> {
  * listed here (none yet) adds no system member.
  */
 const MEMBERS: Record<string, string[]> = {
+  meta: ["meta"],
   inspect: ["inspect"],
+  observe: ["observe"],
   distributable: ["getDistributableSnapshot", "watchDistributableSnapshot"],
 };
 
@@ -113,8 +115,11 @@ export const slotsPart =
     for (const slot of Object.keys(MEMBERS)) {
       if (!slots.has(slot)) {
         for (const member of MEMBERS[slot]!) {
+          // Not enumerable, even over the base system's own `meta: {}`, so a
+          // spread copy (`{ ...system }`) does not call it.
           Object.defineProperty(system, member, {
             configurable: true,
+            enumerable: false,
             get: () => featureMissing(slot),
           });
         }

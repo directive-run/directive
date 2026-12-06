@@ -28,9 +28,7 @@ import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
 import { slotListPart, slotPart, slotsPart } from "./feature.js";
 import { withHistory } from "./history.js";
-import { withMeta } from "./meta.js";
 import { createNamespacedSystem } from "./namespaced.js";
-import { withObserve } from "./observe.js";
 import { withPlugins } from "./plugins.js";
 import { withPredicates } from "./predicate.js";
 import { withReconcile } from "./reconcile.js";
@@ -89,8 +87,9 @@ export function createSystem<
     slotListPart(slots),
     // L11: first, so the parts after it read its hooks at registration.
     withPredicates,
-    // L9a: every 1.35 system has `meta`; it freezes the definitions' meta.
-    withMeta,
+    // B6-2: `meta: meta()` from "@directive-run/core/meta" (F7); it freezes
+    // the definitions' meta, so without it they are not frozen.
+    slot("meta"),
     withEffects,
     // L7a: a resolver's `batch:` option needs no import (A1); before the
     // resolvers, which take its window from the context.
@@ -99,7 +98,8 @@ export function createSystem<
     withReconcile,
     // B6-1: `inspect: inspect()` from "@directive-run/core/inspect" (F5).
     slot("inspect"),
-    withObserve,
+    // B6-2: `observe: observe()` from "@directive-run/core/observe" (F6).
+    slot("observe"),
     // L5: in the alpha a module's `sources:` key needs no import (A1).
     withSources,
     // L6: restore() is on every 1.35 system, with no import (B6).

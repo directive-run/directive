@@ -29,6 +29,7 @@
  *   index.ts (this)     — createAuditLedger factory + plugin wiring
  */
 
+import { requireFeature } from "../../api/feature.js";
 import { hashObject } from "../../api/predicate-hash.js";
 import type {
   FactOrigin,
@@ -709,6 +710,13 @@ export function createAuditLedger(opts: AuditLedgerOptions = {}): AuditLedger {
   let emittingTruncate = false;
 
   function attach(sys: System<ModuleSchema>): void {
+    // Requires observe (F20), inspect (its when-spec cache) and, unless the
+    // ledger captures PII, meta (its redaction): checked at attach, outside
+    // the cache's try, so a missing import fails here, not by dropping the
+    // when-specs or the redaction.
+    requireFeature(sys, "observe", "createAuditLedger");
+    requireFeature(sys, "inspect", "createAuditLedger");
+    capturePII || requireFeature(sys, "meta", "createAuditLedger");
     system = sys;
     refreshWhenSpecCache();
     unobserve = sys.observe(onEvent);

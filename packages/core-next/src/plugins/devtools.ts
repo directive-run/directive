@@ -73,8 +73,8 @@ import {
   updateTimeline,
 } from "./devtools-graph.js";
 
-/** Development: the missing-inspect warning is given once (F17). */
-let warnedInspect = false;
+/** Development: the missing-inspect warning is given once per system (F17). */
+const warnedInspect = new WeakSet<object>();
 
 // ============================================================================
 // Global Devtools Object
@@ -123,8 +123,8 @@ function initDevtools(): NonNullable<Window["__DIRECTIVE__"]> {
         let inspection = null;
         if (system && hasFeature(system, "inspect")) {
           inspection = system.inspect();
-        } else if (system && isDevelopment && !warnedInspect) {
-          warnedInspect = true;
+        } else if (system && isDevelopment && !warnedInspect.has(system)) {
+          warnedInspect.add(system);
           console.warn(
             '[Directive] devtools: inspect not configured: pass inspect() from "@directive-run/core/inspect" to createSystem to see the inspection.',
           );

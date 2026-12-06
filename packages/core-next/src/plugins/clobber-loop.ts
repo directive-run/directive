@@ -652,8 +652,10 @@ export function clobberLoopPlugin<M extends ModuleSchema>(
   const plugin: Plugin<M> = {
     name: "clobber-loop",
     onInit(system) {
-      // Requires inspect (F18): checked at attach, outside the cache's try.
+      // Requires inspect and meta (F18): checked at attach, outside the
+      // cache's and the PII check's try.
       requireFeature(system, "inspect", "clobberLoopPlugin");
+      requireFeature(system, "meta", "clobberLoopPlugin");
       systemRef = system;
       secondWindowStart = Date.now();
       refreshWhenSpecCache();
