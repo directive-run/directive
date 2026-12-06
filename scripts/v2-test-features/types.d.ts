@@ -22,7 +22,7 @@ export * from "../../packages/core-next/dist/index.js";
  * Every slot `index.ts` adds, spelled out: `FeatureName` would leak an
  * unnameable `FeatureMembers` into adapters' inferred declarations (TS4058).
  */
-type Every = "inspect" | "distributable";
+type Every = "meta" | "inspect" | "observe" | "distributable";
 
 export declare function createSystem<
   S extends ModuleSchema,

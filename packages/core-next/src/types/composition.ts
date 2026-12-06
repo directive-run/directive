@@ -301,9 +301,13 @@ export interface NamespacedSystem<
   /** Runtime control for resolvers (dynamic CRUD) */
   readonly resolvers: ResolversControl;
   /** O(1) metadata queries for constraints, resolvers, effects, derivations. */
-  readonly meta: MetaAccessor;
+  readonly meta: Slot<F, "meta", MetaAccessor>;
   /** Observe all lifecycle events as a typed stream. Returns an unsubscribe function. */
-  observe(observer: (event: ObservationEvent) => void): () => void;
+  readonly observe: Slot<
+    F,
+    "observe",
+    (observer: (event: ObservationEvent) => void) => () => void
+  >;
   /**
    * RFC 0010 — plugin authoring surface for emitting the
    * `"guardrail.blocked"` ObservationEvent. See `System.notify` for the
@@ -747,9 +751,13 @@ export interface SingleModuleSystem<
   /** Runtime control for resolvers (register/assign/unregister/call) */
   readonly resolvers: ResolversControl<S>;
   /** O(1) metadata queries for constraints, resolvers, effects, derivations. */
-  readonly meta: MetaAccessor;
+  readonly meta: Slot<F, "meta", MetaAccessor>;
   /** Observe all lifecycle events as a typed stream. Returns an unsubscribe function. */
-  observe(observer: (event: ObservationEvent) => void): () => void;
+  readonly observe: Slot<
+    F,
+    "observe",
+    (observer: (event: ObservationEvent) => void) => () => void
+  >;
   /**
    * RFC 0010 — plugin authoring surface for emitting the
    * `"guardrail.blocked"` ObservationEvent. See `System.notify` for the

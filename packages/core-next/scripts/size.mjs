@@ -574,7 +574,8 @@ for (const [name, engine] of Object.entries(engines)) {
 }
 // The beta wiring of the minimal fixture: reported, not budgeted (no entry in
 // size-budgets.next.json, and nothing here sets an exit code). `createSystem`
-// wires every part into every app; the beta turns the seven below (inspect and distributable are imports since B6-1), and history
+// wires every part into every app; the beta turns the five below (inspect and
+// distributable are imports since B6-1, observe and meta since B6-2), and history
 // and the trace (wired as calls, `withHistory(option)`, `withTrace(option)`),
 // into imports,
 // so an app that does not use one does not pay for it. This builds the same
@@ -587,8 +588,6 @@ const BETA_OMITTED = [
   "withBatch",
   "withSources",
   "withRestore",
-  "withObserve",
-  "withMeta",
   // L10a: register, assign, unregister and call (at the beta, as an import).
   "withDynamic",
   // L11a: the data forms (at the beta, `predicates()`); the seam stays.
@@ -614,7 +613,7 @@ const betaWiringSource = (source) => {
 
   let edited = source.replace(importLine, "").replace(partEntry, "");
   // History (L8) and the trace (L9) are wired as calls (`withHistory(option)`,
-  // `withTrace(option)`), so each is dropped apart from the seven: its import
+  // `withTrace(option)`), so each is dropped apart from the five: its import
   // and its whole call entry.
   for (const [part, file] of BETA_CALLED) {
     const callImport = new RegExp(
@@ -662,7 +661,7 @@ if (betaApplied) {
   );
 } else {
   const message =
-    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withBatch, withSources, withRestore, withObserve, withMeta, withDynamic and withPredicates as one import and one `parts` entry each, and withHistory and withTrace as one import and one call entry each; update BETA_OMITTED / BETA_CALLED / betaWiringSource in scripts/size.mjs";
+    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withBatch, withSources, withRestore, withDynamic and withPredicates as one import and one `parts` entry each, and withHistory and withTrace as one import and one call entry each; update BETA_OMITTED / BETA_CALLED / betaWiringSource in scripts/size.mjs";
   // Not a budget, but under --check (CI) a skipped line fails, so it cannot
   // vanish from the report unnoticed.
   if (process.argv.includes("--check")) {
