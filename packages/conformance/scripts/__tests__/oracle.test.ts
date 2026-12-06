@@ -1745,7 +1745,7 @@ globalThis.fetch = async (url) => {
       );
     });
 
-    it("lists the four B6 steps, each with the owner's approval", () => {
+    it("lists the B6 steps, each with the owner's approval", () => {
       const parsed = JSON.parse(committed) as {
         $comment: string;
         steps: Record<string, unknown>[];
@@ -1755,6 +1755,7 @@ globalThis.fetch = async (url) => {
         [464, "b6/observe-meta"],
         [467, "b6/history"],
         [468, "b6/trace"],
+        [476, "b6/dynamic"],
       ]);
       for (const s of parsed.steps) {
         expect(s.approved).toMatch(
