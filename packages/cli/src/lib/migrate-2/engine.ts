@@ -30,6 +30,7 @@ import type {
 import {
   ADAPTER_FACTORIES,
   ADAPTER_MODULE,
+  BRINGS,
   CONSUMER_RULES,
   CORE_MODULE,
   DATA_FORM_RULES,
@@ -47,6 +48,7 @@ import {
   SKIPPED_EXTENSIONS,
   SYSTEM_FACTORIES,
   TODO_PREFIX,
+  WORKER,
   WRAP_RULES,
   ZERO_CONFIG_RULE,
   featureModule,
@@ -182,6 +184,8 @@ interface Factory {
   name: string;
   /** An adapter call (useDirective, SystemController, …) that builds a system. */
   adapter: boolean;
+  /** `handleWorkerMessages(features?)`: the worker's system (WORKER). */
+  worker?: boolean;
   /** The object that reaches createSystem; new features are added here. */
   options: ObjectLiteralExpression | undefined;
   /** Every option object the engine can read (incl. resolved spreads). */
@@ -235,6 +239,8 @@ class Migration {
   private takenNames = new Map<SourceFile, Set<string>>();
   private wrapped = new Set<Node>();
   private scanned = new Set<Node>();
+  /** Module definitions (step 5), collected before the member scan. */
+  private defs = new Set<ObjectLiteralExpression>();
 
   constructor(
     private project: Project,
@@ -249,6 +255,7 @@ class Migration {
     const files = this.files;
     for (const f of files) this.collectFactories(f);
     this.rewriteOptions();
+    this.collectDefinitions();
     for (const f of files) this.scanMembers(f);
     for (const f of files) this.scanConsumers(f);
     this.scanDefinitions();
@@ -286,6 +293,15 @@ class Migration {
     for (const call of calls) {
       const callee = call.getExpression();
       const origin = this.calleeOrigin(callee);
+      if (
+        origin &&
+        CORE_MODULE.test(origin.module) &&
+        origin.name === WORKER.handler &&
+        tm.Node.isCallExpression(call)
+      ) {
+        this.collectWorker(call, file);
+        continue;
+      }
       let spec =
         origin && CORE_MODULE.test(origin.module)
           ? SYSTEM_FACTORIES.find((s) => s.name === origin.name)
@@ -374,20 +390,102 @@ class Migration {
       };
       for (const obj of objects) {
         if (!this.optionObjects.has(obj)) this.optionObjects.set(obj, adapter);
-        for (const p of obj.getProperties()) {
-          const key = this.propName(p);
-          const feature = FEATURE_ORDER.find((f) => f === key);
-          if (!feature) continue;
-          if (tm.Node.isPropertyAssignment(p)) {
-            const init = p.getInitializer();
-            if (init && this.isOff(init)) continue;
-          }
-          factory.configured.add(feature);
-        }
+        this.readConfigured(factory, obj);
       }
       this.factories.push(factory);
       this.factoryByNode.set(call, factory);
     }
+  }
+
+  /**
+   * Features an options object sets. A feature that brings another (Q6:
+   * `trace()` brings `inspect()`) makes it implicit when it is set by a
+   * literal the codemod turns into the feature call, or is that call.
+   */
+  private readConfigured(factory: Factory, obj: ObjectLiteralExpression): void {
+    for (const p of obj.getProperties()) {
+      const key = this.propName(p);
+      const feature = FEATURE_ORDER.find((f) => f === key);
+      if (!feature) continue;
+      const init = tm.Node.isPropertyAssignment(p)
+        ? p.getInitializer()
+        : undefined;
+      if (init && this.isOff(init)) continue;
+      factory.configured.add(feature);
+      const e = init ? this.strip(init) : undefined;
+      if (
+        e &&
+        (e.getKind() === tm.SyntaxKind.TrueKeyword ||
+          tm.Node.isObjectLiteralExpression(e) ||
+          this.isFeatureCall(e, feature))
+      ) {
+        for (const x of BRINGS[feature] ?? []) factory.implicit.add(x);
+      }
+    }
+  }
+
+  /**
+   * WORKER: `handleWorkerMessages(features?)` builds the worker's system.
+   * Only predicates and dynamic can be added (in its argument); every other
+   * feature is the worker's own business, so it counts as implicit.
+   */
+  private collectWorker(call: CallExpression, file: SourceFile): void {
+    const arg = call.getArguments()[0] as Expression | undefined;
+    const options = arg ? this.resolveObject(arg) : undefined;
+    const factory: Factory = {
+      call,
+      file,
+      name: WORKER.handler,
+      adapter: false,
+      worker: true,
+      options,
+      objects: options ? [options] : [],
+      configured: new Set(),
+      implicit: new Set(
+        FEATURE_ORDER.filter((f) => !WORKER.features.includes(f)),
+      ),
+      needs: new Map(),
+    };
+    if (options) this.readConfigured(factory, options);
+    this.factories.push(factory);
+    this.factoryByNode.set(call, factory);
+  }
+
+  /** The worker factories a `registerWorkerModule` call in `file` feeds. */
+  private workersIn(file: SourceFile): Factory[] {
+    return this.factories.filter((f) => f.worker && f.file === file);
+  }
+
+  /** Is `call` a `registerWorkerModule(name, module)` from Directive? */
+  private isWorkerRegister(call: Node): boolean {
+    if (!tm.Node.isCallExpression(call)) return false;
+    const origin = this.calleeOrigin(call.getExpression());
+    return Boolean(
+      origin &&
+        CORE_MODULE.test(origin.module) &&
+        origin.name === WORKER.register,
+    );
+  }
+
+  /**
+   * An untraced use in worker code: in a file whose only systems are
+   * workers, or inside a module definition that reaches only workers, the
+   * system is the worker's.
+   */
+  private workerScope(node: Node): Factory[] | undefined {
+    const file = node.getSourceFile();
+    const here = this.factories.filter((f) => f.file === file);
+    if (here.length && here.every((f) => f.worker)) return here;
+    for (let cur = node.getParent(); cur; cur = cur.getParent()) {
+      if (!tm.Node.isObjectLiteralExpression(cur) || !this.defs.has(cur))
+        continue;
+      const { found, lost } = this.trace(cur);
+      const all = [...found];
+      return all.length && !lost.length && all.every((f) => f.worker)
+        ? all
+        : undefined;
+    }
+    return undefined;
   }
 
   // --------------------------------------------------------------------------
@@ -481,7 +579,11 @@ class Migration {
         const label = rule.under
           ? `${(inner as TsMorph.PropertyAccessExpression).getName()}.${name}`
           : name;
-        if (cls === "untraced") {
+        const workers = cls === "untraced" ? this.workerScope(pa) : undefined;
+        if (workers) {
+          for (const w of workers)
+            this.addNeed(w, rule.feature, rule.row, `${label} is used`);
+        } else if (cls === "untraced") {
           this.addGlobal(rule.feature, {
             row: rule.row,
             member: label,
@@ -534,14 +636,27 @@ class Migration {
       !DYNAMIC_CONTAINERS.includes(inner.getName())
     )
       return;
-    const rule = DATA_FORM_RULES.find((r) => r.container === inner.getName());
     const call = pa.getParent();
-    if (!rule || !tm.Node.isCallExpression(call) || call.getExpression() !== pa)
-      return;
+    if (!tm.Node.isCallExpression(call) || call.getExpression() !== pa) return;
     const cls = this.classify(inner.getExpression());
     if (cls === "none") return;
     const label = `${inner.getName()}.${name}()`;
     const def = call.getArguments()[1];
+    if (inner.getName() === WRAP_RULES.batch.container) {
+      // F12 at a later registration: the engine checks its `batch` too.
+      const obj = def ? this.resolveObject(def) : undefined;
+      if (obj) this.wrapBatch(obj);
+      else if (def) {
+        this.todo(
+          call,
+          WRAP_RULES.batch.row,
+          `the definition passed to ${label} cannot be checked; wrap an enabled resolver \`batch\` in batch() from "${featureModule(WRAP_RULES.batch.feature)}"`,
+        );
+      }
+      return;
+    }
+    const rule = DATA_FORM_RULES.find((r) => r.container === inner.getName());
+    if (!rule) return;
     const obj = def ? this.resolveObject(def) : undefined;
     const form: DataForm = obj ? this.dataForm(obj, rule) : "unknown";
     if (form === "none") return;
@@ -554,7 +669,11 @@ class Migration {
       return;
     }
     const member = `${rule.what} in ${label}`;
-    if (cls === "untraced") {
+    const workers = cls === "untraced" ? this.workerScope(call) : undefined;
+    if (workers) {
+      for (const w of workers)
+        this.addNeed(w, "predicates", rule.row, `${member} is used`);
+    } else if (cls === "untraced") {
       this.addGlobal("predicates", {
         row: rule.row,
         member,
@@ -578,7 +697,24 @@ class Migration {
       if (!origin || !DIRECTIVE_MODULE.test(origin.module)) continue;
       const rule = CONSUMER_RULES.find((r) => r.callee === origin.name);
       if (!rule) continue;
+      const opts =
+        rule.unless && rule.kind === "plugin"
+          ? call.getArguments()[0]
+          : undefined;
+      const set = opts ? this.resolveObject(opts) : undefined;
+      const flag =
+        set && rule.unless ? this.findProp(set, rule.unless.key) : undefined;
+      const flagValue =
+        flag && tm.Node.isPropertyAssignment(flag)
+          ? flag.getInitializer()
+          : undefined;
+      const skip =
+        flagValue &&
+        this.strip(flagValue).getKind() === tm.SyntaxKind.TrueKeyword
+          ? (rule.unless?.features ?? [])
+          : [];
       for (const feature of rule.features) {
+        if (skip.includes(feature)) continue;
         if (rule.kind === "plugin") {
           this.route(call, feature, rule.row, `${rule.callee}()`);
           continue;
@@ -609,12 +745,16 @@ class Migration {
    * `@directive-run/core` (aliases, barrels and require followed), or the
    * `module:` / `modules:` value of a proven factory's options.
    */
-  private scanDefinitions(): void {
-    const defs = new Set<ObjectLiteralExpression>();
+  private collectDefinitions(): void {
+    const defs = this.defs;
     for (const file of this.files) {
       for (const call of file.getDescendantsOfKind(
         tm.SyntaxKind.CallExpression,
       )) {
+        if (this.isWorkerRegister(call)) {
+          this.collectWorkerModule(call);
+          continue;
+        }
         const origin = this.calleeOrigin(call.getExpression());
         if (
           !origin ||
@@ -660,7 +800,52 @@ class Migration {
         }
       }
     }
-    for (const def of defs) this.scanModule(def);
+  }
+
+  private scanDefinitions(): void {
+    for (const def of this.defs) this.scanModule(def);
+  }
+
+  /**
+   * WORKER: `registerWorkerModule(name, module)`. A literal definition is
+   * scanned like a `module:` value; a module the codemod cannot follow to a
+   * `createModule` or a literal gets a TODO, as its data forms (F13) and
+   * dynamic uses (F9) cannot reach the worker's features.
+   */
+  private collectWorkerModule(call: CallExpression): void {
+    const arg = call.getArguments()[1];
+    if (!arg) return;
+    const obj = this.resolveObject(arg);
+    if (obj) {
+      if (this.findProp(obj, "schema")) this.defs.add(obj);
+      return;
+    }
+    if (this.isModuleValue(arg)) return;
+    this.todo(
+      call,
+      "F13",
+      `the module registered here (\`${this.short(arg)}\`) cannot be checked; if it uses a data form (F13), pass \`predicates: predicates()\` from "${featureModule("predicates")}" to ${WORKER.handler}, and if its code uses the dynamic members (F9), \`dynamic: dynamic()\` from "${featureModule("dynamic")}"`,
+    );
+  }
+
+  /** A `createModule*(…)` call from Directive, or a const that holds one. */
+  private isModuleValue(n: Node, depth = 0): boolean {
+    if (depth > 3) return false;
+    const e = this.strip(n);
+    if (tm.Node.isCallExpression(e)) {
+      const origin = this.calleeOrigin(e.getExpression());
+      return Boolean(
+        origin &&
+          CORE_MODULE.test(origin.module) &&
+          MODULE_FACTORY.test(origin.name),
+      );
+    }
+    if (!tm.Node.isIdentifier(e)) return false;
+    return this.declsOf(e).some((d) => {
+      if (!tm.Node.isVariableDeclaration(d)) return false;
+      const init = d.getInitializer();
+      return Boolean(init && this.isModuleValue(init, depth + 1));
+    });
   }
 
   private scanModule(def: ObjectLiteralExpression): void {
@@ -1033,6 +1218,22 @@ class Migration {
       const ordered = FEATURE_ORDER.filter((x) => features.has(x));
       const rows = (feature: FeatureName) =>
         [...new Set((f.needs.get(feature) ?? []).map((r) => r.row))].join(", ");
+      if (!f.options && f.worker && !f.call.getArguments().length) {
+        const file = f.file;
+        const close = f.call.getLastChildByKind(tm.SyntaxKind.CloseParenToken);
+        if (close) {
+          const props = ordered.map(
+            (x) => `${x}: ${this.localName(file, x)}()`,
+          );
+          this.insert(file, close.getStart(), `{ ${props.join(", ")} }`);
+          for (const x of ordered) {
+            const todo = features.get(x);
+            if (todo) this.todo(f.call, rows(x) || "rule 3", todo);
+            else this.hit(f.call, rows(x), `added ${x}()`);
+          }
+          continue;
+        }
+      }
       if (!f.options) {
         const list = ordered.map((x) => `${x}()`).join(", ");
         this.todo(
@@ -1040,7 +1241,9 @@ class Migration {
           rows(ordered[0]!) || "F5",
           f.adapter
             ? `the system this ${f.name} builds needs ${list}; pass createSystem options with them (e.g. \`{ module, ${ordered[0]}: ${ordered[0]}() }\`) or add them by hand`
-            : `this system needs ${list} but its options are not an object literal; add them by hand`,
+            : f.worker
+              ? `the worker's system needs ${list} but the features passed to ${f.name} are not an object literal; add \`${ordered.map((x) => `${x}: ${x}()`).join(", ")}\` (from "${featureModule(ordered[0]!)}"${ordered.length > 1 ? ", …" : ""}) by hand`
+              : `this system needs ${list} but its options are not an object literal; add them by hand`,
         );
         continue;
       }
@@ -1221,6 +1424,11 @@ class Migration {
       if (f) {
         found.add(f);
         return { found, lost };
+      }
+      if (this.isWorkerRegister(cur)) {
+        const workers = this.workersIn(cur.getSourceFile());
+        for (const w of workers) found.add(w);
+        return { found, lost: workers.length ? lost : [node] };
       }
       if (tm.Node.isVariableDeclaration(cur)) {
         const nameNode = cur.getNameNode();

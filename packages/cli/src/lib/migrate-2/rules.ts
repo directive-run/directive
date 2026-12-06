@@ -57,6 +57,30 @@ export const SYSTEM_FACTORIES: ReadonlyArray<{
 ];
 
 /**
+ * Q6: a configured feature that installs another itself (`trace()` brings
+ * `inspect()` when the inspect slot is empty), so the codemod never adds it.
+ */
+export const BRINGS: Partial<Record<FeatureName, readonly FeatureName[]>> = {
+  trace: ["inspect"],
+};
+
+/**
+ * F9, F13 at a worker: `handleWorkerMessages(features?)` from
+ * `@directive-run/core/worker` builds the worker's system from the modules
+ * `registerWorkerModule(name, module)` registers. A feature value cannot
+ * cross postMessage, so that call's argument takes the only features the
+ * worker's system can be given: `{ predicates: predicates() }` when a
+ * registered module uses a data form, `{ dynamic: dynamic() }` when the
+ * worker's code uses the six dynamic names. The worker installs inspect,
+ * distributable and history itself.
+ */
+export const WORKER = {
+  handler: "handleWorkerMessages",
+  register: "registerWorkerModule",
+  features: ["predicates", "dynamic"] as readonly FeatureName[],
+};
+
+/**
  * F14: adapter calls whose option objects take `history` / `trace`. They
  * also build systems: features their system needs go into the options
  * object that holds `module`/`modules`, or a TODO when there is none.
@@ -149,12 +173,15 @@ export const READ_RULES: ReadonlyArray<{
  * Rule 6 (F17–F20) and F21: calls that need features on the system they
  * attach to. `plugin` calls are traced to the `createSystem` whose
  * `plugins:` reaches them; `system-arg` calls take the system as argument 0.
+ * `unless` drops features when the call's options object sets `key: true`
+ * literally (the audit ledger needs meta only to redact PII).
  */
 export const CONSUMER_RULES: ReadonlyArray<{
   row: string;
   callee: string;
   kind: "plugin" | "system-arg";
   features: readonly FeatureName[];
+  unless?: { key: string; features: readonly FeatureName[] };
 }> = [
   {
     row: "F17",
@@ -178,7 +205,9 @@ export const CONSUMER_RULES: ReadonlyArray<{
     row: "F20",
     callee: "createAuditLedger",
     kind: "plugin",
-    features: ["observe"],
+    // observe (its stream), inspect (its when-spec cache), meta (redaction).
+    features: ["inspect", "observe", "meta"],
+    unless: { key: "capturePII", features: ["meta"] },
   },
   {
     row: "F21",
