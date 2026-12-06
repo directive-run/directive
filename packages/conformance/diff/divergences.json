@@ -41726,6 +41726,43 @@
     }
   },
   {
+    "id": "l13-fuzz-ay-hook-onSnapshot-missing-after-paused-throw",
+    "scenario": "fuzz",
+    "stream": "hook",
+    "kind": "onSnapshot",
+    "engine": "v2",
+    "op": "missing",
+    "ends": true,
+    "when": ["navigatedPaused"],
+    "afterPausedThrow": true,
+    "group": "row-ay",
+    "bound": {
+      "match": [
+        {
+          "k": "hook",
+          "hook": "onSnapshot",
+          "args": [
+            {
+              "$like": "snapshot"
+            }
+          ]
+        },
+        {
+          "k": "hook",
+          "hook": "onSnapshot",
+          "args": [
+            {
+              "$like": "snapshotDynamic"
+            }
+          ]
+        }
+      ]
+    },
+    "reason": "Row (ay)'s thrown form (nightly run 47541619149, seed 282449414, phase \"across every layer\", case 773). Row (ay) (L8; owner-approved 2026-11-10, \"Approve all as recommended (Recommended)\"): a navigation puts back the pause it found, so after pause() a goBack, goForward, goTo or replay leaves the history paused, and the next write takes no snapshot until resume(). 1.35's restore sets the pause for the restore and clears it in its finally, whatever it was before (the L8 RFC's N5, probe H5; U4). The finally runs when the restore throws too: an import(export()) turns a Date fact into an ISO string in the snapshot, so a later navigation to it fails validation (\"Validation failed for \\\"when\\\"\") on both engines, and 1.35 leaves the history unpaused while 2.0 keeps the pause. Because the navigation threw, the fuzz model writes no history record after it, so the paused difference that l8-fuzz-ay-hook-onSnapshot-missing requires (data[1].paused, false on 1.35 and true on 2.0) never shows, and its unannounced twin covers the snapshot without ending the case. From there the two histories differ by the snapshot the kept pause skips: a later navigation lands on another snapshot, restores on one engine only, or throws on 1.35 only (shrunk forms: a goBack(1) that throws on 1.35 and records history on 2.0; a forward(1) or forward(3) that restores on 2.0 only), differently for each seed. This covers the onSnapshot call of the next write, which 1.35 makes and 2.0 does not (missing on 2.0), a snapshot of fuzz facts with 1.35's pass label (`$like` snapshot), or of an L10 case's facts too (`$like` snapshotDynamic, as l10-fuzz-ay-hook-onSnapshot-missing bounds it; shrunk form 3 registers a derivation), only in a case with a navigation under a pause (`when` navigatedPaused), and only in a step after a navigation step that threw on both engines while a pause step's pause was set, with no resume, destroy, twin or restore step since (`afterPausedThrow`, markAfterPausedThrow in diff/scenario.ts). A navigation that did not throw, or threw on one engine only, marks nothing, so this entry never covers a snapshot after one; those stay with the row's other entries. It ends the fuzz case (`ends`), as l8-fuzz-ay-hook-onSnapshot-missing does; a snapshot only 1.35 takes after a later resume is still compared (`resumedAfterStop`). It sits before the unannounced twin so its stop is the one taken. Self-test: diff/self/l13-ay-throw-while-paused.test.ts. Signed 2026-12-05 on the owner's instruction: asked how to finish seed 282449414, he answered \"Extend (ay), sign it (Recommended)\" (Jason, 2026-12-05), and asked Claude to sign for him.",
+    "approvedBy": "Jason Comes",
+    "date": "2026-12-05"
+  },
+  {
     "id": "l8-fuzz-av-nav-external-start-missing",
     "scenario": "fuzz",
     "stream": "external",
@@ -52520,6 +52557,66 @@
     "reason": "Row (be) in its second form (the L13 gate's run 4; deep seed 24301, spec diff-notes l13gate/r3/stops/r3deep24301b.json): a changeset counts as one of the steps of a goBack, and each step is taken in turn (GATE-7.md; core-next pin l8-history-rows-ba-bc-be; the entries l10-fuzz-be-hook-onFactsBatch-changed-back and l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset, which are unchanged). Here the `back` starts on a closed changeset's own end: a changeset over snapshots 5 to 8, then `back 2` from snapshot 8. 1.35 jumps to the changeset's start, snapshot 5, and stops there; 2.0 takes the changeset as one step and one more plain step, to snapshot 4. The run-3 entry does not cover it: there 1.35 lands inside the changeset and 2.0 on its start. This covers a pair of restore batches (`pair` restoreBatches) in a `back` step (`during` \"back\") only in that form (`fromChangesetEnd`, diff/scenario.ts `markAcrossChangeset`): both engines navigate once, from the same snapshot, the end of a changeset that closed before, the same on both by its snapshot ids; the step asks for n steps, two or more; 1.35 lands on the changeset's start and 2.0 n - 1 snapshots before it (the first snapshot at most); and the facts 2.0's restore leaves equal the snapshot 2.0 itself took at the index it lands on (its onSnapshot record), with no other fact written. It ends the comparison there (`ends`): every later record reads the other snapshot. A `back` with no changeset, one from past the end or from inside, a `back 1`, a `goTo`, a `forward`, 1.35 landing elsewhere, 2.0 landing on another index, or a 2.0 that lands there with a fact that differs from its snapshot still fails (diff/self/l13-gate-run4.test.ts). Signed 2026-11-30 on the owner's instruction (GATE-2 rule 1): asked \"May I do a fourth run that signs narrow entries for both under those existing rows and reruns the long seeds?\", he answered \"Yes, run 4, sign both (Recommended)\" (2026-11-30).",
     "approvedBy": "Jason Comes",
     "date": "2026-11-30"
+  },
+  {
+    "id": "l13-fuzz-be-hook-onHistoryNavigate-changed-back-across-changeset",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "stream": "hook",
+    "kind": "onHistoryNavigate",
+    "op": "changed",
+    "path": "args[1]",
+    "when": ["changesetSteps"],
+    "during": "back",
+    "group": "row-be",
+    "ends": true,
+    "acrossChangeset": true,
+    "bound": {
+      "match": [
+        {
+          "path": "args[1]",
+          "from": {
+            "$like": "integer"
+          },
+          "to": {
+            "$lt": "from"
+          }
+        }
+      ]
+    },
+    "reason": "Row (be) (L8; owner-approved 2026-11-10, \"Approve all as recommended (Recommended)\"): a changeset counts as one of the steps, and each step is taken in turn with the steps left counted down; 1.35 subtracts the steps and lands inside the changeset (GATE-7.md; core-next pin l8-history-rows-ba-bc-be, #391; the entry l13-fuzz-be-hook-onFactsBatch-changed-back-across-changeset, which is unchanged). The twin of nightly seed 282449414's case 2056 (diff/self/l13-be-navigate-first.test.ts): five snapshots (f0 0, 0, 0, 4, 7), a changeset over snapshots 2 to 4, then `back 2` from snapshot 5. 1.35 lands on index 2, inside the changeset; 2.0 on index 1, its start. Snapshots 2 and 3 hold the same facts, so the restore's batches are equal and the first difference is the onHistoryNavigate call's new index (`args[1]`: 2 on 1.35, 1 on 2.0), which the onFactsBatch entry does not cover. This covers that index only in that form (`acrossChangeset`, diff/scenario.ts `markAcrossChangeset`, `navigatedAcross`), judged at the step's restore batches as that entry is: both engines navigate once, from the same snapshot, at or past the end of a changeset that closed before, the same on both by its snapshot ids; 1.35 lands inside the changeset and 2.0 where the steps taken in turn put it; and the facts 2.0's restore leaves equal the facts it held at that index, with no other fact written; and 2.0's index is below 1.35's (`$lt`). A `back` with no changeset, one that does not cross it, a `goTo`, a `forward`, a navigate call whose landing on either engine is not the one this form predicts, or a 2.0 whose restore leaves a fact that differs still fails (diff/self/l13-be-navigate-first.test.ts). It ends the comparison there (`ends`): every later record reads the other snapshot. Signed 2026-12-05 on the owner's instruction (GATE-2 rule 1): he approved this row (\"Approve all as recommended (Recommended)\", 2026-11-10, the L8 decision) and asked Claude to sign for him.",
+    "approvedBy": "Jason Comes",
+    "date": "2026-12-05"
+  },
+  {
+    "id": "l13-fuzz-be-hook-onHistoryNavigate-changed-back-from-changeset-end",
+    "scenario": "fuzz",
+    "engine": "v2",
+    "stream": "hook",
+    "kind": "onHistoryNavigate",
+    "op": "changed",
+    "path": "args[1]",
+    "when": ["changesetSteps"],
+    "during": "back",
+    "group": "row-be",
+    "ends": true,
+    "fromChangesetEnd": true,
+    "bound": {
+      "match": [
+        {
+          "path": "args[1]",
+          "from": {
+            "$like": "integer"
+          },
+          "to": {
+            "$lt": "from"
+          }
+        }
+      ]
+    },
+    "reason": "Row (be) (L8; owner-approved 2026-11-10, \"Approve all as recommended (Recommended)\") in its second form, from the changeset's end: a changeset counts as one of the steps of a goBack, and each step is taken in turn (GATE-7.md; core-next pin l8-history-rows-ba-bc-be; the entry l13-fuzz-be-hook-onFactsBatch-changed-back-from-changeset-end, which is unchanged). Nightly seed 282449414, phase \"across every layer\", case 2056: three snapshots (ids 1, 2, 3; f0 0, 0, 4), a changeset over snapshots 2 to 3, then `back 2` from snapshot 3, the changeset's end. 1.35 jumps to the changeset's start, index 1, and stops; 2.0 takes the changeset as one step and one more plain step, to index 0. Snapshots 1 and 2 hold the same facts, so the restore's batches are equal and the first difference is the onHistoryNavigate call's new index (`args[1]`: 1 on 1.35, 0 on 2.0), which the onFactsBatch entry does not cover. This covers that index only in that form (`fromChangesetEnd`, diff/scenario.ts `markAcrossChangeset`, `navigatedAcross`), judged at the step's restore batches as that entry is: both engines navigate once, from the same snapshot, the end of a changeset that closed before, the same on both by its snapshot ids; the step asks for n steps, two or more; 1.35 lands on the changeset's start and 2.0 n - 1 snapshots before it (the first snapshot at most); and the facts 2.0's restore leaves equal the snapshot 2.0 took at the index it lands on, with no other fact written; and 2.0's index is below 1.35's (`$lt`). A `back` with no changeset, one that does not cross it, a `goTo`, a `forward`, a navigate call whose landing on either engine is not the one this form predicts, or a 2.0 whose restore leaves a fact that differs still fails (diff/self/l13-be-navigate-first.test.ts). It ends the comparison there (`ends`): every later record reads the other snapshot. Signed 2026-12-05 on the owner's instruction (GATE-2 rule 1): he approved this row (\"Approve all as recommended (Recommended)\", 2026-11-10, the L8 decision) and asked Claude to sign for him.",
+    "approvedBy": "Jason Comes",
+    "date": "2026-12-05"
   },
   {
     "id": "l13-fuzz-bx-hook-onDerivationInvalidate-stale-led-changed",

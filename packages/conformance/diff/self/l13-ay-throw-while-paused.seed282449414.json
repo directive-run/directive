@@ -1,0 +1,498 @@
+[
+  {
+    "modules": [
+      {
+        "facts": 1,
+        "date": true,
+        "derivations": [
+          {
+            "facts": [0],
+            "derived": [],
+            "threshold": 0,
+            "throwsAt": 4
+          }
+        ],
+        "events": [
+          {
+            "target": 0,
+            "add": true
+          },
+          {
+            "target": 0,
+            "add": false
+          },
+          {
+            "target": 0,
+            "add": false
+          }
+        ],
+        "constraints": [
+          {
+            "fact": 0,
+            "atLeast": 0,
+            "crossAtLeast": null,
+            "priority": 2,
+            "writes": 0,
+            "value": -2,
+            "delay": 5,
+            "fails": 1,
+            "retry": 2,
+            "timeout": 50
+          },
+          {
+            "fact": 0,
+            "atLeast": 2,
+            "crossAtLeast": null,
+            "priority": 3,
+            "writes": 0,
+            "value": 1,
+            "delay": 5,
+            "fails": 2,
+            "retry": 0,
+            "timeout": 3
+          }
+        ],
+        "effects": [
+          {
+            "reads": [0],
+            "explicitDeps": false,
+            "cleanup": true,
+            "throwsAt": 8,
+            "onNavigate": "skip"
+          },
+          {
+            "reads": [0],
+            "explicitDeps": false,
+            "cleanup": false,
+            "throwsAt": 3
+          }
+        ],
+        "source": {
+          "gated": false
+        },
+        "snapshotEvents": []
+      }
+    ],
+    "boundary": "retry-later",
+    "history": true,
+    "trace": true,
+    "steps": [
+      {
+        "op": "roundtrip"
+      },
+      {
+        "op": "pause"
+      },
+      {
+        "op": "goTo",
+        "position": 0
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1401077971,
+        "value": 4
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 333118453,
+        "value": 6
+      },
+      {
+        "op": "publish",
+        "event": "cross",
+        "value": -2
+      },
+      {
+        "op": "batch",
+        "module": 0,
+        "writes": [[690411609, -2], [644480349, 0]]
+      },
+      {
+        "op": "back",
+        "steps": 1
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 967465927,
+        "value": 5
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 712380447,
+        "value": 1
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1633072839,
+        "value": 6
+      },
+      {
+        "op": "publish",
+        "event": "unknown",
+        "value": -1
+      },
+      {
+        "op": "advance",
+        "ms": 1
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 1174472757,
+        "value": -2
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 535318905,
+        "value": 6
+      }
+    ],
+    "batch": null,
+    "maxSnapshots": 3,
+    "respectsAbort": false,
+    "maxRuns": 1
+  },
+  {
+    "modules": [
+      {
+        "facts": 1,
+        "date": true,
+        "derivations": [
+          {
+            "facts": [0],
+            "derived": [],
+            "threshold": 0,
+            "throwsAt": 4
+          }
+        ],
+        "events": [
+          {
+            "target": 0,
+            "add": true
+          },
+          {
+            "target": 0,
+            "add": false
+          },
+          {
+            "target": 0,
+            "add": false
+          }
+        ],
+        "constraints": [
+          {
+            "fact": 0,
+            "atLeast": 0,
+            "crossAtLeast": null,
+            "priority": 2,
+            "writes": 0,
+            "value": -2,
+            "delay": 5,
+            "fails": 1,
+            "retry": 2,
+            "timeout": 50
+          },
+          {
+            "fact": 0,
+            "atLeast": 2,
+            "crossAtLeast": null,
+            "priority": 3,
+            "writes": 0,
+            "value": 1,
+            "delay": 5,
+            "fails": 2,
+            "retry": 0,
+            "timeout": 3
+          }
+        ],
+        "effects": [
+          {
+            "reads": [0],
+            "explicitDeps": false,
+            "cleanup": true,
+            "throwsAt": 8,
+            "onNavigate": "skip"
+          },
+          {
+            "reads": [0],
+            "explicitDeps": false,
+            "cleanup": false,
+            "throwsAt": 3
+          }
+        ],
+        "source": {
+          "gated": false
+        },
+        "snapshotEvents": []
+      }
+    ],
+    "boundary": "retry-later",
+    "history": true,
+    "trace": true,
+    "steps": [
+      {
+        "op": "roundtrip"
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1401077971,
+        "value": 4
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 333118453,
+        "value": 6
+      },
+      {
+        "op": "publish",
+        "event": "cross",
+        "value": -2
+      },
+      {
+        "op": "batch",
+        "module": 0,
+        "writes": [[690411609, -2], [644480349, 0]]
+      },
+      {
+        "op": "pause"
+      },
+      {
+        "op": "goTo",
+        "position": 0
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 967465927,
+        "value": 5
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 712380447,
+        "value": 1
+      },
+      {
+        "op": "forward",
+        "steps": 1
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1633072839,
+        "value": 6
+      },
+      {
+        "op": "publish",
+        "event": "unknown",
+        "value": -1
+      },
+      {
+        "op": "advance",
+        "ms": 1
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 1174472757,
+        "value": -2
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 535318905,
+        "value": 6
+      }
+    ],
+    "batch": null,
+    "maxSnapshots": 3,
+    "respectsAbort": false,
+    "maxRuns": 1
+  },
+  {
+    "modules": [
+      {
+        "facts": 1,
+        "date": true,
+        "derivations": [
+          {
+            "facts": [0],
+            "derived": [],
+            "threshold": 0,
+            "throwsAt": 4
+          }
+        ],
+        "events": [
+          {
+            "target": 0,
+            "add": true
+          },
+          {
+            "target": 0,
+            "add": false
+          },
+          {
+            "target": 0,
+            "add": false
+          }
+        ],
+        "constraints": [
+          {
+            "fact": 0,
+            "atLeast": 0,
+            "crossAtLeast": null,
+            "priority": 2,
+            "writes": 0,
+            "value": -2,
+            "delay": 5,
+            "fails": 1,
+            "retry": 2,
+            "timeout": 50
+          },
+          {
+            "fact": 0,
+            "atLeast": 2,
+            "crossAtLeast": null,
+            "priority": 3,
+            "writes": 0,
+            "value": 1,
+            "delay": 5,
+            "fails": 2,
+            "retry": 0,
+            "timeout": 3
+          }
+        ],
+        "effects": [
+          {
+            "reads": [0],
+            "explicitDeps": false,
+            "cleanup": true,
+            "throwsAt": 8,
+            "onNavigate": "skip"
+          },
+          {
+            "reads": [0],
+            "explicitDeps": false,
+            "cleanup": false,
+            "throwsAt": 3
+          }
+        ],
+        "source": {
+          "gated": false
+        },
+        "snapshotEvents": [],
+        "factTags": [["pii", "billing"]],
+        "boundaries": []
+      }
+    ],
+    "boundary": "retry-later",
+    "history": true,
+    "trace": true,
+    "steps": [
+      {
+        "op": "define",
+        "action": "register",
+        "kind": "derive",
+        "id": 0,
+        "variant": 0,
+        "deferred": false
+      },
+      {
+        "op": "roundtrip"
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1401077971,
+        "value": 4
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 333118453,
+        "value": 6
+      },
+      {
+        "op": "meta"
+      },
+      {
+        "op": "publish",
+        "event": "cross",
+        "value": -2
+      },
+      {
+        "op": "batch",
+        "module": 0,
+        "writes": [[690411609, -2], [644480349, 0]]
+      },
+      {
+        "op": "pause"
+      },
+      {
+        "op": "goTo",
+        "position": 2
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 967465927,
+        "value": 5
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 712380447,
+        "value": 1
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 1633072839,
+        "value": 6
+      },
+      {
+        "op": "meta"
+      },
+      {
+        "op": "publish",
+        "event": "unknown",
+        "value": -1
+      },
+      {
+        "op": "advance",
+        "ms": 1
+      },
+      {
+        "op": "forward",
+        "steps": 3
+      },
+      {
+        "op": "set",
+        "module": 0,
+        "fact": 1174472757,
+        "value": -2
+      },
+      {
+        "op": "dispatch",
+        "module": 0,
+        "event": 535318905,
+        "value": 6
+      }
+    ],
+    "batch": null,
+    "maxSnapshots": 20,
+    "respectsAbort": false,
+    "maxRuns": 1,
+    "dynamic": {
+      "readers": false
+    }
+  }
+]
