@@ -17,8 +17,16 @@ import { featureMissing } from "./missing.js";
 /** The key a feature value carries its slot name under. */
 export const FEATURE: unique symbol = Symbol.for("directive.feature") as never;
 
-/** Where a system keeps the slots it was built with. */
+/**
+ * The slots each system was built with, by system. A WeakMap and not a key on
+ * the system, so the system has no own key 1.35's lacks (a plugin listing
+ * its symbols finds none). Kept on `globalThis` under a registered symbol, so
+ * two copies of this module share it.
+ */
 const SLOTS = Symbol.for("directive.slots");
+const slotsBySystem = (): WeakMap<object, Set<string>> =>
+  ((globalThis as { [SLOTS]?: WeakMap<object, Set<string>> })[SLOTS] ??=
+    new WeakMap());
 
 /** A feature value: the slot it fills and the part that fills it. */
 export interface Feature<K extends string = string, Api = unknown> {
@@ -54,7 +62,9 @@ export const hasFeature = (
       ? feature
       : (typeof feature === "function" ? feature() : feature)[FEATURE];
 
-  return !!(system as { [SLOTS]?: Set<string> } | null)?.[SLOTS]?.has(slot);
+  return !!slotsBySystem()
+    .get(system as object)
+    ?.has(slot);
 };
 
 /**
@@ -100,9 +110,7 @@ export const slotPart =
 export const slotListPart =
   (slots: Set<string>): SystemPart =>
   ({ system }) => {
-    // Enumerable, so a copy of the system (`{ ...system }`, as
-    // createTestSystem makes) keeps it.
-    Object.defineProperty(system, SLOTS, { value: slots, enumerable: true });
+    slotsBySystem().set(system, slots);
   };
 
 /**
@@ -130,10 +138,12 @@ export const slotsPart =
   };
 
 /**
- * Copies `system`'s featureMissing getters onto `copy`: a spread
- * (`{ ...system }`) drops them, as they are not enumerable.
+ * Copies `system`'s slots and featureMissing getters onto `copy`: a spread
+ * (`{ ...system }`) drops both.
  */
 export const copyFeatureGetters = (system: object, copy: object): void => {
+  const slots = slotsBySystem().get(system);
+  slots && slotsBySystem().set(copy, slots);
   for (const slot of Object.keys(MEMBERS)) {
     for (const member of MEMBERS[slot]!) {
       const own = Object.getOwnPropertyDescriptor(system, member);
