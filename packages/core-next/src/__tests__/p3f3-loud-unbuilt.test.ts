@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { distributable } from "../api/distributable.js";
+import { history } from "../api/history.js";
 import { FEATURE_MISSING, featureMissing } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
@@ -53,7 +54,10 @@ const thrown = (fn: () => unknown): any => {
 describe.each(["single", "namespaced"])("%s system", (form) => {
   it("the trace and history options, built in L9b and L8, warn nothing", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const system = build({ history: { maxSnapshots: 10 }, trace: true }, form);
+    const system = build(
+      { history: history({ maxSnapshots: 10 }), trace: true },
+      form,
+    );
     system.start();
     system.stop();
     expect(optionWarnings(warn)).toHaveLength(0);
@@ -67,26 +71,30 @@ describe.each(["single", "namespaced"])("%s system", (form) => {
     expect(optionWarnings(warn)).toHaveLength(0);
   });
 
-  it("with history set, system.history is the manager; with it off, null; trace is null without its option", () => {
+  it("with history() set, system.history is the manager; without it, history and onHistoryChange throw featureMissing (F2); trace is null without its option", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (const options of [{}, { history: false, trace: false }]) {
+    for (const options of [
+      {},
+      { history: false, trace: false },
+      { history: null },
+    ]) {
       const system = build(options, form);
-      // 1.35: history is null and trace is null without the option
-      // (engine.ts:2605); onHistoryChange subscribes and never fires.
-      expect(system.history).toBeNull();
+      // B6-3 (F2): 1.35's null is now the featureMissing getter, read only on
+      // use; trace is still null without the option (engine.ts:2605).
+      for (const member of ["history", "onHistoryChange"]) {
+        expect(thrown(() => system[member])).toMatchObject({
+          code: FEATURE_MISSING,
+          feature: "history",
+        });
+      }
       expect(system.trace).toBeNull();
-      const listener = vi.fn();
-      const off = system.onHistoryChange(listener);
       system.start();
       (form === "single" ? system.facts : system.facts.m).n = 1;
-      expect(typeof off).toBe("function");
-      off();
-      expect(listener).not.toHaveBeenCalled();
       system.destroy();
     }
     for (const options of [
-      { history: true },
-      { history: { maxSnapshots: 10 }, trace: true },
+      { history: history() },
+      { history: history({ maxSnapshots: 10 }), trace: true },
     ]) {
       const system = build(options, form);
       expect(system.history).not.toBeNull();

@@ -229,7 +229,6 @@ export default defineConfig({
   plugins: [workspaceRequiresThroughVite(), ...engineTestFeatures()],
   // engineAlias() is empty unless DIRECTIVE_ENGINE=v2; it goes first so it wins.
   resolve: { alias: [...engineAlias(), ...buildAlias()] },
-  // Temporary (RFC Q7): v2 test files get every feature; empty on v1.
   test: {
     globals: true,
     environment: "node",

@@ -16,6 +16,7 @@
 import type {
   CreateSystemOptionsSingle,
   ErrorBoundaryConfig,
+  HistoryOption,
   HistoryState,
   InferDerivations,
   InferEvents,
@@ -636,6 +637,8 @@ export class ModuleController<M extends ModuleSchema>
   private config?: {
     plugins?: Plugin<any>[];
     trace?: TraceOption;
+    /** `history()` from "@directive-run/core/history" (2.0, F14). */
+    history?: HistoryOption;
     errorBoundary?: ErrorBoundaryConfig;
     tickMs?: number;
     zeroConfig?: boolean;
@@ -670,6 +673,8 @@ export class ModuleController<M extends ModuleSchema>
     config?: {
       plugins?: Plugin<any>[];
       trace?: TraceOption;
+      /** `history()` from "@directive-run/core/history" (2.0, F14). */
+      history?: HistoryOption;
       errorBoundary?: ErrorBoundaryConfig;
       tickMs?: number;
       zeroConfig?: boolean;
@@ -695,6 +700,7 @@ export class ModuleController<M extends ModuleSchema>
     const system = createSystem({
       module: this.moduleDef,
       plugins: allPlugins.length > 0 ? allPlugins : undefined,
+      history: this.config?.history,
       trace: this.config?.trace,
       errorBoundary: this.config?.errorBoundary,
       tickMs: this.config?.tickMs,
@@ -857,6 +863,8 @@ export function createModuleController<M extends ModuleSchema>(
   config?: {
     plugins?: Plugin<any>[];
     trace?: TraceOption;
+    /** `history()` from "@directive-run/core/history" (2.0, F14). */
+    history?: HistoryOption;
     errorBoundary?: ErrorBoundaryConfig;
     tickMs?: number;
     zeroConfig?: boolean;
@@ -918,10 +926,14 @@ export class HistoryController implements ReactiveController {
 
   hostConnected(): void {
     this.value = buildHistoryState(this._system);
-    this._unsub = this._system.onHistoryChange(() => {
-      this.value = buildHistoryState(this._system);
-      this._host.requestUpdate();
-    });
+    // Detects history (Q10): on 2.0 without history() onHistoryChange throws,
+    // and 1.35's off history never fires, so null means nothing to hear.
+    this._unsub = this.value
+      ? this._system.onHistoryChange(() => {
+          this.value = buildHistoryState(this._system);
+          this._host.requestUpdate();
+        })
+      : undefined;
   }
 
   hostDisconnected(): void {
@@ -1230,6 +1242,8 @@ export class HydrationController implements ReactiveController {
     config?: {
       plugins?: Plugin<any>[];
       trace?: TraceOption;
+      /** `history()` from "@directive-run/core/history" (2.0, F14). */
+      history?: HistoryOption;
       errorBoundary?: ErrorBoundaryConfig;
       tickMs?: number;
       zeroConfig?: boolean;
@@ -1243,6 +1257,7 @@ export class HydrationController implements ReactiveController {
     const system = createSystem({
       module: moduleDef,
       plugins: config?.plugins,
+      history: config?.history,
       trace: config?.trace,
       errorBoundary: config?.errorBoundary,
       tickMs: config?.tickMs,
