@@ -17,7 +17,7 @@
     "contracts/GATE-9.md": "02dc6d60bfdbf836cce5d259bb6e208f4f9692399d145bcbdd1f2c8afe552245",
     "contracts/PACKAGES-2.0.md": "29d3f2db4bbf2233df392c7e1769fdb109913f49732fd268a25a930014245a6d",
     "contracts/STABILITY.md": "a35858c4d7840e79ab2d52a0009b727c9f82bd6363f5774417ca01d0b40740e0",
-    "contracts/api-changes.json": "aa04ed36134f18a39bc224985e04c7398c8f426949b181710cbd2e0811ff00fb",
+    "contracts/api-changes.json": "a05ecf204d3e079bbe9e50fc2405369b6b92986146e2800fcf6328986387bc77",
     "contracts/api-surface-next.test.ts": "bb752397de5f16357fe4853e5d8caeda56678ee87b4b2d7b413ae8603404e21c",
     "contracts/api-surface.json": "b5018b9d0733186d94ed2b7756896723737005224c59e616562eeb72cbbd9b33",
     "contracts/api-surface.test.ts": "dae3939281fa92c46a2ffcc998068917438e2b28a13d377d2d7118c29f65133d",
