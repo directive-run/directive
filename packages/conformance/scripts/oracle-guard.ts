@@ -11,7 +11,9 @@
  * the event payload, and pnpm-lock.yaml, v2-passing.json,
  * diff/divergences.json and contracts/next-unshipped.json at both ends as
  * text (each only when the PR changes it). Nothing from the head is executed, so a PR cannot change the rules
- * that judge it.
+ * that judge it. Rule 3's stacked-step list (contracts/stacked-steps.json)
+ * is read from this checkout, the base, never from the head, so a PR cannot
+ * list itself.
  *
  * Usage: pnpm --filter @directive-run/conformance oracle:guard [--pr]
  */
@@ -24,6 +26,7 @@ import {
   UNSHIPPED_FILE,
   checkBaseline,
   checkPullRequest,
+  readStackedSteps,
 } from "../lib/guard.js";
 import { checkLock } from "../lib/harness.js";
 
@@ -37,8 +40,8 @@ if (process.argv.includes("--pr")) {
     repository: { full_name: string };
     pull_request: {
       number: number;
-      base: { sha: string };
-      head: { sha: string };
+      base: { sha: string; ref: string };
+      head: { sha: string; ref: string };
       labels: Array<{ name: string }>;
     };
   };
@@ -143,10 +146,14 @@ if (process.argv.includes("--pr")) {
       ratchet,
       divergences,
       unshipped,
+      {
+        pr: { number: pr.number, head: pr.head.ref, base: pr.base.ref },
+        steps: readStackedSteps(conformanceRoot),
+      },
     ),
   );
   console.log(
-    `[oracle-guard] PR #${pr.number}: ${changed.length} changed files, labels: ${labels.join(", ") || "none"}`,
+    `[oracle-guard] PR #${pr.number} (${pr.head.ref} -> ${pr.base.ref}): ${changed.length} changed files, labels: ${labels.join(", ") || "none"}`,
   );
 } else {
   failures.push(...checkBaseline(conformanceRoot));
