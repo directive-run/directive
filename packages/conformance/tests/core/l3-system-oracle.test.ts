@@ -638,11 +638,15 @@ function traceIsOn(system: any): boolean {
 }
 
 describe("the status properties", () => {
-  const forms: [string, () => any][] = [
-    ["single", () => createSystem({ module: counter("c") } as never)],
+  const forms: [string, (extra?: object) => any][] = [
+    [
+      "single",
+      (extra = {}) => createSystem({ module: counter("c"), ...extra } as never),
+    ],
     [
       "namespaced",
-      () => createSystem({ modules: { c: counter("c") } } as never),
+      (extra = {}) =>
+        createSystem({ modules: { c: counter("c") }, ...extra } as never),
     ],
   ];
 
@@ -671,6 +675,26 @@ describe("the status properties", () => {
 
     system.destroy();
   });
+
+  // Both engines agree once trace is configured: `trace: true` on 1.35,
+  // which the v2 run turns into `trace()` (F4), gives an enumerable,
+  // configurable accessor that Object.keys and spread both see.
+  it.each(forms)(
+    "%s: a configured trace is an enumerable, configurable accessor",
+    (_, build) => {
+      const system = build({ trace: true });
+      const trace = Object.getOwnPropertyDescriptor(system, "trace");
+
+      expect(typeof trace?.get).toBe("function");
+      expect(trace?.enumerable).toBe(true);
+      expect(trace?.configurable).toBe(true);
+      expect(Object.keys(system)).toContain("trace");
+      expect("trace" in { ...system }).toBe(true);
+      expect(traceIsOn(system)).toBe(true);
+
+      system.destroy();
+    },
+  );
 
   it.each(forms)(
     "%s: meta is an enumerable, configurable value",
