@@ -2227,6 +2227,7 @@ export function createSystemCore<const M extends ModuleSchema>(
   // Not inside the plugins part: the parts after it (trace(), which follows
   // the plugins so onTraceComplete comes after the hook that settled the
   // run) would not yet be on the system the first onInit sees (B6-4).
+  // biome-ignore lint/complexity/useOptionalChain: `a && a()` gzips 2 B smaller than `a?.()`, and the floor fixture has no headroom (size-budgets.next.json "floor").
   context.plugInit_ && context.plugInit_();
   // After the plugins' onInit has begun, as in 1.35 (engine.ts:4906–4909).
   for (const hooks of hooks_) {
