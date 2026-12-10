@@ -5,7 +5,8 @@
 // the building esbuild: no second copy can drift from it.
 // With a built dist/index.js present, it is also minified and measured, as a
 // check that the measured number is what ships.
-// Budgets: the graph module, the `minimal`, `two-module`, `floor` and `aperture` fixtures
+// Budgets: the graph module, the `minimal`, `minimal-app`, `minimal-all-features`,
+// `two-module`, `floor` and `aperture` fixtures
 // and the full entry each have a gzip budget in size-budgets.next.json at the
 // repo root. A measured size over its budget fails the run (any mode), naming
 // the fixture, its size, the budget and the overage. scripts/size-budgets-tighten.mjs
@@ -106,7 +107,7 @@ const NEEDLE_MIN = 20;
 // gate was removed) or been deleted; `--check` also fails when it finds more,
 // so the count rises with the dev text and a later removal is caught. Set it to
 // the count the guard prints, in the commit that adds or deletes dev text.
-const DEV_STRINGS_MIN = 187;
+const DEV_STRINGS_MIN = 184;
 const RUN_SPLIT = /[^\x20-\x7e]|["'`\\]/;
 const sourcesIn = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -361,6 +362,21 @@ const engines = {
       worker: "../src/adapters/worker.ts",
       migration: "../src/migration.ts",
       internals: "../src/internals.ts",
+      // The beta's feature entries, for the minimal-all-features fixture (B4).
+      ...Object.fromEntries(
+        [
+          "batch",
+          "distributable",
+          "dynamic",
+          "history",
+          "inspect",
+          "meta",
+          "observe",
+          "predicates",
+          "source",
+          "trace",
+        ].map((name) => [name, `../src/${name}.ts`]),
+      ),
     },
   },
   "core 1.35": {
@@ -575,6 +591,33 @@ for (const [name, engine] of Object.entries(engines)) {
     checkBudget("minimal", "fixture minimal on core-next", m.gz);
   }
 }
+// The real minimal app (fixtures/minimal-app.ts, B4, release requirement R4):
+// a fact, a derivation, an event, a constraint, a resolver and an effect, on
+// the 2.0 feature-import API. It uses no feature, so the same file is its 1.35
+// twin; the 1.35 line is the baseline R4's "about 43% smaller" is read against.
+const minimalApp = readFileSync(join(fixtures, "minimal-app.ts"), "utf8");
+for (const [name, engine] of Object.entries(engines)) {
+  const m = await measure("minimal-app", minimalApp, fixtures, engine);
+  console.log(`fixture minimal-app on ${name}: ${m.text}`);
+  if (engine.mangleProps) {
+    checkBudget("minimal-app", "fixture minimal-app on core-next", m.gz);
+  }
+}
+// The same app with every feature import configured
+// (fixtures/minimal-all-features.ts, RFC feature-imports §4.2). core-next
+// only: 1.35 has no feature subpaths.
+const allFeatures = await measure(
+  "minimal-all-features",
+  readFileSync(join(fixtures, "minimal-all-features.ts"), "utf8"),
+  fixtures,
+  engines["core-next"],
+);
+console.log(`fixture minimal-all-features on core-next: ${allFeatures.text}`);
+checkBudget(
+  "minimal-all-features",
+  "fixture minimal-all-features on core-next",
+  allFeatures.gz,
+);
 // The beta wiring of the minimal fixture: reported, not budgeted (no entry in
 // size-budgets.next.json, and nothing here sets an exit code). `createSystem`
 // wires every part into every app; the beta turns the five below (inspect and

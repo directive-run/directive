@@ -9,6 +9,7 @@
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -50,7 +51,11 @@ import {
   v2Entries,
 } from "../../lib/core-entries.js";
 import { FUZZ_DEFAULT_RUNS, maxRunaways, v2Cases } from "../../lib/fuzz.js";
-import { checkBaseline, checkPullRequest } from "../../lib/guard.js";
+import {
+  checkBaseline,
+  checkPullRequest,
+  readStackedSteps,
+} from "../../lib/guard.js";
 import { checkLock } from "../../lib/harness.js";
 import { staticTests } from "../../lib/tests.js";
 import { checkV1Pin } from "../../lib/v1-pin.js";
@@ -1439,6 +1444,325 @@ describe("the oracle guard", () => {
           ).join("\n"),
         ).toMatch(/needs the oracle-change label/);
       }
+    });
+  });
+
+  // Rule 3's third exception (Jason, 2026-12-05 and 2026-12-06): the named
+  // stacked feature steps, listed in contracts/stacked-steps.json as the
+  // base has it, may carry engine and harness together.
+  describe("stacked feature steps alongside packages/core-next", () => {
+    const engine = "packages/core-next/src/kernel.ts";
+    const harness = "packages/conformance/contracts/lib/next-surface.ts";
+    const lock = "packages/conformance/harness.lock.json";
+    const div = "packages/conformance/diff/divergences.json";
+    const unshippedPath = "packages/conformance/contracts/next-unshipped.json";
+    const listPath = "packages/conformance/contracts/stacked-steps.json";
+    const label = ["oracle-change"];
+    const committed = readFileSync(
+      join(conformance, "contracts/stacked-steps.json"),
+      "utf8",
+    );
+    const step = (pr: number, head: string) => ({
+      pr,
+      head,
+      step: "B6-x",
+      records: "#1",
+      approved: "Jason, 2026-12-05",
+    });
+    const list = (...steps: unknown[]) => JSON.stringify({ steps });
+    const listed = { number: 461, head: "b6/seam-inspect-distributable" };
+    const guard = (
+      opts: {
+        number?: number;
+        head?: string;
+        base?: string;
+        steps?: string | null;
+        changed?: string[];
+        labels?: string[];
+        divergences?: { base: string | null; head: string | null };
+        unshipped?: { base: string | null; head: string | null };
+      } = {},
+    ) =>
+      checkPullRequest(
+        opts.changed ?? [engine, harness, lock],
+        opts.labels ?? label,
+        undefined,
+        undefined,
+        opts.divergences,
+        opts.unshipped,
+        {
+          pr: {
+            number: opts.number ?? listed.number,
+            head: opts.head ?? listed.head,
+            base: opts.base ?? "main",
+          },
+          steps: opts.steps === undefined ? committed : opts.steps,
+        },
+      ).join("\n");
+    const rule3 = /changes packages\/core-next and the conformance harness/;
+
+    it("passes a listed PR into main with engine and harness files and the label", () => {
+      expect(guard()).toBe("");
+      for (const [number, head] of [
+        [464, "b6/observe-meta"],
+        [467, "b6/history"],
+        [468, "b6/trace"],
+      ] as const) {
+        expect(guard({ number, head }), head).toBe("");
+      }
+    });
+
+    it("still needs the oracle-change label", () => {
+      expect(guard({ labels: [] })).toMatch(/needs the oracle-change label/);
+    });
+
+    it("fails rule 3 for a wrong number, a wrong head or a base other than main", () => {
+      expect(guard({ number: 462 })).toMatch(rule3);
+      const wrongHead = guard({ head: "b6/seam-inspect-distributable-2" });
+      expect(wrongHead).toMatch(rule3);
+      expect(wrongHead).toMatch(
+        /lists #461 for branch b6\/seam-inspect-distributable, but its head is/,
+      );
+      const offMain = guard({ base: "b6/observe-meta" });
+      expect(offMain).toMatch(rule3);
+      expect(offMain).toMatch(/targets b6\/observe-meta, not main/);
+      // Another entry's head under a listed number is not that entry.
+      expect(guard({ number: 461, head: "b6/history" })).toMatch(rule3);
+    });
+
+    it("reads the list from the base, never the head", () => {
+      const dir = mkdtempSync(join(tmpdir(), "stacked-"));
+      try {
+        const base = join(dir, "base");
+        const head = join(dir, "head");
+        for (const [root, text] of [
+          [base, list(step(464, "b6/observe-meta"))],
+          [head, list(step(464, "b6/observe-meta"), step(999, "x/sneak"))],
+        ] as const) {
+          mkdirSync(join(root, "contracts"), { recursive: true });
+          writeFileSync(join(root, "contracts/stacked-steps.json"), text);
+        }
+        const baseText = readStackedSteps(base);
+        expect(baseText).toBe(list(step(464, "b6/observe-meta")));
+        // The head lists #999; the base does not, so rule 3 holds, even
+        // when the PR itself adds the entry.
+        expect(
+          guard({
+            number: 999,
+            head: "x/sneak",
+            steps: baseText,
+            changed: [engine, harness, listPath, lock],
+          }),
+        ).toMatch(rule3);
+        expect(readStackedSteps(join(dir, "absent"))).toBeNull();
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    // The wiring, not just the helper: run scripts/oracle-guard.ts --pr as the
+    // workflow does, with fetch stubbed to serve the PR's files and, at the
+    // head sha only, a list that adds the PR. The script must judge from its
+    // checkout's list and never ask the API for the head's.
+    it("the PR-mode script reads the list from its checkout, never the head", () => {
+      const dir = mkdtempSync(join(tmpdir(), "oracle-guard-pr-"));
+      try {
+        const stub = join(dir, "stub.mjs");
+        writeFileSync(
+          stub,
+          `const files = JSON.parse(process.env.FAKE_FILES);
+const contents = JSON.parse(process.env.FAKE_CONTENTS);
+globalThis.fetch = async (url) => {
+  const u = new URL(url);
+  console.log("[fetch] " + u.pathname + u.search);
+  if (u.pathname.endsWith("/files")) {
+    return new Response(JSON.stringify(files.map((filename) => ({ filename }))));
+  }
+  const key = u.pathname.split("/contents/")[1] + "@" + u.searchParams.get("ref");
+  return key in contents ? new Response(contents[key]) : new Response("nf", { status: 404 });
+};
+`,
+        );
+        const run = (number: number, head: string, changed: string[]) => {
+          const event = join(dir, "event.json");
+          writeFileSync(
+            event,
+            JSON.stringify({
+              repository: { full_name: "o/r" },
+              pull_request: {
+                number,
+                head: { sha: "HEADSHA", ref: head },
+                base: { sha: "BASESHA", ref: "main" },
+                labels: [{ name: "oracle-change" }],
+              },
+            }),
+          );
+          const r = spawnSync(
+            join(conformance, "node_modules/.bin/tsx"),
+            [
+              "--import",
+              stub,
+              join(conformance, "scripts/oracle-guard.ts"),
+              "--pr",
+            ],
+            {
+              cwd: conformance,
+              encoding: "utf8",
+              env: {
+                ...process.env,
+                GITHUB_EVENT_PATH: event,
+                GH_TOKEN: "x",
+                FAKE_FILES: JSON.stringify(changed),
+                FAKE_CONTENTS: JSON.stringify({
+                  [`${listPath}@HEADSHA`]: list(
+                    step(listed.number, listed.head),
+                    step(999, "x/sneak"),
+                  ),
+                }),
+              },
+            },
+          );
+          return { status: r.status, out: r.stdout + r.stderr };
+        };
+        // Control: a PR the committed list names passes through the script.
+        const ok = run(listed.number, listed.head, [engine, harness, lock]);
+        expect(ok.out).toMatch(/\[oracle-guard\] ok/);
+        expect(ok.status, ok.out).toBe(0);
+        // #999 is named only by the head's copy, whether or not it changes it.
+        for (const changed of [
+          [engine, harness, lock],
+          [engine, harness, listPath, lock],
+        ]) {
+          const sneak = run(999, "x/sneak", changed);
+          expect(sneak.out).toMatch(
+            /\[fetch\] \/repos\/o\/r\/pulls\/999\/files/,
+          );
+          expect(sneak.out).toMatch(
+            /\[oracle-guard\] PR #999 \(x\/sneak -> main\)/,
+          );
+          expect(sneak.out).toMatch(rule3);
+          expect(sneak.out).not.toMatch(/contents\/[^\s]*stacked-steps\.json/);
+          expect(sneak.status, sneak.out).toBe(1);
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }, 60_000);
+
+    it("fails closed on a list it cannot read", () => {
+      for (const [steps, why] of [
+        [null, /stacked-steps\.json is missing from the base/],
+        ["{", /not valid JSON at the base/],
+        [
+          JSON.stringify([step(461, listed.head)]),
+          /must be an object with a steps array/,
+        ],
+        [JSON.stringify({ steps: {} }), /must be an object with a steps array/],
+        [
+          list({ ...step(461, listed.head), pr: "461" }),
+          /step 0 needs a pr number/,
+        ],
+        [
+          list({ ...step(461, listed.head), pr: 461.5 }),
+          /step 0 needs a pr number/,
+        ],
+        [
+          list({ ...step(461, listed.head), head: "" }),
+          /step 0 needs a pr number/,
+        ],
+        [
+          list({ ...step(461, listed.head), approved: " " }),
+          /step 0 needs a pr number/,
+        ],
+        [list(step(1, "a"), null), /step 1 needs a pr number/],
+        [
+          list(step(461, listed.head), step(461, listed.head)),
+          /lists #461 twice/,
+        ],
+      ] as const) {
+        const out = guard({ steps });
+        expect(out, String(steps)).toMatch(rule3);
+        expect(out, String(steps)).toMatch(why);
+        expect(out, String(steps)).toMatch(/no stacked-step exception applies/);
+      }
+      // A good list passes the same PR.
+      expect(guard({ steps: list(step(461, listed.head)) })).toBe("");
+    });
+
+    it("still checks signatures when divergences.json changes", () => {
+      const entry = {
+        id: "d1",
+        scenario: "warn-on-write",
+        stream: "warnings",
+        kind: "warning",
+        reason: "2.0 warns once per key",
+        date: "2026-12-06",
+      };
+      const changed = [engine, harness, div, lock];
+      expect(
+        guard({
+          changed,
+          divergences: { base: "[]", head: JSON.stringify([entry]) },
+        }),
+      ).toMatch(/adds d1 without approvedBy/);
+      expect(guard({ changed, divergences: undefined })).toMatch(
+        /divergences\.json changed but its base and head were not provided/,
+      );
+      expect(
+        guard({
+          changed,
+          divergences: {
+            base: "[]",
+            head: JSON.stringify([{ ...entry, approvedBy: "Jason" }]),
+          },
+        }),
+      ).toBe("");
+    });
+
+    it("still checks next-unshipped.json for pure removal", () => {
+      const changed = [engine, harness, unshippedPath, lock];
+      const base = JSON.stringify({ $comment: "c", a: "L1", b: "L2" });
+      expect(
+        guard({
+          changed,
+          unshipped: {
+            base,
+            head: JSON.stringify({ $comment: "c", a: "L1", b: "L2", z: "L1" }),
+          },
+        }),
+      ).toMatch(/adds z/);
+      expect(
+        guard({
+          changed,
+          unshipped: { base, head: JSON.stringify({ $comment: "c", a: "L1" }) },
+        }),
+      ).toBe("");
+    });
+
+    it("may not change the list itself", () => {
+      expect(guard({ changed: [engine, harness, listPath, lock] })).toMatch(
+        /a stacked step may not change contracts\/stacked-steps\.json/,
+      );
+    });
+
+    it("lists the B6 steps, each with the owner's approval", () => {
+      const parsed = JSON.parse(committed) as {
+        $comment: string;
+        steps: Record<string, unknown>[];
+      };
+      expect(parsed.steps.map((s) => [s.pr, s.head])).toEqual([
+        [461, "b6/seam-inspect-distributable"],
+        [464, "b6/observe-meta"],
+        [467, "b6/history"],
+        [468, "b6/trace"],
+        [476, "b6/dynamic"],
+      ]);
+      for (const s of parsed.steps) {
+        expect(s.approved).toMatch(
+          /^Jason, 2026-12-05: "Stack and merge together \(Recommended\)"/,
+        );
+      }
+      expect(parsed.$comment).toMatch(/"Build the exception \(Recommended\)"/);
     });
   });
 });

@@ -574,9 +574,10 @@ export interface Divergence {
    */
   beforeRead?: true;
   /**
-   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
-   * gate's run 3, row (be)): the entry covers only a restore's batch in a
-   * `back` that crosses a closed changeset (`Difference.acrossChangeset`,
+   * Fuzz only, op `changed`, hook onFactsBatch (or onHistoryNavigate at
+   * `args[1]`, seed 282449414), `during` "back" (the L13 gate's run 3, row
+   * (be)): the entry covers only a restore's batch (or the navigate call's
+   * landing index) in a `back` that crosses a closed changeset (`Difference.acrossChangeset`,
    * `markAcrossChangeset`): from at or past the changeset's end, 1.35
    * lands inside it and the engine on its start, and the facts the
    * engine's restore leaves equal the facts it held when the changeset
@@ -584,9 +585,11 @@ export interface Divergence {
    */
   acrossChangeset?: true;
   /**
-   * Fuzz only, op `changed`, hook onFactsBatch, `during` "back" (the L13
+   * Fuzz only, op `changed`, hook onFactsBatch (or onHistoryNavigate at
+   * `args[1]`, seed 282449414's case 2056), `during` "back" (the L13
    * gate's run 4, row (be)'s second form): the entry covers only a
-   * restore's batch in a `back` of two or more steps that starts on a
+   * restore's batch (or the navigate call's landing index) in a `back` of
+   * two or more steps that starts on a
    * closed changeset's own end (`Difference.fromChangesetEnd`,
    * `markAcrossChangeset`): 1.35 lands on the changeset's start and the
    * engine the rest of the steps before it, and the facts the engine's
@@ -602,6 +605,17 @@ export interface Divergence {
    * `markAfterRetryWrite`).
    */
   afterRetryWrite?: true;
+  /**
+   * Fuzz only, with `when` "navigatedPaused" (row (ay)'s thrown form;
+   * nightly seed 282449414, the owner's "Extend (ay), sign it
+   * (Recommended)", 2026-12-05): the entry covers a difference only in a
+   * step after a navigation step that threw on both engines while a
+   * `pause` step's pause was set, with no `resume`, `destroy`, `twin` or
+   * `restore` step between them (`Difference.afterPausedThrow`,
+   * `markAfterPausedThrow`). A navigation that did not throw, or threw on
+   * one engine only, marks nothing.
+   */
+  afterPausedThrow?: true;
   /**
    * Fuzz only, hook onDerivationInvalidate, op `changed` (path `args[0]`)
    * or `extra`, with `when` "watchIncludesFacts" (the L13 gate's finish,
@@ -1684,6 +1698,8 @@ export function covers(
       (name === FUZZ_SCENARIO &&
         d.op === "missing" &&
         d.afterRetryWrite === true)) &&
+    (div.afterPausedThrow !== true ||
+      (name === FUZZ_SCENARIO && d.afterPausedThrow === true)) &&
     (div.staleLed !== true ||
       (name === FUZZ_SCENARIO &&
         (d.op === "changed" || d.op === "extra") &&
@@ -4116,9 +4132,18 @@ function snapshotFacts(
  *    fact. So an engine that lands on the right index with a wrong fact
  *    still fails.
  *
+ * The same forms mark a `changed` onHistoryNavigate difference at `args[1]`
+ * (the landing index) in that `back` step (seed 282449414's case 2056,
+ * `navigatedAcross`): where the two landing snapshots hold the same facts
+ * the restore batches are equal and the navigate call is the first
+ * difference. It is judged at the step's restore batches, so the same
+ * landing and fact checks apply; a navigate difference whose landing the
+ * rule does not predict is not marked.
+ *
  * A `back` with no changeset, one that does not cross it, a `forward` or a
  * `goTo` is never marked. Returns `differences`, marked in place.
- * Self-tests: diff/self/l13-gate-run3.test.ts.
+ * Self-tests: diff/self/l13-gate-run3.test.ts,
+ * diff/self/l13-be-navigate-first.test.ts.
  */
 export function markAcrossChangeset(
   differences: Difference[],
@@ -4131,24 +4156,33 @@ export function markAcrossChangeset(
     if (
       d.op !== "changed" ||
       d.stream !== "hook" ||
-      d.kind !== "onFactsBatch" ||
+      (d.kind !== "onFactsBatch" &&
+        (d.kind !== "onHistoryNavigate" || d.path !== "args[1]")) ||
       d.at.reference === undefined ||
       d.at.candidate === undefined
     ) {
       continue;
     }
-    const key = `${d.at.reference}|${d.at.candidate}`;
+    const key = `${d.kind}|${d.at.reference}|${d.at.candidate}`;
     if (!judged.has(key)) {
       views ??= [historyView(reference), historyView(candidate)];
       judged.set(
         key,
-        acrossChangeset(
-          reference,
-          candidate,
-          views,
-          d.at.reference,
-          d.at.candidate,
-        ),
+        d.kind === "onFactsBatch"
+          ? acrossChangeset(
+              reference,
+              candidate,
+              views,
+              d.at.reference,
+              d.at.candidate,
+            )
+          : navigatedAcross(
+              reference,
+              candidate,
+              views,
+              d.at.reference,
+              d.at.candidate,
+            ),
       );
     }
     const form = judged.get(key);
@@ -4162,15 +4196,69 @@ export function markAcrossChangeset(
   return differences;
 }
 
+/**
+ * `markAcrossChangeset` for a `changed` onHistoryNavigate difference at
+ * `args[1]` (seed 282449414's case 2056): the landing differs, and the
+ * restore's batches are equal (the two landing snapshots hold the same
+ * facts), so the navigate call is the first difference. Judged as the
+ * step's restore batch would be (`acrossChangeset`): read at the step's
+ * restore onFactsBatch on each engine when both have one; when neither
+ * has one (the restore wrote nothing), at the navigate call itself, with
+ * no write to check. One engine with a restore batch and the other without
+ * is not marked.
+ */
+function navigatedAcross(
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+  views: [HistoryView, HistoryView],
+  r: number,
+  c: number,
+): "across" | "fromEnd" | undefined {
+  const navigate = (e: TraceEntry | undefined) =>
+    e?.k === "hook" && e.hook === "onHistoryNavigate";
+  if (!navigate(reference[r]) || !navigate(candidate[c])) {
+    return undefined;
+  }
+  const batchOf = (
+    trace: readonly TraceEntry[],
+    view: HistoryView,
+    at: number,
+  ): number | undefined => {
+    const span = view.spans.find((s) => s.from < at && at < s.to);
+    for (let i = span?.from ?? at; i < (span?.to ?? at); i++) {
+      if (restoreChanges(trace[i]) !== undefined) {
+        return i;
+      }
+    }
+
+    return undefined;
+  };
+  const theirs = batchOf(reference, views[0], r);
+  const ours = batchOf(candidate, views[1], c);
+  if (theirs !== undefined && ours !== undefined) {
+    return acrossChangeset(reference, candidate, views, theirs, ours);
+  }
+
+  return theirs === undefined && ours === undefined
+    ? acrossChangeset(reference, candidate, views, r, c, [])
+    : undefined;
+}
+
 function acrossChangeset(
   reference: readonly TraceEntry[],
   candidate: readonly TraceEntry[],
   [ref, cand]: [HistoryView, HistoryView],
   r: number,
   c: number,
+  noBatch?: [],
 ): "across" | "fromEnd" | undefined {
-  const restored = restoreChanges(candidate[c]);
-  if (restoreChanges(reference[r]) === undefined || restored === undefined) {
+  // `noBatch`: neither engine's restore wrote a batch (`navigatedAcross`);
+  // `r` and `c` are the navigate calls and the restore wrote nothing.
+  const restored = noBatch ?? restoreChanges(candidate[c]);
+  if (
+    (noBatch === undefined && restoreChanges(reference[r]) === undefined) ||
+    restored === undefined
+  ) {
     return undefined;
   }
   const theirs = backOf(reference, ref, r);
@@ -4362,6 +4450,93 @@ const FACT_WRITE_HOOKS: readonly string[] = [
   "onFactsBatch",
   "onFactDelete",
 ];
+
+/**
+ * Mark `Difference.afterPausedThrow` (row (ay)'s thrown form; nightly seed
+ * 282449414): a navigation that throws while history is paused. Both
+ * engines throw from the restore (an import turned a Date fact into an ISO
+ * string, so the restore fails validation); 1.35's restore clears the
+ * pause in its finally even so, and 2.0 keeps it (row (ay)). After that,
+ * 1.35's next write takes a snapshot 2.0 does not, and a later navigation
+ * can throw on 1.35 only. Marked: each difference in a step after a
+ * navigation step (`NAVIGATION_OPS`) at which both traces hold a `threw`
+ * record of that step (`where` "step i") and a `pause` step's pause was
+ * set (no `resume` since it), with no `resume`, `destroy`, `twin` or
+ * `restore` step after the navigation up to and including the
+ * difference's step. A navigation that did not throw, or threw on one
+ * engine only, marks nothing. Returns `differences`, marked in place.
+ * Self-test: diff/self/l13-ay-throw-while-paused.test.ts.
+ */
+export function markAfterPausedThrow(
+  differences: Difference[],
+  reference: readonly TraceEntry[],
+  candidate: readonly TraceEntry[],
+): Difference[] {
+  const threw = (trace: readonly TraceEntry[]) =>
+    new Set(
+      trace.flatMap((e) =>
+        e.k === "threw" && /^step \d+$/.test(e.where)
+          ? [Number(e.where.slice(5))]
+          : [],
+      ),
+    );
+  const both = threw(reference);
+  if (both.size === 0) {
+    return differences;
+  }
+  const theirs = threw(candidate);
+  const ops = [...stepOps(reference as TraceEntry[])].sort(
+    (a, b) => a[0] - b[0],
+  );
+  // The steps from which a difference is marked: each paused navigation
+  // that threw on both, until a step that ends what it explains.
+  const from: number[] = [];
+  let paused = false;
+  for (const [i, op] of ops) {
+    if (op === "pause") {
+      paused = true;
+    } else if (op === "resume") {
+      paused = false;
+    }
+    if (
+      op === "resume" ||
+      op === "destroy" ||
+      op === "twin" ||
+      op === "restore"
+    ) {
+      from.push(-i - 1);
+    } else if (
+      paused &&
+      NAVIGATION_OPS.has(op) &&
+      both.has(i) &&
+      theirs.has(i)
+    ) {
+      from.push(i);
+    }
+  }
+  if (!from.some((i) => i >= 0)) {
+    return differences;
+  }
+  for (const d of differences) {
+    let open = false;
+    for (const i of from) {
+      const at = i >= 0 ? i : -i - 1;
+      if (at >= d.step) {
+        break;
+      }
+      open = i >= 0;
+    }
+    // A reset at the difference's own step closes it too.
+    if (open && from.some((i) => i < 0 && -i - 1 === d.step)) {
+      open = false;
+    }
+    if (open) {
+      d.afterPausedThrow = true;
+    }
+  }
+
+  return differences;
+}
 
 /**
  * Mark `Difference.afterRetryWrite` (the L13 gate's run 4, GATE-1 row a's
@@ -5053,14 +5228,18 @@ export async function runScenario(
   const advisories: string[] = [];
   const steps = stepOps(first);
   for (const [engine, trace] of Object.entries(theirs)) {
-    const retried = markAfterRetryWrite(
-      markAcrossChangeset(
-        markReportedTwice(
-          markMispaired(
-            markAfterCancel(
-              markAfterError(
-                markAfterMet(
-                  markStale(compareContract(first, trace, engine), first),
+    const retried = markAfterPausedThrow(
+      markAfterRetryWrite(
+        markAcrossChangeset(
+          markReportedTwice(
+            markMispaired(
+              markAfterCancel(
+                markAfterError(
+                  markAfterMet(
+                    markStale(compareContract(first, trace, engine), first),
+                    first,
+                    trace,
+                  ),
                   first,
                   trace,
                 ),

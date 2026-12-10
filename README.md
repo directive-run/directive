@@ -248,9 +248,8 @@ function UserProfile({ system }) {
 - [Getting Started](https://directive.run/docs/quick-start)
 - [Core Concepts](https://directive.run/docs/core-concepts)
 - [AI Guardrails](https://directive.run/ai/overview)
-- [API Reference](https://directive.run/docs/api)
+- [API Reference](https://directive.run/docs/api/core)
 - [Examples](https://github.com/directive-run/directive/tree/main/examples)
-- [Pricing](https://directive.run/pricing)
 
 ## Contributing
 

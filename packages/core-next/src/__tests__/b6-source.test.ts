@@ -190,6 +190,55 @@ describe("an unwrapped definition (b) throws featureMissing at registration", ()
     expect(log).toEqual(["attach feed", "detach feed"]);
     system.destroy();
   });
+
+  it("registerModule inside onStart, no static sources: attaches after every onStart hook, before the plugins' onStart and before start() returns (1.35)", () => {
+    const log: string[] = [];
+    const def = (name: string, more?: object) => ({
+      attach: () => {
+        log.push(`${name}.attach`);
+
+        return () => undefined;
+      },
+      ...more,
+    });
+    const hooked = (id: string, onStart: () => void) =>
+      createModule(id, {
+        schema: { facts: { n: t.number() }, derivations: {}, events: {} },
+        init: (f: any) => {
+          f.n = 0;
+        },
+        hooks: { onStart },
+      } as never);
+    const system: any = createSystem({
+      modules: {
+        a: hooked("a", () => {
+          log.push("a.onStart");
+          system.registerModule(
+            "c",
+            mod("c", {
+              late: source(def("late", { active: () => true })),
+              late2: source(def("late2")),
+            }),
+          );
+          log.push("a.onStart.end");
+        }),
+        b: hooked("b", () => log.push("b.onStart")),
+      },
+      plugins: [{ name: "rec", onStart: () => log.push("onStart") }],
+    } as never);
+    system.start();
+    log.push("start-returned");
+    expect(log).toEqual([
+      "a.onStart",
+      "a.onStart.end",
+      "b.onStart",
+      "late2.attach",
+      "late.attach",
+      "onStart",
+      "start-returned",
+    ]);
+    system.destroy();
+  });
 });
 
 describe("no sources need no feature (c)", () => {
@@ -214,12 +263,67 @@ describe("no sources need no feature (c)", () => {
 });
 
 describe("source() is idempotent and keeps the definition's members (d)", () => {
-  it("source(source(d)) is source(d); d itself is not changed", () => {
+  it("source(source(d)) is source(d); d is tagged in place, its own keys unchanged", () => {
     const def = recorded([]);
     const once = source(def);
+    expect(once).toBe(def);
     expect(source(once)).toBe(once);
     expect((once as any)[FEATURE]).toBe("source");
-    expect(FEATURE in def).toBe(false);
+    expect(Object.keys(def)).toEqual(["attach"]);
+    // A frozen definition cannot take the tag: it is the result's prototype.
+    const frozen = Object.freeze(recorded([]));
+    const wrapped = source(frozen);
+    expect(Object.getPrototypeOf(wrapped)).toBe(frozen);
+    expect(source(wrapped)).toBe(wrapped);
+    const system: any = createSystem({
+      module: mod("m", { feed: wrapped }),
+    } as never);
+    system.start();
+    expect(system.facts.hits).toBe(1);
+    system.destroy();
+  });
+
+  it("a class instance and a definition that keeps state on `this` work as in 1.35", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    class Feed {
+      publish?: (e: string) => void;
+      attach(p: (e: string) => void) {
+        this.publish = p;
+
+        return () => undefined;
+      }
+      tick() {
+        this.publish?.("poke");
+      }
+    }
+    const feed = new Feed();
+    let system: any = createSystem({
+      module: mod("m", { feed: source(feed) }),
+    } as never);
+    system.start();
+    feed.tick();
+    expect(errors).not.toHaveBeenCalled();
+    expect(system.facts.hits).toBe(1);
+    system.destroy();
+    const obj = {
+      publish: undefined as ((e: string) => void) | undefined,
+      attach(p: (e: string) => void) {
+        this.publish = p;
+
+        return () => undefined;
+      },
+      tick() {
+        this.publish?.("poke");
+      },
+    };
+    const wrapped = source(obj);
+    system = createSystem({ module: mod("m", { feed: wrapped }) } as never);
+    system.start();
+    obj.tick();
+    expect(system.facts.hits).toBe(1);
+    wrapped.tick();
+    expect(system.facts.hits).toBe(2);
+    system.destroy();
   });
 
   it("a tick() member (sourceFromDOAlarm's shape) stays and shares the attach's closure", () => {
