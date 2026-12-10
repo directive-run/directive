@@ -25,6 +25,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { ts } from "ts-morph";
 import { defaultRepoRoot, v1PackageDir } from "../../lib/core-entries.js";
+import { V2_FEATURES } from "../../lib/v2-features.js";
 import { declarationEntries } from "./surface.js";
 
 const typesDir = join(defaultRepoRoot, "packages/conformance/contracts/types");
@@ -131,6 +132,32 @@ function tsc(dir: string, compilerOptions: object, files: string[]): string {
   }
 }
 
+/**
+ * Temporary (RFC Q7): delete before the beta tag, with the shim.
+ *
+ * check.ts's `./features.js`: the createSystem options every fixture system
+ * spreads in. The workspace engine has no opt-in features: `{}`. On
+ * core-next, every slot in V2_FEATURES that core-next declares a subpath
+ * for, so check.ts's systems are a migrated 1.35 app's (which passes every
+ * feature), as the shim makes them at runtime. A slot left out types its
+ * members `Missing<K>`, and (d) then fails, so this cannot pass by dropping one.
+ */
+export function featuresFixture(engine: TypeEngine): string {
+  if (engine === "local") {
+    return "export const features = {};\n";
+  }
+  const entries = declarationEntries(nextDir);
+  const slots = V2_FEATURES.filter((slot) => `./${slot}` in entries);
+
+  return [
+    ...slots.map(
+      (slot) => `import { ${slot} } from "@directive-run/core/${slot}";`,
+    ),
+    `export const features = { ${slots.map((slot) => `${slot}: ${slot}()`).join(", ")} };`,
+    "",
+  ].join("\n");
+}
+
 /** tsc's diagnostics for the fixture ("" when it compiles). */
 export function compileTypeContracts(
   edit: Edit = keep,
@@ -149,6 +176,7 @@ export function compileTypeContracts(
         edit(f, readFileSync(join(typesDir, f), "utf8")),
       );
     }
+    writeFileSync(join(dir, "features.ts"), featuresFixture(engine));
     let paths: Record<string, string[]>;
     if (engine === "next") {
       const { distCopy, edited } = copyNextDeclarations(dir, editNext);
@@ -163,7 +191,7 @@ export function compileTypeContracts(
     return tsc(
       dir,
       { paths: { ...pathsFor(v1PackageDir, "directive-v1"), ...paths } },
-      FIXTURES,
+      [...FIXTURES, "features.ts"],
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });

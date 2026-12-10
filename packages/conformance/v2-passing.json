@@ -1302,6 +1302,14 @@
         "mutation debt owed to L8: history navigation through observe() and hooks > each fact.change over writes, an effect's copy, goBack, goForward and a restore, with the snapshot and navigation hooks",
         "mutation debt owed to L9: fact tags through meta, beside observe() > meta reports each fact's tags, untagged facts as carrying none, and observe() sees the same writes"
       ],
+      "tests/core/l12-plugins-non-object-pins-oracle.test.ts": [
+        "non-object plugins entries (L13 parity) > a lone falsy entry: the system runs",
+        "non-object plugins entries (L13 parity) > a second nameless entry warns that it replaces the first",
+        "non-object plugins entries (L13 parity) > after a real plugin: it gets every hook in order",
+        "non-object plugins entries (L13 parity) > an uncalled factory before a real plugin does not stop the init pass",
+        "non-object plugins entries (L13 parity) > before a real plugin: it misses onInit and gets every later hook in order",
+        "non-object plugins entries (L13 parity) > null or undefined next to a real plugin throws a TypeError at createSystem"
+      ],
       "tests/core/l12-plugins-pins-oracle.test.ts": [
         "L12 gate mutation pins (development) > a watch whose exclusions remove every derivation warns and never calls",
         "L12 gate mutation pins (development) > a watch with no include list watches every derivation, less its exclusions",
@@ -1446,6 +1454,23 @@
         "controls, flat > a module with no constraints and no resolvers has the three controls (started: true)",
         "controls, namespaced > a module with no constraints and no resolvers has the three controls (started: false)",
         "controls, namespaced > a module with no constraints and no resolvers has the three controls (started: true)"
+      ],
+      "tests/core/l2-cross-system-derive-pins-oracle.test.ts": [
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: after)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: before)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: by-effect)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A owning its own d (A's d read: never)",
+        "a read of another system's derivation (L13 parity) > a constraint reading B.derive.d, A with no d of its own, runs once",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: after)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: before)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: by-effect)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A owning its own d (A's d read: never)",
+        "a read of another system's derivation (L13 parity) > a derivation reading B.derive.d, A with no d of its own, runs once",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: after)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: before)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: by-effect)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A owning its own d (A's d read: never)",
+        "a read of another system's derivation (L13 parity) > a effect reading B.derive.d, A with no d of its own, runs once"
       ],
       "tests/core/l2-own-keys-pins-oracle.test.ts": [
         "an inherited object shaped like a constraint is never asked",
@@ -2098,7 +2123,7 @@
         "snapshot ids after an import (U6) > an import into a system whose counter is behind keeps the imported ids, and goTo finds the imported snapshot",
         "snapshot ids after an import (U6) > do not repeat when the system is already past the imported ids",
         "the members of system.history (U12) > carries takeSnapshot, restore, refreshLatestSnapshot, isEnabled and isRestoring",
-        "the members of system.history (U12) > is null when history is not asked for",
+        "the members of system.history (U12) > is not available when history is not asked for",
         "the members of system.history (U12) > takeSnapshot takes one snapshot now, with the trigger it is given",
         "what a snapshot keeps of a Date, a function and a class instance (U2) > a class instance comes back as a plain object in the per-fact tier and in the JSON tier",
         "what a snapshot keeps of a Date, a function and a class instance (U2) > a class instance comes back as a plain object when the whole record clones",
@@ -2879,10 +2904,10 @@
         "Trace > includes dependency arrays on constraint hit entries",
         "Trace > includes fromConstraint on removed requirements",
         "Trace > includes trace in inspect() when enabled",
+        "Trace > is not available when trace is not enabled",
         "Trace > keeps trace pending while multiple resolvers are inflight",
         "Trace > returns cached array on repeat access without changes (E1)",
         "Trace > returns deep-copied trace from inspect()",
-        "Trace > returns null when trace is not enabled",
         "Trace > skips traces with no activity",
         "Trace > tracks constraints and requirements when triggered",
         "Trace > tracks derivation recomputation with dependency edges",
@@ -3501,6 +3526,14 @@
         "L11 probe pins (production) > U4: an unknown operator never matches, and production is silent",
         "L11 probe pins (production) > U8: past depth 64 the cut part reads false and the $nots above it read true, with no warning"
       ],
+      "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts": [
+        "non-object plugins entries (L13 parity, production) > a lone falsy entry: the system runs",
+        "non-object plugins entries (L13 parity, production) > a second nameless entry warns that it replaces the first",
+        "non-object plugins entries (L13 parity, production) > after a real plugin: it gets every hook in order",
+        "non-object plugins entries (L13 parity, production) > an uncalled factory before a real plugin does not stop the init pass",
+        "non-object plugins entries (L13 parity, production) > before a real plugin: it misses onInit and gets every later hook in order",
+        "non-object plugins entries (L13 parity, production) > null or undefined next to a real plugin throws a TypeError at createSystem"
+      ],
       "tests/core/l12-plugins-pins-oracle-production.test.ts": [
         "L12 probe pins (production) > U3: a watch with nothing to watch returns a no-op, never calls and is silent",
         "L12 probe pins (production) > U4: a throwing derivation is left out silently",
@@ -3671,6 +3704,18 @@
       "file": "tests/plugins/audit-ledger.test.ts",
       "test": "createAuditLedger — per-subject erase() > verify() detects tamper of the entry just before a tombstone",
       "reason": "L12-pre (U11): the test was it.fails, which passed on v2 only because memorySink is missing (any throw satisfied it). It is now a plain test, renamed \"verify() misses a tamper of the entry just before a tombstone (known gap, pinned)\", asserting 1.35's outcome; it fails on v2 until L12c builds the audit ledger, where row (by) turns it round with a signed entry."
+    },
+    {
+      "project": "conformance:v2",
+      "file": "tests/core/l8-history-pins-oracle.test.ts",
+      "test": "the members of system.history (U12) > is null when history is not asked for",
+      "reason": "B6-3, RFC B5 row F2 (owner, \"Approve all as recommended (Recommended)\", 2026-12-05; Q10: \"Throw (with hasFeature for probing); adapters keep returning null\"): reading system.history with history off answers null on 1.35 and throws featureMissing on 2.0. The owner chose \"Yes, edit them (Recommended)\" (2026-12-05) for the test originals, so the case is renamed to \"is not available when history is not asked for\" and keeps what both engines share: it asks whether history is on with a probe that answers false on both (null on 1.35, the throw on 2.0). 2.0's throw is pinned in core-next b6-history (\"off like absent; history and onHistoryChange throw featureMissing only on use\")."
+    },
+    {
+      "project": "conformance:v2",
+      "file": "tests/core/trace.test.ts",
+      "test": "Trace > returns null when trace is not enabled",
+      "reason": "B6-4, RFC B5 row F4 (Jason, 2026-12-05: \"Approve all as recommended (Recommended)\" (RFC B5 rows F4, F14); Q10: \"Throw (with hasFeature for probing); adapters keep returning null\"): reading system.trace with trace off answers null on 1.35 and throws featureMissing on 2.0. The owner chose \"Edit them like history (Recommended)\" (Jason, 2026-12-06) for the test originals, so the case is renamed to \"is not available when trace is not enabled\" and keeps what both engines share: it asks whether trace is on with a probe that answers false on both (null on 1.35, the throw on 2.0). 2.0's throw is pinned in core-next b6-trace (\"%s form (F4, Q6) > absent: off; system.trace throws featureMissing naming the import, only on use\")."
     }
   ]
 }

@@ -66,6 +66,19 @@ function createTestModule() {
   });
 }
 
+/**
+ * Whether trace is on, asked the same way on both engines: 1.35 answers
+ * `trace` with null when it is off and 2.0 throws featureMissing (RFC B5
+ * row F4, Q10); either way it is off.
+ */
+function traceIsOn(system: { readonly trace: unknown }): boolean {
+  try {
+    return system.trace != null;
+  } catch {
+    return false;
+  }
+}
+
 function createSystemWithHistory(opts?: { maxRuns?: number }) {
   const mod = createTestModule();
 
@@ -83,12 +96,15 @@ describe("Trace", () => {
   // -----------------------------------------------------------------------
   // 1. Disabled by default
   // -----------------------------------------------------------------------
-  it("returns null when trace is not enabled", () => {
+  // RFC B5 row F4 (Q10): 1.35 answers null here and 2.0 throws
+  // featureMissing on the read; this keeps what both share, that trace is
+  // not available. 2.0's throw is pinned in core-next's b6-trace tests.
+  it("is not available when trace is not enabled", () => {
     const mod = createTestModule();
     const system = createSystem({ module: mod });
     system.start();
 
-    expect(system.trace).toBeNull();
+    expect(traceIsOn(system)).toBe(false);
     system.destroy();
   });
 

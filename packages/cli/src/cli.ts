@@ -14,6 +14,7 @@ import { explainCommand } from "./commands/explain.js";
 import { graphCommand } from "./commands/graph.js";
 import { initCommand } from "./commands/init.js";
 import { inspectCommand } from "./commands/inspect.js";
+import { migrateCommand } from "./commands/migrate.js";
 import { newModuleCommand, newOrchestratorCommand } from "./commands/new.js";
 import { replayUnderCommand } from "./commands/replay-under.js";
 import { replayCommand } from "./commands/replay.js";
@@ -58,6 +59,8 @@ Commands:
                                 frame that triggers a failing assertion
   timeline diff <a> <b>         Semantic causal-graph diff between two
                                 serialized timelines
+  migrate 2 [paths...]          Codemod 1.x code to the 2.0 feature
+                                imports (--dry-run, --check)
 
 Options:
   --help, -h                    Show this help message
@@ -261,6 +264,11 @@ async function main() {
 
     case "bisect": {
       await bisectCommand(args.slice(1));
+      break;
+    }
+
+    case "migrate": {
+      await migrateCommand(args.slice(1));
       break;
     }
 

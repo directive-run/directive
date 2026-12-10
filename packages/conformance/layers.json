@@ -8324,6 +8324,68 @@
         }
       }
     },
+    "tests/core/l12-plugins-non-object-pins-oracle-production.test.ts": {
+      "category": "black-box",
+      "rule": "L12",
+      "pin": true,
+      "tests": {
+        "non-object plugins entries (L13 parity, production) > after a real plugin: it gets every hook in order": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity, production) > before a real plugin: it misses onInit and gets every later hook in order": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity, production) > an uncalled factory before a real plugin does not stop the init pass": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity, production) > a second nameless entry warns that it replaces the first": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity, production) > a lone falsy entry: the system runs": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity, production) > null or undefined next to a real plugin throws a TypeError at createSystem": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        }
+      }
+    },
+    "tests/core/l12-plugins-non-object-pins-oracle.test.ts": {
+      "category": "black-box",
+      "rule": "L12",
+      "pin": true,
+      "tests": {
+        "non-object plugins entries (L13 parity) > after a real plugin: it gets every hook in order": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity) > before a real plugin: it misses onInit and gets every later hook in order": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity) > an uncalled factory before a real plugin does not stop the init pass": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity) > a second nameless entry warns that it replaces the first": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity) > a lone falsy entry: the system runs": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        },
+        "non-object plugins entries (L13 parity) > null or undefined next to a real plugin throws a TypeError at createSystem": {
+          "layer": "L3",
+          "by": ["option plugins"]
+        }
+      }
+    },
     "tests/core/l12-plugins-pins-oracle-production.test.ts": {
       "category": "black-box",
       "rule": "L12",
@@ -9017,6 +9079,23 @@
         "a module with whole effects and resolvers is built": {
           "layer": "L2",
           "by": ["option resolvers"]
+        }
+      }
+    },
+    "tests/core/l2-cross-system-derive-pins-oracle.test.ts": {
+      "category": "black-box",
+      "rule": "L2",
+      "pin": true,
+      "tests": {
+        "a read of another system's derivation (L13 parity) > \"a %s reading B.derive.d, A owning its own d (A's d read: %s)\"": {
+          "layer": "L2",
+          "by": ["option constraints", "option resolvers"],
+          "dynamic": true
+        },
+        "a read of another system's derivation (L13 parity) > \"a %s reading B.derive.d, A with no d of its own, runs once\"": {
+          "layer": "L2",
+          "by": ["option constraints", "option resolvers"],
+          "dynamic": true
         }
       }
     },
@@ -11048,8 +11127,15 @@
           "by": ["option crossModuleDeps", "option modules"]
         },
         "the status properties > \"%s: enumerable, configurable accessors\"": {
-          "layer": "L1",
-          "by": ["option crossModuleDeps", "option modules", "reflection"],
+          "layer": "L9",
+          "by": ["member .trace"],
+          "above": ["member .trace"],
+          "dynamic": true
+        },
+        "the status properties > \"%s: a configured trace is an enumerable, configurable accessor\"": {
+          "layer": "L9",
+          "by": ["member .trace", "option trace"],
+          "above": ["member .trace", "option trace"],
           "dynamic": true
         },
         "the status properties > \"%s: meta is an enumerable, configurable value\"": {
@@ -12039,7 +12125,7 @@
           "layer": "L8",
           "by": ["member .history", "option history"]
         },
-        "the members of system.history (U12) > is null when history is not asked for": {
+        "the members of system.history (U12) > is not available when history is not asked for": {
           "layer": "L8",
           "by": ["member .history"]
         },
@@ -17477,7 +17563,7 @@
       "category": "black-box",
       "rule": "L9",
       "tests": {
-        "Trace > returns null when trace is not enabled": {
+        "Trace > is not available when trace is not enabled": {
           "layer": "L9",
           "by": ["member .trace"]
         },
