@@ -236,6 +236,13 @@ export interface SystemContext {
   fire_(type: string, event: SystemEvent): boolean;
   /** True once `destroy()` has marked the system destroyed. */
   readonly gone_: boolean;
+  /**
+   * True from start()'s sources seam, after the modules' onStart hooks,
+   * until the next stop: a sources part a registerModule installs then is
+   * attached at once; before it (inside an onStart hook) the seam attaches
+   * it (B6-6).
+   */
+  seam_?: boolean;
   /** Ends the `tickMs` timer (1.35's evict clears it first). */
   untick_(): void;
   /** 1.35's engine destroyAsync, which its evict awaits. */
@@ -1770,7 +1777,7 @@ export function createSystemCore<const M extends ModuleSchema>(
     if (!running) {
       return false;
     }
-    running = false;
+    running = context.seam_ = false;
     resetChain();
     features.errors?.stop_();
     features.reconcile?.stop_();
@@ -1985,6 +1992,7 @@ export function createSystemCore<const M extends ModuleSchema>(
         hooks.onStart?.(system);
       }
       // Sources attach after onStart, before the start event (engine.ts:3361).
+      context.seam_ = true;
       features.sources?.start_();
       features.reconcile?.start_();
       emit("system.start", { system });

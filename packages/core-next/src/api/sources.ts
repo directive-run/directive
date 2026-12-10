@@ -183,9 +183,11 @@ export const withSources: SystemPart = (context) => {
 
     return c;
   };
-  // Installed on a running system (a registerModule after start, B6-6),
-  // the part is attached already: the core's start_ has passed.
-  let phase: "idle" | "attached" | "stopped" = system.isRunning
+  // Installed by a registerModule after start()'s sources seam (B6-6), the
+  // part is attached already. Inside an onStart hook the system is running
+  // but the seam is still ahead: idle, so start_ attaches every source then,
+  // after all the onStart hooks, as 1.35 does.
+  let phase: "idle" | "attached" | "stopped" = context.seam_
     ? "attached"
     : "idle";
   /** Sources already warned about a cross-module publish, per system. */
@@ -715,11 +717,6 @@ export const withSources: SystemPart = (context) => {
     count_: () => attached.filter((rec) => !rec.detached_).length,
     evict_: evictAll,
     start_() {
-      // Installed by a registerModule inside an onStart hook, the part is
-      // attached before the core's start_ reaches it (B6-6).
-      if (phase === "attached") {
-        return;
-      }
       // 1.35's attachAll: a fresh list, fresh counters and fresh gate state
       // each start. The ungated sources attach first; then every gate is
       // evaluated once (engine.ts:3426), so a source whose gate is open at
@@ -836,8 +833,11 @@ export interface SourceFeature<F = SourceGateFacts>
 /**
  * The `source` feature (F11): a module's `sources: { feed: source({ attach
  * }) }` attaches, gates and publishes as 1.35's plain definition did. The
- * definition's own members (a `tick()`, a `meta`) stay on the result, and
- * source(source(d)) is source(d).
+ * result is the definition itself, tagged with two non-enumerable keys, so a
+ * class instance's prototype `attach` and state an `attach` keeps on `this`
+ * work as in 1.35, and the caller's `def.tick()` reaches what attach stored.
+ * A frozen (non-extensible) definition is wrapped in an object whose
+ * prototype it is. source(source(d)) is source(d).
  *
  * `F` (the gate's facts) is `any` by default: inside `createModule`,
  * TypeScript does not carry the module's facts into a nested generic call,
@@ -850,4 +850,7 @@ export const source = <F = any, D extends SourceDef<F> = SourceDef<F>>(
 ): NoInfer<D> & SourceFeature<F> =>
   (def as Partial<Feature>)[FEATURE] === "source"
     ? (def as never)
-    : ({ ...def, [FEATURE]: "source", install: withSources } as never);
+    : ((Object.isExtensible(def) ? Object.defineProperties : Object.create)(
+        def,
+        { [FEATURE]: { value: "source" }, install: { value: withSources } },
+      ) as never);
