@@ -22,6 +22,7 @@ import {
   createAuditLedger,
   devtoolsPlugin,
 } from "../plugins/index.js";
+import { trace } from "../trace.js";
 import {
   createCoverageTracker,
   createTestObserver,
@@ -156,9 +157,10 @@ describe.each(["single", "namespaced"])("%s form", (form) => {
     system.destroy();
   });
 
-  it("with trace on and no inspect, inspect still throws featureMissing", () => {
-    const system = build({ trace: true });
-    expect(thrown(() => system.inspect()).feature).toBe("inspect");
+  it("trace() with no inspect installs inspect() (B6-4, Q6)", () => {
+    const system = build({ trace: trace() });
+    expect(hasFeature(system, "inspect")).toBe(true);
+    expect(system.inspect().traceEnabled).toBe(true);
     system.destroy();
   });
 });

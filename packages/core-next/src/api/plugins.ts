@@ -288,10 +288,13 @@ export function withPlugins(initial: readonly Plugin[] = []): SystemPart {
     for (const plugin of initial) {
       manager.register(plugin);
     }
-    // A non-object entry fails the WeakSet add and ends the init pass, as in
-    // 1.35 (engine.ts:4902), which logs it.
-    init(plugins, system).catch((error: unknown) => {
-      console.error("[Directive] Plugin emitInit failure", { error });
-    });
+    // The onInit pass, which the core runs once every part has run (core.ts
+    // `plugInit_`), as 1.35 does. A non-object entry fails the WeakSet add and
+    // ends the init pass, as in 1.35 (engine.ts:4902), which logs it.
+    context.plugInit_ = () => {
+      init(plugins, system).catch((error: unknown) => {
+        console.error("[Directive] Plugin emitInit failure", { error });
+      });
+    };
   };
 }

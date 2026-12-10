@@ -129,8 +129,11 @@ export interface TraceConfig {
   maxRuns?: number;
 }
 
-/** Trace option: boolean shorthand or full config (presence implies enabled) */
-export type TraceOption = boolean | TraceConfig;
+/**
+ * createSystem's `trace:` (B6-4, F4): `trace(config)` from
+ * "@directive-run/core/trace"; false, null or undefined is off.
+ */
+export type TraceOption = Feature<"trace"> | false | null;
 
 /** History API for snapshot navigation, changesets, and export/import */
 export interface HistoryAPI {

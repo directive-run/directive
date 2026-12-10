@@ -7,8 +7,8 @@
  * on v2 only (the `conformance:v2*` projects, the diff harness's v2 engine,
  * the v2 golden engines) every `createSystem` gets every feature the engine
  * provides, as if the app had imported them all. v1 and local never come
- * here. History is translated instead (V2_TRANSLATED), since 1.35 has it off
- * unless asked for.
+ * here. History and trace are translated instead (V2_TRANSLATED), since
+ * 1.35 has them off unless asked for.
  *
  * Safe before the engine has features: with no `FEATURE` export on the root
  * or no feature entry on disk, `withV2Features` hands back the engine's own
@@ -27,8 +27,8 @@ import { nextPackageDir, runtimeTarget } from "./core-entries.js";
 /**
  * Each feature core-next offers as an opt-in import. The slot name is the
  * `createSystem` option key, the subpath (`./<slot>`, `src/<slot>.ts`) and
- * the factory's export name. Later slices add their slot here: trace,
- * batch, sources, predicates, dynamic.
+ * the factory's export name. Later slices add their slot here: batch,
+ * sources, predicates, dynamic.
  */
 export const V2_FEATURES: readonly string[] = [
   "inspect",
@@ -36,18 +36,20 @@ export const V2_FEATURES: readonly string[] = [
   "observe",
   "meta",
   "history",
+  "trace",
 ];
 
 /**
  * The slots translated from 1.35's option rather than added, because adding
- * one turns the part on (B6-3, RFC B5 rows F1-F3): `history: true` or a
- * config becomes `history(config)`, `zeroConfig` with `history:` absent,
- * undefined or null becomes `history()` in development (1.35's
+ * one turns the part on (B6-3, RFC B5 rows F1-F3; B6-4, row F4): `history:
+ * true` or a config becomes `history(config)`, `zeroConfig` with `history:`
+ * absent, undefined or null becomes `history()` in development (1.35's
  * `history ?? isDev`, F3), and anything else (absent, false, null, a
- * `history()` value) is passed as given. The
- * same rule as the engine's own test shims (scripts/v2-test-features).
+ * `history()` value) is passed as given. `trace:` likewise, without the
+ * zeroConfig rule (1.35's zeroConfig leaves trace as given). The same rule
+ * as the engine's own test shims (scripts/v2-test-features).
  */
-export const V2_TRANSLATED: ReadonlySet<string> = new Set(["history"]);
+export const V2_TRANSLATED: ReadonlySet<string> = new Set(["history", "trace"]);
 
 /** core-next's feature brand (api/feature.ts `FEATURE`). */
 const FEATURE = Symbol.for("directive.feature");
@@ -57,18 +59,22 @@ const isDevelopmentBuild = () =>
   process.env.DIRECTIVE_BUILD !== "production" &&
   process.env.NODE_ENV !== "production";
 
-/** 1.35's `history:` value for `options` as core-next's feature. */
-function translateHistory(
+/** 1.35's `history:` or `trace:` value for `options` as core-next's feature. */
+function translate(
+  slot: string,
   options: Record<string, unknown>,
   factory: Factory,
 ): unknown {
-  const h = options.history;
+  const h = options[slot];
   if (h === true || (h !== null && typeof h === "object" && !(FEATURE in h))) {
     return factory(h === true ? {} : h);
   }
 
   // 1.35: `history ?? isDev` under zeroConfig, so null counts as unset.
-  return h == null && options.zeroConfig && isDevelopmentBuild()
+  return slot === "history" &&
+    h == null &&
+    options.zeroConfig &&
+    isDevelopmentBuild()
     ? factory()
     : h;
 }
@@ -221,7 +227,7 @@ export function withV2Features<F extends (...args: any[]) => any>(
       ) as Record<string, unknown>;
       for (const [slot, factory] of features) {
         if (V2_TRANSLATED.has(slot)) {
-          copy[slot] = translateHistory(copy, factory);
+          copy[slot] = translate(slot, copy, factory);
         } else if (copy[slot] == null) {
           copy[slot] = factory();
         }

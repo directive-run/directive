@@ -25,6 +25,17 @@ const debugHistory: unknown =
       ).history({ maxSnapshots: 50 })
     : { maxSnapshots: 50 };
 
+/** B6-4: likewise the trace (F4, F14); 1.35 takes the config. Test-only. */
+const traceEntry = "@directive-run/core/trace";
+const traceOption: unknown =
+  process.env.DIRECTIVE_ENGINE === "v2"
+    ? (
+        (await import(/* @vite-ignore */ traceEntry)) as {
+          trace: (config: object) => unknown;
+        }
+      ).trace({ maxRuns: 5 })
+    : { maxRuns: 5 };
+
 // ---------------------------------------------------------------------------
 // Shared test module
 // ---------------------------------------------------------------------------
@@ -124,6 +135,14 @@ describe("useDirectiveRef", () => {
 
     expect(result.current).toBeDefined();
     expect(result.current.facts.count).toBe(0);
+  });
+
+  it("with the trace option, passed through to createSystem", () => {
+    const { result } = renderHook(() =>
+      useDirectiveRef(counterModule, { trace: traceOption } as never),
+    );
+
+    expect(Array.isArray(result.current.trace)).toBe(true);
   });
 
   it("with initialFacts override", () => {

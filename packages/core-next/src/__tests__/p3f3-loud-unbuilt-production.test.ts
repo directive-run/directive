@@ -1,7 +1,8 @@
 /**
  * P3-F3 in production: silent for options, codes not text for stubs.
- * - The trace option, built in L9b, warns nothing and makes `system.trace`
- *   the trace (null without it). `history: history()` (an import since
+ * - `trace: trace()` (an import since B6-4) warns nothing and makes
+ *   `system.trace` the trace; without it, `system.trace` throws
+ *   featureMissing on use (F4). `history: history()` (an import since
  *   B6-3) makes `system.history` the manager; without it, history and
  *   onHistoryChange throw featureMissing on use (F2).
  * - The unbuilt system members are left out (their names alone would put the
@@ -21,6 +22,7 @@ const { createModule } = await import("../api/core.js");
 const { FEATURE_MISSING, featureMissing } = await import("../api/missing.js");
 const { distributable } = await import("../api/distributable.js");
 const { history } = await import("../api/history.js");
+const { trace } = await import("../api/trace.js");
 const { t } = await import("../api/schema-builders.js");
 const { createSystem } = await import("../api/system.js");
 
@@ -53,7 +55,7 @@ describe.each(["single", "namespaced"])("production, %s system", (form) => {
 
   it("the trace option warns nothing and turns the trace on; history off throws featureMissing on use (F2)", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const system = build({ history: false, trace: true });
+    const system = build({ history: false, trace: trace() });
     system.start();
     expect(warn).not.toHaveBeenCalled();
     expect(() => system.history).toThrow(
@@ -71,7 +73,7 @@ describe.each(["single", "namespaced"])("production, %s system", (form) => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const system = build({
       history: history({ maxSnapshots: 10 }),
-      trace: true,
+      trace: trace(),
     });
     system.start();
     expect(warn).not.toHaveBeenCalled();

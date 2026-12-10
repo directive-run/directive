@@ -61,6 +61,11 @@ export function engineAlias(
       find: exact("@directive-run/core/history"),
       replacement: join(root, "packages/core-next/src/history.ts"),
     },
+    // B6-4: likewise `trace`.
+    {
+      find: exact("@directive-run/core/trace"),
+      replacement: join(root, "packages/core-next/src/trace.ts"),
+    },
     // Subpaths first: the bare name is anchored, but order keeps it obvious.
     ...entries
       .filter((e) => e.subpath !== ".")

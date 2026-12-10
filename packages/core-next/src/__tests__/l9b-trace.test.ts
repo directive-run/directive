@@ -56,13 +56,17 @@ const traced = (trace: unknown, onTraceComplete = vi.fn()) => ({
 });
 
 describe("the trace option (R1)", () => {
-  it("off, or not true and not an object: no trace, and inspect() says so", async () => {
-    for (const trace of [undefined, false, 1]) {
+  it("off: no trace, and inspect() says so; not true and not an object is refused (B6-4, F4)", async () => {
+    expect(() => traced(1)).toThrow(/trace\(\)/);
+    for (const trace of [undefined, false, null]) {
       const { system, onTraceComplete } = traced(trace);
       system.start();
       system.facts.k = 1;
       await system.settle();
-      expect(system.trace).toBeNull();
+      // B6-4 (F4): 1.35's null is now the featureMissing getter.
+      expect(() => system.trace).toThrow(
+        expect.objectContaining({ feature: "trace" }),
+      );
       const report = system.inspect();
       expect(report.traceEnabled).toBe(false);
       expect("trace" in report).toBe(false);

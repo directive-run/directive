@@ -26,14 +26,13 @@ import { withDefaults } from "./defaults.js";
 import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
-import { slotListPart, slotPart, slotsPart } from "./feature.js";
+import { featureValues, slotPart, slotsPart } from "./feature.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
 import { withPredicates } from "./predicate.js";
 import { withReconcile } from "./reconcile.js";
 import { withRestore } from "./restore.js";
 import { withSources } from "./sources.js";
-import { withTrace } from "./trace.js";
 import type { ModuleSchema, System, SystemOptions } from "./types.js";
 import { withValidation } from "./validate.js";
 
@@ -77,11 +76,10 @@ export function createSystem<
   const history = !!options.history;
   // B6: the feature slots this system is built with (feature.ts).
   const slots = new Set<string>();
-  const slot = (name: string) =>
-    slotPart(options as Record<string, unknown>, name, slots);
+  // With the features a configured one needs (Q6: trace() brings inspect()).
+  const values = featureValues(options as Record<string, unknown>);
+  const slot = (name: string) => slotPart(values, name, slots);
   const parts: SystemPart[] = [
-    // B6: the slot list, before any part a plugin's onInit can see (B1).
-    slotListPart(slots),
     // L11: first, so the parts after it read its hooks at registration.
     withPredicates,
     // B6-2: `meta: meta()` from "@directive-run/core/meta" (F7); it freezes
@@ -111,13 +109,17 @@ export function createSystem<
     // B6-1: `distributable: distributable()` from
     // "@directive-run/core/distributable" (F10).
     slot("distributable"),
-    // Its onInit pass starts once the system is complete.
+    // Its onInit pass starts once the system is complete: the core runs it
+    // after the last part, so a configured trace() below is already on the
+    // system the first plugin's onInit sees (as in 1.35).
     withPlugins(options.plugins),
-    // L9b: after the plugins, so `onTraceComplete` follows the hook that
-    // settled the run. Off, it subscribes to nothing.
-    withTrace(options.trace as never),
-    // Last: an empty slot's members throw featureMissing (the getter table).
-    slotsPart(slots),
+    // B6-4: `trace: trace()` from "@directive-run/core/trace" (F4). After
+    // the plugins, so `onTraceComplete` follows the hook that settled the
+    // run (L9b); its inspect() is in the inspect slot above (Q6).
+    slot("trace"),
+    // B6: the slot list and an empty slot's featureMissing getters, before
+    // the plugins' onInit, which the core runs after the last part (B1).
+    slotsPart(slots, values),
   ];
   if (isDevelopment) {
     // Writes are checked in development only, so production drops the part.
