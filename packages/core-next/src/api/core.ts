@@ -605,6 +605,13 @@ export function validateKeys(
   }
 }
 
+/**
+ * Development: subscribe() and watch() name an unknown key. At module scope,
+ * so a production build, where nothing calls it, drops it.
+ */
+const warnUnknown = (method: string, id: string) =>
+  console.warn(`[Directive] ${method}: unknown key "${id}"`);
+
 export function createSystemCore<const M extends ModuleSchema>(
   options: SystemOptions<M>,
   parts: readonly SystemPart[] = [],
@@ -1240,7 +1247,9 @@ export function createSystemCore<const M extends ModuleSchema>(
   // Each error reaches onError, then onErrorRecovery with its strategy:
   // skip, unless an error boundary part decides. Dev warns once per source
   // when nothing handles it.
-  const warned = new Set<string>();
+  // Development only, made at the first warning: a Set built here would
+  // ship in production, where nothing reads it.
+  let warned: Set<string> | undefined;
   function reportError(
     source: ErrorSource,
     sourceId: string,
@@ -1279,7 +1288,7 @@ export function createSystemCore<const M extends ModuleSchema>(
                 ? "onResolverError"
                 : null;
         const key = `${source}:${sourceId}`;
-        if (option && !warned.has(key)) {
+        if (option && !(warned ??= new Set()).has(key)) {
           warned.add(key);
           // As 1.35: the first 1000 sources are remembered, then the oldest goes.
           if (warned.size > 1000) {
@@ -1753,8 +1762,6 @@ export function createSystemCore<const M extends ModuleSchema>(
   // --- the system ----------------------------------------------------------
   const isSettled = () =>
     !scheduled && !reconciling && !features.reconcile?.busy_();
-  const warnUnknown = (method: string, id: string) =>
-    console.warn(`[Directive] ${method}: unknown key "${id}"`);
   /** A clock timer owned by this system; returns its canceller. */
   const after = (ms: number, fn: () => void) => {
     const id = clock.setTimeout(fn, ms, { owner: kernel.owner });

@@ -11132,6 +11132,12 @@
           "above": ["member .trace"],
           "dynamic": true
         },
+        "the status properties > \"%s: a configured trace is an enumerable, configurable accessor\"": {
+          "layer": "L9",
+          "by": ["member .trace", "option trace"],
+          "above": ["member .trace", "option trace"],
+          "dynamic": true
+        },
         "the status properties > \"%s: meta is an enumerable, configurable value\"": {
           "layer": "L1",
           "by": ["option crossModuleDeps", "option modules", "reflection"],
