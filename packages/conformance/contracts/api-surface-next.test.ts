@@ -485,6 +485,8 @@ describe("core-next public API surface", () => {
       "./inspect inspect",
       "./meta meta",
       "./observe observe",
+      "./trace TraceFeature",
+      "./trace trace",
     ]);
     const addedMessage = (key: string) =>
       `core-next ${key} (added): 1.35 does not export it and no signed contracts/api-changes.json addition covers it`;
