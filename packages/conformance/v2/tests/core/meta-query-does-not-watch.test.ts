@@ -28,6 +28,7 @@ import { meta } from "@directive-run/core/meta";
 import { describe, expect, it } from "vitest";
 
 function moduleWithDerivations() {
+  // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
   return createModule("m", {
     schema: {
       facts: {

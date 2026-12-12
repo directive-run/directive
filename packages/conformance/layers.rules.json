@@ -575,7 +575,8 @@
       "pin": true,
       "allowAbove": {
         "member .trace": "the status-properties case asks whether an unconfigured trace is on, the same way on both engines (1.35 answers null, 2.0 throws featureMissing; RFC B5 row F4, owner's \"Edit them like history (Recommended)\", 2026-12-06); reading system.trace is L9, the accessor shape it checks is L3; a second case reads a configured trace to pin that it is an enumerable accessor Object.keys and spread see on both engines",
-        "option trace": "the status-properties case configures trace (`trace: true`, which the v2 run turns into trace()) to pin that a configured trace is an enumerable, configurable accessor on both engines (PR #481 review); configuring trace is L9, the accessor shape it checks is L3"
+        "option trace": "the status-properties case configures trace (`trace: true`, which the v2 run turns into trace()) to pin that a configured trace is an enumerable, configurable accessor on both engines (PR #481 review); configuring trace is L9, the accessor shape it checks is L3",
+        "member .meta": "the status-properties meta case reads system.meta so the codemod configures meta() on its system (RFC B5 row F7: 1.35 puts meta on every system, 2.0 only on one that configures it); reading meta is L9, the property shape it checks is L3"
       }
     },
     "tests/core/l3-system-oracle-production.test.ts": {

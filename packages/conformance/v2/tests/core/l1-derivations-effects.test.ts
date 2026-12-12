@@ -2,6 +2,7 @@
 // Do not edit by hand: change the original and re-run the port.
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { predicates } from "@directive-run/core/predicates";
 import { describe, expect, it } from "vitest";
 
 // Black-box tests (L0): an effect that reads a derivation through its derived
@@ -292,7 +293,6 @@ describe("a derivation whose compute is not a function", () => {
   it("is refused when the system is built", () => {
     let error: unknown;
     try {
-      // TODO(directive-2): cannot tell whether `compute` is a function or data; if it is data (derivation data `compute`), the system needs `predicates: predicates()` from "@directive-run/core/predicates"
       const mod = createModule("m", {
         schema: {
           facts: { a: t.number() },
@@ -303,7 +303,7 @@ describe("a derivation whose compute is not a function", () => {
         },
         derive: { x: { compute: 5 } },
       } as never);
-      createSystem({ module: mod } as never);
+      createSystem({ module: mod, predicates: predicates() } as never);
     } catch (e) {
       error = e;
     }

@@ -6,6 +6,7 @@ import { dynamic } from "@directive-run/core/dynamic";
 import { history } from "@directive-run/core/history";
 import { inspect } from "@directive-run/core/inspect";
 import { meta } from "@directive-run/core/meta";
+import { source } from "@directive-run/core/source";
 // @ts-nocheck
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,7 +57,6 @@ function mod(
     requirements = {},
   } = (parts.schema ?? {}) as Record<string, Record<string, unknown>>;
 
-  // TODO(directive-2): `...parts` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
   return createModule(id, {
     ...parts,
     schema: {
@@ -138,7 +138,9 @@ describe("createSystem refuses two modules whose namespaced keys collide (L10 ga
 
   for (const [section, parts] of sections) {
     it(`for a ${section}`, () => {
+      // TODO(directive-2): `parts(":x")` reaches a module definition as `...parts` and cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
       const a = mod("a", parts(":x"));
+      // TODO(directive-2): `parts("x")` reaches a module definition as `...parts` and cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
       const b = mod("b", parts("x"));
 
       expect(() => createSystem({ modules: { a, "a:": b } })).toThrow(
@@ -150,8 +152,8 @@ describe("createSystem refuses two modules whose namespaced keys collide (L10 ga
 
 describe("createSystem refuses two modules whose namespaced source keys collide (L10 gate debt)", () => {
   it("for a source", () => {
-    const a = mod("a", { sources: { ":x": { attach: () => () => {} } } });
-    const b = mod("b", { sources: { x: { attach: () => () => {} } } });
+    const a = mod("a", { sources: { ":x": source({ attach: () => () => {} }) } });
+    const b = mod("b", { sources: { x: source({ attach: () => () => {} }) } });
 
     expect(() => createSystem({ modules: { a, "a:": b } })).toThrow(
       'Definition collision: source "a:::x" is defined in both module "a" and "a:"',
@@ -313,6 +315,7 @@ describe("unregisterModule's refusals and re-entry (L10 gate debt)", () => {
 
 describe("registerModule merges history.snapshotEvents (L10 gate debt)", () => {
   /** Events e1 and e2 each add 1 to their own fact. */
+  // TODO(directive-2): `events` is not an object literal the codemod can read; if it uses event `{ patch }`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const evented = (id: string, names: string[], snapshotEvents?: string[]) =>
     mod(id, {
       schema: {
@@ -388,7 +391,7 @@ describe("registerModule records module and source meta (L10 gate debt)", () => 
       "extra",
       mod("extra", {
         meta: { label: "Extra" },
-        sources: { s: { attach: () => () => {}, meta: { label: "S" } } },
+        sources: { s: source({ attach: () => () => {}, meta: { label: "S" } }) },
       }),
     );
 
@@ -672,7 +675,7 @@ describe("an effect's deps across a fact that leaves (L10 gate debt)", () => {
 describe("evict(deadline) (L10 gate debt; evict is L5)", () => {
   const evicting = (onEvict: () => unknown) =>
     createSystem({
-      module: mod("m", { sources: { s: { attach: () => () => {}, onEvict } } }),
+      module: mod("m", { sources: { s: source({ attach: () => () => {}, onEvict }) } }),
     } as never) as any;
 
   it("waits for an eviction that finishes before the deadline", async () => {

@@ -235,6 +235,7 @@ describe("reads that are not dependencies", () => {
     const runs = { d: 0 };
     // biome-ignore lint/style/useConst: assigned after the system exists
     let system: Any;
+    // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
     // TODO(directive-2): meta needs meta() on the system it runs on; add `meta: meta()` from "@directive-run/core/meta" to that createSystem
     const mod = createModule("m", {
       schema: {

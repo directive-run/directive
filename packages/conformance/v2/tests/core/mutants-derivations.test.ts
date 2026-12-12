@@ -118,6 +118,7 @@ describe("derivations: object-form definitions", () => {
     // TODO(directive-2): added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: counter(),
+      predicates: predicates(),
       meta: meta(),
       dynamic: dynamic(),
     });
@@ -168,6 +169,7 @@ describe("derivations: object-form definitions", () => {
     });
     system.start();
     await system.settle();
+    // TODO(directive-2): the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     expect(() => (system.derive as Any).assign("nope", () => 1)).toThrow(
       /does not exist/,
     );
@@ -289,6 +291,7 @@ describe("derivations: assign", () => {
     });
     system.start();
     await system.settle();
+    // TODO(directive-2): the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     (system.derive as Any).assign("x", (f: Any) => f.n + 1000);
     expect(system.derive.x).toBe(1001);
   });
@@ -389,6 +392,7 @@ describe("derivations: assign", () => {
     await system.settle();
     expect(fired).not.toHaveBeenCalled();
 
+    // TODO(directive-2): the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     (system.derive as Any).assign("x", () => 500);
     await system.settle();
     expect(fired).toHaveBeenCalledTimes(1);
@@ -414,6 +418,7 @@ describe("derivations: assign", () => {
       dynamic: dynamic(),
     });
     system.start();
+    // TODO(directive-2): the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     (system.derive as Any).assign("sum", (f: Any) => f.a + f.b);
     expect(system.derive.sum).toBe(0);
 

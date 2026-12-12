@@ -67,6 +67,7 @@ function metaModule(options: MetaOptions = {}) {
   // TODO(directive-2): constraints.cNoMeta is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   // TODO(directive-2): resolvers.rNoMeta is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from "@directive-run/core/batch"
   // TODO(directive-2): effects.eNoMeta is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
+  // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
   // TODO(directive-2): event `{ patch }` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
   const mod = createModule("m", {
     schema: {

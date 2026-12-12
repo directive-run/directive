@@ -22,7 +22,6 @@ function build(derive: Record<string, any>, extraFacts: string[] = []) {
   for (const k of Object.keys(derive)) {
     derivations[k] = t.any();
   }
-  // TODO(directive-2): `derive` is not an object literal the codemod can read; if it uses derivation data `compute`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const mod = createModule("m", {
     schema: { facts, derivations } as never,
     init: (f: any) => {

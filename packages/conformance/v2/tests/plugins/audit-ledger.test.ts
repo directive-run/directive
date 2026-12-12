@@ -507,6 +507,7 @@ describe("createAuditLedger — plugin lifecycle", () => {
 
 describe("createAuditLedger — PII redaction", () => {
   function piiModule() {
+    // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
     return createModule("pii", {
       schema: {
         facts: {
@@ -608,6 +609,7 @@ describe("createAuditLedger — PII redaction", () => {
 
 describe("createAuditLedger — whenSpec PII operand redaction", () => {
   function piiConstraintModule() {
+    // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
     // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     return createModule("pii-when", {
       schema: {

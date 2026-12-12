@@ -182,11 +182,7 @@ describe("data-form constraint `when` in a composed system", () => {
         f.token = "tok";
       },
     } as any);
-    const clause = (name: string, when: unknown) => [
-      name,
-      { when, require: { type: "FIRE", name } },
-    ];
-    // TODO(directive-2): `constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
+    // TODO(directive-2): cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     const traffic = createModule("traffic", {
       schema: {
         facts: { phase: t.string(), elapsed: t.number() },
@@ -199,39 +195,62 @@ describe("data-form constraint `when` in a composed system", () => {
         f.phase = "red";
         f.elapsed = 31;
       },
-      constraints: Object.fromEntries([
-        clause("object", { phase: "red", elapsed: { $gte: 30 } }),
-        clause("any", {
-          $any: [{ phase: "yellow" }, { elapsed: { $gte: 60 } }],
-        }),
-        clause("notGreen", { $not: { phase: "green" } }),
-        clause("allFalse", {
-          $all: [{ phase: "red" }, { elapsed: { $lt: 10 } }],
-        }),
-        clause("array", [
-          { fact: "phase", op: "$eq", value: "red" },
-          { fact: "elapsed", op: "$gte", value: 30 },
-        ]),
-        clause("arrayPrefixed", [
-          { fact: "auth::token", op: "$eq", value: "tok" },
-        ]),
-        clause("selfPivot", { self: { phase: "red" } }),
-        clause("depPivot", { auth: { token: { $exists: true } } }),
-        clause("prefixed", { "auth::token": { $ne: "" } }),
-        clause("nested", {
-          $all: [{ $not: { phase: "green" } }, { self: { elapsed: 31 } }],
-        }),
-        [
-          "fn",
-          {
-            when: (f: any) => f.self.phase === "red",
-            require: (f: any) => ({
-              type: "FIRE",
-              name: `fn-${f.self.elapsed}`,
-            }),
+      // Each constraint written out (not built with Object.fromEntries), so the
+      // 2.0 codemod sees its data-form `when` (RFC B5 row F13).
+      constraints: {
+        object: {
+          when: { phase: "red", elapsed: { $gte: 30 } },
+          require: { type: "FIRE", name: "object" },
+        },
+        any: {
+          when: { $any: [{ phase: "yellow" }, { elapsed: { $gte: 60 } }] },
+          require: { type: "FIRE", name: "any" },
+        },
+        notGreen: {
+          when: { $not: { phase: "green" } },
+          require: { type: "FIRE", name: "notGreen" },
+        },
+        allFalse: {
+          when: { $all: [{ phase: "red" }, { elapsed: { $lt: 10 } }] },
+          require: { type: "FIRE", name: "allFalse" },
+        },
+        array: {
+          when: [
+            { fact: "phase", op: "$eq", value: "red" },
+            { fact: "elapsed", op: "$gte", value: 30 },
+          ],
+          require: { type: "FIRE", name: "array" },
+        },
+        arrayPrefixed: {
+          when: [{ fact: "auth::token", op: "$eq", value: "tok" }],
+          require: { type: "FIRE", name: "arrayPrefixed" },
+        },
+        selfPivot: {
+          when: { self: { phase: "red" } },
+          require: { type: "FIRE", name: "selfPivot" },
+        },
+        depPivot: {
+          when: { auth: { token: { $exists: true } } },
+          require: { type: "FIRE", name: "depPivot" },
+        },
+        prefixed: {
+          when: { "auth::token": { $ne: "" } },
+          require: { type: "FIRE", name: "prefixed" },
+        },
+        nested: {
+          when: {
+            $all: [{ $not: { phase: "green" } }, { self: { elapsed: 31 } }],
           },
-        ],
-      ]),
+          require: { type: "FIRE", name: "nested" },
+        },
+        fn: {
+          when: (f: any) => f.self.phase === "red",
+          require: (f: any) => ({
+            type: "FIRE",
+            name: `fn-${f.self.elapsed}`,
+          }),
+        },
+      },
       resolvers: {
         fire: {
           requirement: "FIRE",
@@ -242,7 +261,10 @@ describe("data-form constraint `when` in a composed system", () => {
       },
     } as any);
 
-    return createSystem({ modules: { auth, traffic } } as never) as any;
+    return createSystem({
+      modules: { auth, traffic },
+      predicates: predicates(),
+    } as never) as any;
   }
 
   it("evaluates every form against the module's own facts", async () => {

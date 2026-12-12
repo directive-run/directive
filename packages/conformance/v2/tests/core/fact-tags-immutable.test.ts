@@ -22,6 +22,7 @@ import { meta } from "@directive-run/core/meta";
 import { describe, expect, it } from "vitest";
 
 function taggedModule() {
+  // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
   return createModule("m", {
     schema: {
       facts: { email: t.string().meta({ tags: ["pii"] }) },
@@ -118,6 +119,7 @@ describe("a fact's tags cannot be taken back", () => {
           },
           init: () => {},
         }),
+        meta: meta(),
       }),
     ).toThrow(/tags/);
   });

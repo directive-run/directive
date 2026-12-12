@@ -48,7 +48,11 @@ export interface Ratchet {
 /** project → port → names of the tests that passed. */
 export type Passed = Record<string, Record<string, string[]>>;
 
-/** The passing ported tests of one project's JSON report. */
+/**
+ * The passing ported tests of one project's JSON report. The v2 projects run
+ * v2/tests/x, the codemod's output for the port tests/x under the same test
+ * names (check-expects): its results count as the port's.
+ */
 export function passedIn(
   report: JsonReport,
   conformanceRoot: string,
@@ -56,9 +60,10 @@ export function passedIn(
   const out: Record<string, string[]> = {};
   const prefix = `${conformanceRoot.replace(/\/$/, "")}/`;
   for (const file of report.testResults) {
-    const rel = file.name.startsWith(prefix)
+    const ran = file.name.startsWith(prefix)
       ? file.name.slice(prefix.length)
       : file.name;
+    const rel = ran.startsWith("v2/tests/") ? ran.slice("v2/".length) : ran;
     if (!rel.startsWith("tests/")) {
       continue;
     }

@@ -28,6 +28,7 @@ const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The RFC's probe module: a tagged fact, a constraint and a slow resolver. */
 function account(tags: string[] = ["pii"]) {
+  // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
   return createModule("account", {
     schema: {
       facts: {
@@ -121,6 +122,7 @@ describe("system.trace hands every reader the same array and the live entries (U
 
 /** A tagged fact, a derivation that reads it, and one whose body can throw. */
 function throwing() {
+  // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
   return createModule("account", {
     schema: {
       facts: { email: t.string().meta({ tags: ["pii"] }), seats: t.number() },

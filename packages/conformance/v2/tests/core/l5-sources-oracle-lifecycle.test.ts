@@ -90,7 +90,7 @@ function sourceModule(sources: Record<string, unknown>, id = "m") {
 describe("sources follow attach order", () => {
   it("at stop, with a gated source declared first: attach is ungated first, and each detach is heard before its unsubscribe, in reverse", async () => {
     const order: string[] = [];
-    const source = (name: string, gated: boolean) => ({
+    const source = (name: string, gated: boolean) => sourceFeature({
       ...(gated ? { active: (facts: any) => facts.open } : {}),
       attach: () => {
         order.push(`attach ${name}`);
@@ -106,9 +106,6 @@ describe("sources follow attach order", () => {
         order.push(`detach ${id}`);
       },
     };
-    // TODO(directive-2): sources.g1 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
-    // TODO(directive-2): sources.u2 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
-    // TODO(directive-2): sources.u3 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
     const system = createSystem({
       module: sourceModule({
         g1: source("g1", true),
@@ -136,7 +133,7 @@ describe("sources follow attach order", () => {
 
   it("at evict, with a gated source declared first: onEvict runs in attach order, then the unsubscribes in reverse", async () => {
     const order: string[] = [];
-    const source = (name: string, gated: boolean) => ({
+    const source = (name: string, gated: boolean) => sourceFeature({
       ...(gated ? { active: (facts: any) => facts.open } : {}),
       attach: () => () => {
         order.push(`unsubscribe ${name}`);
@@ -145,9 +142,6 @@ describe("sources follow attach order", () => {
         order.push(`evict ${name}`);
       },
     });
-    // TODO(directive-2): sources.g1 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
-    // TODO(directive-2): sources.u2 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
-    // TODO(directive-2): sources.u3 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
     const system = createSystem({
       module: sourceModule({
         g1: source("g1", true),
@@ -405,15 +399,13 @@ describe("a publish", () => {
 
   it("is attributed to the module that declared its source, when two modules' sources publish the same event", () => {
     const { log, plugin } = recorder();
-    const publishPoke = {
+    const publishPoke = sourceFeature({
       attach: (publish: Publish) => {
         publish("poke");
 
         return () => undefined;
       },
-    };
-    // TODO(directive-2): sources.sourceA is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
-    // TODO(directive-2): sources.sourceB is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
+    });
     const system = createSystem({
       modules: {
         a: sourceModule({ sourceA: publishPoke }, "a"),

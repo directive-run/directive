@@ -35,6 +35,7 @@ function baseModule() {
 }
 
 function laterModule() {
+  // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
   return createModule("later", {
     schema: { facts: { ssn: t.string().meta({ tags: ["pii"] }) } },
     init: (facts) => {

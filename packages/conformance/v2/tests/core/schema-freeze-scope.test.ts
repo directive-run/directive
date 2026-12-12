@@ -48,6 +48,7 @@ describe("the schema freeze covers our own types only", () => {
   });
 
   it("still freezes the types we build, so a tag cannot be removed", () => {
+    // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
     const module = createModule("m", {
       schema: { facts: { email: t.string().meta({ tags: ["pii"] }) } },
       init: (facts) => {

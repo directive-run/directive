@@ -10,6 +10,7 @@
 import { createModule, createSystem, t } from "@directive-run/core";
 import { dynamic } from "@directive-run/core/dynamic";
 import { meta } from "@directive-run/core/meta";
+import { predicates } from "@directive-run/core/predicates";
 import { describe, expect, it, vi } from "vitest";
 
 // biome-ignore lint/suspicious/noExplicitAny: dynamic derivation and fact access is untyped by design
@@ -36,6 +37,7 @@ function sys(mod: Any, plugins: Any[] = []): Any {
   const system = createSystem({
     module: mod,
     plugins,
+    predicates: predicates(),
     meta: meta(),
     dynamic: dynamic(),
   }) as Any;
@@ -340,11 +342,9 @@ describe("registering and replacing derivations at runtime", () => {
     // The L10 RFC's U11: the message, so a missing derive.register (a
     // TypeError) cannot pass for the refusal. 1.35 sends a non-function
     // compute down the data-form path, and its predicate check refuses it.
-    // TODO(directive-2): the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     expect(() => system.derive.register("bad", { compute: null })).toThrow(
       "[Directive] memoizePredicate: predicate must be a plain object or array; got object",
     );
-    // TODO(directive-2): the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     expect(() => system.derive.register("bad2", { compute: 42 })).toThrow(
       "[Directive] memoizePredicate: predicate must be a plain object or array; got number",
     );

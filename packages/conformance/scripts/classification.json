@@ -1132,7 +1132,7 @@
   {
     "file": "src/core/__tests__/l3-system-oracle.test.ts",
     "category": "black-box",
-    "cases": 47,
+    "cases": 48,
     "internals": [],
     "internalsValues": [],
     "typeOnlyNonPublic": [],

@@ -46,6 +46,7 @@ describe("a fact's tags are recorded before the fact is reachable", () => {
 
     let answerDuringAttach: boolean | undefined | "not asked" = "not asked";
 
+    // TODO(directive-2): this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from "@directive-run/core/meta" to every createSystem built from it
     system.registerModule(
       createModule("later", {
         schema: { facts: { ssn: t.string().meta({ tags: ["pii"] }) } },

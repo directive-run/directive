@@ -669,7 +669,8 @@ class Migration {
   private scanDynamicRegister(pa: TsMorph.PropertyAccessExpression): void {
     const name = pa.getName();
     if (name !== "register" && name !== "assign") return;
-    const inner = pa.getExpression();
+    // `(system.derive as any).register(…)` too.
+    const inner = this.strip(pa.getExpression());
     if (
       !tm.Node.isPropertyAccessExpression(inner) ||
       !DYNAMIC_CONTAINERS.includes(inner.getName())
@@ -842,7 +843,47 @@ class Migration {
   }
 
   private scanDefinitions(): void {
-    for (const def of this.defs) this.scanModule(def);
+    for (const def of this.defs) {
+      this.scanModule(def);
+      this.scanTags(def);
+    }
+  }
+
+  /**
+   * F7: a definition that declares tags (`t.string().meta({ tags })`, or a
+   * `meta: { tags }`) has them checked only when the system configures
+   * meta(), and tags drive redaction, so losing the check silently is worse
+   * than meta()'s bytes: add it to each createSystem the module reaches. One
+   * the codemod cannot trace gets a TODO.
+   */
+  private scanTags(def: ObjectLiteralExpression): void {
+    const tagged = def
+      .getDescendantsOfKind(tm.SyntaxKind.ObjectLiteralExpression)
+      .find((o) => {
+        if (!this.findProp(o, "tags")) return false;
+        const parent = o.getParent();
+        if (tm.Node.isPropertyAssignment(parent))
+          return this.propName(parent) === "meta";
+        if (!tm.Node.isCallExpression(parent)) return false;
+        const callee = parent.getExpression();
+        return (
+          tm.Node.isPropertyAccessExpression(callee) &&
+          callee.getName() === "meta" &&
+          parent.getArguments()[0] === o
+        );
+      });
+    if (!tagged) return;
+    const member = "tags";
+    const { found, lost } = this.trace(def);
+    for (const f of found)
+      this.addNeed(f, "meta", "F7", `${member} are declared`);
+    if (!found.size || lost.length) {
+      this.todo(
+        def,
+        "F7",
+        `this module declares tags, which 2.0 checks only when the system configures meta(); add \`meta: meta()\` from "${featureModule("meta")}" to every createSystem built from it`,
+      );
+    }
   }
 
   /**
@@ -893,7 +934,13 @@ class Migration {
         // A spread whose objects are all provable (a const, both branches
         // of a conditional, a same-file helper parameter's literal
         // arguments) is scanned as part of the definition.
-        const parts = this.spreadObjects(p.getExpression());
+        const parts = this.spreadObjects(p.getExpression(), 0, (arg) =>
+          this.todo(
+            arg,
+            "F13",
+            `\`${this.short(arg)}\` reaches a module definition as \`${this.short(p)}\` and cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand`,
+          ),
+        );
         if (parts) {
           for (const part of parts) {
             if (this.scanned.has(part)) continue;
@@ -912,7 +959,7 @@ class Migration {
       const key = this.propName(p);
       if (!key || !MODULE_PARTS.includes(key)) continue;
       if (tm.Node.isMethodDeclaration(p)) continue;
-      const containers = this.containerObjects(p);
+      const containers = this.containerObjects(p, key);
       if (!containers) {
         this.todo(p, this.partRow(key), this.partHint(key, `\`${key}\``));
         continue;
@@ -927,11 +974,22 @@ class Migration {
    * or the literal arguments of a same-file helper parameter (spreadObjects).
    * Undefined when any is not provable.
    */
-  private containerObjects(p: Node): ObjectLiteralExpression[] | undefined {
+  private containerObjects(
+    p: Node,
+    key: string,
+  ): ObjectLiteralExpression[] | undefined {
     const value = this.propValue(p);
     if (!value) return undefined;
     const one = this.resolveObject(value);
-    return one ? [one] : this.spreadObjects(value);
+    return one
+      ? [one]
+      : this.spreadObjects(value, 0, (arg) =>
+          this.todo(
+            arg,
+            this.partRow(key),
+            this.partHint(key, `\`${this.short(arg)}\` (reaching \`${key}\`)`),
+          ),
+        );
   }
 
   /** One part of a definition (`resolvers`, `sources`, …), scanned once. */
@@ -1015,7 +1073,18 @@ class Migration {
       if (!value || this.isFunctionish(value)) continue;
       const obj = this.resolveObject(value);
       // Or every object it can be (both branches of a conditional, …).
-      const objs = obj ? [obj] : this.spreadObjects(value);
+      const objs = obj
+        ? [obj]
+        : this.spreadObjects(value, 0, (arg) =>
+            this.todo(
+              arg,
+              this.partRow(key),
+              this.partHint(
+                key,
+                `\`${this.short(arg)}\` (reaching ${key}.${this.propName(p) ?? "?"})`,
+              ),
+            ),
+          );
       if (objs) out.push(...objs.filter((o) => !out.includes(o)));
       else
         this.todo(
@@ -1038,7 +1107,28 @@ class Migration {
     const value = this.propValue(p);
     if (!value) return "unknown";
     if (this.isFunctionish(value)) return "none";
-    return this.resolveObject(value) ? "data" : "unknown";
+    if (this.resolveObject(value)) return "data";
+    // 1.35 sends any other non-function value down the data path too.
+    return rule.literal && this.isNonFunctionLiteral(value)
+      ? "data"
+      : "unknown";
+  }
+
+  /** `null`, a number, string, boolean or array literal. */
+  private isNonFunctionLiteral(n: Node): boolean {
+    const e = this.strip(n);
+    const k = e.getKind();
+    return (
+      k === tm.SyntaxKind.NullKeyword ||
+      k === tm.SyntaxKind.TrueKeyword ||
+      k === tm.SyntaxKind.FalseKeyword ||
+      tm.Node.isNumericLiteral(e) ||
+      tm.Node.isStringLiteral(e) ||
+      tm.Node.isNoSubstitutionTemplateLiteral(e) ||
+      tm.Node.isArrayLiteralExpression(e) ||
+      (tm.Node.isPrefixUnaryExpression(e) &&
+        tm.Node.isNumericLiteral(e.getOperand()))
+    );
   }
 
   private wrapSources(init: ObjectLiteralExpression): void {
@@ -1058,7 +1148,36 @@ class Migration {
       }
       if (value && this.isFeatureCall(value, feature)) continue;
       if (value && this.isPrewrapped(value)) continue;
-      const helper = value ? this.sourceHelper(value) : undefined;
+      // A `const` holding the def (`sources: { a: def }`): wrapped where it
+      // is declared, once, however many maps use it.
+      const id = value ? this.strip(value) : undefined;
+      const heldInit =
+        id && tm.Node.isIdentifier(id)
+          ? this.declsOf(id)
+              .filter((d) => tm.Node.isVariableDeclaration(d))
+              .map((d) => (d as TsMorph.VariableDeclaration).getInitializer())
+              .find((x) => x !== undefined)
+          : undefined;
+      if (
+        heldInit &&
+        (this.isFeatureCall(heldInit, feature) || this.isPrewrapped(heldInit))
+      )
+        continue;
+      const held =
+        id && tm.Node.isIdentifier(id) ? this.resolveObject(id) : undefined;
+      if (held) {
+        if (this.wrapped.has(held)) continue;
+        const heldFile = held.getSourceFile();
+        const local = this.localName(heldFile, feature);
+        this.wrap(heldFile, held, local);
+        this.hit(
+          held,
+          row,
+          `sources.${name}: ${this.short(value!)} -> ${local}({…}) where it is declared`,
+        );
+        continue;
+      }
+      const helper = value ? this.sourceHelper(value, init) : undefined;
       if (helper) {
         for (const obj of helper.objects) {
           if (this.wrapped.has(obj)) continue;
@@ -1088,10 +1207,12 @@ class Migration {
    * Rule 4 for `sources: { k: helper(…) }`: a helper declared in the same
    * file, not exported, whose every return is an object literal (or already
    * source(…)), and whose every reference is a call that is a `sources:`
-   * entry. Its returned literals are the defs to wrap.
+   * entry or an entry of `container` (the map being wrapped, which a helper
+   * parameter's argument can be). Its returned literals are the defs to wrap.
    */
   private sourceHelper(
     value: Node,
+    container: ObjectLiteralExpression,
   ): { name: string; objects: ObjectLiteralExpression[] } | undefined {
     const e = this.strip(value);
     if (!tm.Node.isCallExpression(e)) return undefined;
@@ -1143,9 +1264,10 @@ class Migration {
         !tm.Node.isPropertyAssignment(entry) ||
         entry.getInitializer() !== call ||
         !tm.Node.isObjectLiteralExpression(map) ||
-        !holder ||
-        !tm.Node.isPropertyAssignment(holder) ||
-        this.propName(holder) !== WRAP_RULES.sources.container
+        (map !== container &&
+          (!holder ||
+            !tm.Node.isPropertyAssignment(holder) ||
+            this.propName(holder) !== WRAP_RULES.sources.container))
       )
         return undefined;
     }
@@ -1186,7 +1308,13 @@ class Migration {
     // gets a TODO rather than passing unchecked.
     for (const sp of def.getProperties()) {
       if (!tm.Node.isSpreadAssignment(sp)) continue;
-      const parts = this.spreadObjects(sp.getExpression());
+      const parts = this.spreadObjects(sp.getExpression(), 0, (arg) =>
+        this.todo(
+          arg,
+          row,
+          `\`${this.short(arg)}\` reaches a resolver definition as \`${this.short(sp)}\` and cannot be checked; if it holds an enabled \`batch\`, wrap it in batch() from "${featureModule(feature)}"`,
+        ),
+      );
       if (parts) {
         for (const part of parts) this.wrapBatch(part, seen);
         continue;
@@ -2049,11 +2177,13 @@ class Migration {
    * The object literals a spread in createSystem options can carry: a
    * `const` object, both branches of a conditional (`...(x ? { a } : {})`),
    * or the literal arguments of a same-file helper parameter. Off values
-   * spread nothing. Undefined when any is not provable.
+   * spread nothing. Undefined when any is not provable; with `onUnknown`
+   * (a definition part), a helper argument that is not is handed to it.
    */
   private spreadObjects(
     value: Node,
     depth = 0,
+    onUnknown?: (arg: Node) => void,
   ): ObjectLiteralExpression[] | undefined {
     if (depth > 3) return undefined;
     const obj = this.resolveObject(value);
@@ -2061,8 +2191,8 @@ class Migration {
     const e = this.strip(value);
     if (this.isOff(e)) return [];
     if (tm.Node.isConditionalExpression(e)) {
-      const a = this.spreadObjects(e.getWhenTrue(), depth + 1);
-      const b = a && this.spreadObjects(e.getWhenFalse(), depth + 1);
+      const a = this.spreadObjects(e.getWhenTrue(), depth + 1, onUnknown);
+      const b = a && this.spreadObjects(e.getWhenFalse(), depth + 1, onUnknown);
       return a && b ? [...a, ...b] : undefined;
     }
     if (
@@ -2071,16 +2201,23 @@ class Migration {
         e.getOperatorToken().getKind(),
       )
     ) {
-      const a = this.spreadObjects(e.getLeft(), depth + 1);
-      const b = a && this.spreadObjects(e.getRight(), depth + 1);
+      const a = this.spreadObjects(e.getLeft(), depth + 1, onUnknown);
+      const b = a && this.spreadObjects(e.getRight(), depth + 1, onUnknown);
       return a && b ? [...a, ...b.filter((o) => !a.includes(o))] : undefined;
     }
     if (!tm.Node.isIdentifier(e)) return undefined;
-    const args = this.helperArguments(e, true);
+    // In a definition (onUnknown given) the parameter may have other uses,
+    // and an argument the codemod cannot follow gets its own TODO at the
+    // call instead of costing the helper's every other call.
+    const args = this.helperArguments(e, true, Boolean(onUnknown));
     if (!args) return undefined;
     const out: ObjectLiteralExpression[] = [];
     for (const arg of args) {
-      const v = this.spreadObjects(arg, depth + 1);
+      const v = this.spreadObjects(arg, depth + 1, onUnknown);
+      if (!v && onUnknown) {
+        onUnknown(arg);
+        continue;
+      }
       if (!v) return undefined;
       for (const o of v) if (!out.includes(o)) out.push(o);
     }
@@ -2089,7 +2226,8 @@ class Migration {
 
   /**
    * `id` is a plain parameter of a function in this file whose only use is
-   * right here (it flows straight into the options), the function is not
+   * right here (it flows straight into the options; with `shared`, one use
+   * of several, for a definition part), the function is not
    * exported and is only ever called directly in its own file: the
    * arguments every call passes for it, plus its default. A call that
    * leaves it out passes `undefined` (off). The parameter's type must not
@@ -2099,6 +2237,7 @@ class Migration {
   private helperArguments(
     id: TsMorph.Identifier,
     spread: boolean,
+    shared = false,
   ): Node[] | undefined {
     const decls = this.declsOf(id);
     if (decls.length !== 1) return undefined;
@@ -2142,7 +2281,11 @@ class Migration {
     // By name, not by symbol: any other use of the name (a shadowing
     // binding included) is treated as an escape, which only costs a TODO.
     const uses = this.valueRefs(fn, nameNode.getText(), nameNode);
-    if (uses.length !== 1 || uses[0] !== id) return undefined;
+    // Shared (a definition part): other uses may read the same arguments,
+    // since what the codemod does to them there (source(), batch()) is
+    // idempotent and keeps every property the 1.x object had.
+    if (shared ? !uses.includes(id) : uses.length !== 1 || uses[0] !== id)
+      return undefined;
     const index = (fn as TsMorph.FunctionDeclaration)
       .getParameters()
       .indexOf(p);

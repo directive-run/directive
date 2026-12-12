@@ -1,6 +1,6 @@
 {
   "$comment": "Derived by `pnpm --filter @directive-run/conformance gen:v2` from the TODO(directive-2) lines the codemod added to each v2/tests file. Never edit by hand; check-expects fails if it differs from a fresh generation, and the census fails if `total` grows past oracle-baseline.json `codemodTodo`.",
-  "total": 798,
+  "total": 808,
   "files": {
     "v2/tests/adapters/l13-gate-worker-pins-oracle.test.ts": {
       "count": 1,
@@ -28,11 +28,9 @@
       ]
     },
     "v2/tests/core/blackbox-derivations.test.ts": {
-      "count": 5,
+      "count": 3,
       "reasons": [
         "`derive` is not an object literal the codemod can read; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
       ]
@@ -139,9 +137,10 @@
       ]
     },
     "v2/tests/core/blackbox-tracking.test.ts": {
-      "count": 3,
+      "count": 4,
       "reasons": [
         "added meta() because meta is used in tests/core/blackbox-tracking.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
         "meta needs meta() on the system it runs on; add `meta: meta()` from \"@directive-run/core/meta\" to that createSystem",
         "meta needs meta() on the system it runs on; add `meta: meta()` from \"@directive-run/core/meta\" to that createSystem"
       ]
@@ -173,6 +172,18 @@
         "the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
       ]
     },
+    "v2/tests/core/fact-tags-immutable.test.ts": {
+      "count": 1,
+      "reasons": [
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it"
+      ]
+    },
+    "v2/tests/core/fact-tags-recorded.test.ts": {
+      "count": 1,
+      "reasons": [
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it"
+      ]
+    },
     "v2/tests/core/l0-own-keys-pins-oracle.test.ts": {
       "count": 1,
       "reasons": [
@@ -180,22 +191,9 @@
       ]
     },
     "v2/tests/core/l1-derivations-effects.test.ts": {
-      "count": 2,
-      "reasons": [
-        "the definition passed to createModule (`config as never`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
-        "cannot tell whether `compute` is a function or data; if it is data (derivation data `compute`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
-      ]
-    },
-    "v2/tests/core/l1-derivations-gate.test.ts": {
       "count": 1,
       "reasons": [
-        "`derive` is not an object literal the codemod can read; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
-      ]
-    },
-    "v2/tests/core/l1-derivations.test.ts": {
-      "count": 1,
-      "reasons": [
-        "`derive` is not an object literal the codemod can read; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
+        "the definition passed to createModule (`config as never`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand"
       ]
     },
     "v2/tests/core/l1-effects.test.ts": {
@@ -218,24 +216,21 @@
       ]
     },
     "v2/tests/core/l10-batch-resolvers-dynamic-oracle.test.ts": {
-      "count": 10,
+      "count": 5,
       "reasons": [
-        "resolver `fetch`'s `batch` is not an object literal; wrap it in batch() from \"@directive-run/core/batch\" when batching is enabled",
-        "resolver `batch` is not an object literal; wrap it in batch() from \"@directive-run/core/batch\" when batching is enabled",
         "resolvers.unregister needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "resolvers.unregister needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
-        "resolver `batch` is not an object literal; wrap it in batch() from \"@directive-run/core/batch\" when batching is enabled",
         "resolvers.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "resolvers.unregister needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
-        "resolver `batch` is not an object literal; wrap it in batch() from \"@directive-run/core/batch\" when batching is enabled",
-        "resolver `batch` is not an object literal; wrap it in batch() from \"@directive-run/core/batch\" when batching is enabled",
         "added dynamic() because resolvers.unregister is used in tests/core/l10-batch-resolvers-dynamic-oracle.test.ts (and 3 more) and could not be traced to one system; remove if this system never uses it"
       ]
     },
     "v2/tests/core/l10-dynamic-gate-debt-oracle.test.ts": {
-      "count": 4,
+      "count": 6,
       "reasons": [
-        "`...parts` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
+        "`parts(\":x\")` reaches a module definition as `...parts` and cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
+        "`parts(\"x\")` reaches a module definition as `...parts` and cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
+        "`events` is not an object literal the codemod can read; if it uses event `{ patch }`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)",
         "cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)",
         "dynamic member access on a system; if it reads inspect, observe, meta, history, trace, the dynamic members or distributable, add that feature to createSystem"
@@ -464,7 +459,7 @@
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
-        "`constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
+        "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
         "events.go is not an object literal the codemod can read; if it uses event `{ patch }`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
@@ -495,19 +490,6 @@
         "`...extra` in createSystem options cannot be checked; if it carries history, trace or zeroConfig, 2.0 takes history() / trace() feature values",
         "zeroConfig no longer turns on history in development; add `history: history()` from \"@directive-run/core/history\" if you relied on it",
         "zeroConfig no longer turns on history in development; add `history: history()` from \"@directive-run/core/history\" if you relied on it"
-      ]
-    },
-    "v2/tests/core/l5-sources-oracle-lifecycle.test.ts": {
-      "count": 8,
-      "reasons": [
-        "sources.g1 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
-        "sources.u2 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
-        "sources.u3 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
-        "sources.g1 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
-        "sources.u2 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
-        "sources.u3 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
-        "sources.sourceA is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
-        "sources.sourceB is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)"
       ]
     },
     "v2/tests/core/l7-batch-gate-debt-oracle.test.ts": {
@@ -610,11 +592,12 @@
       ]
     },
     "v2/tests/core/l9-meta-trace-gate-debt-oracle.test.ts": {
-      "count": 48,
+      "count": 49,
       "reasons": [
         "constraints.cNoMeta is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "resolvers.rNoMeta is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from \"@directive-run/core/batch\"",
         "effects.eNoMeta is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
         "event `{ patch }` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "added predicates() because event `{ patch }` is used in tests/core/l9-meta-trace-gate-debt-oracle.test.ts and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/l9-meta-trace-gate-debt-oracle.test.ts (and 21 more) and could not be traced to one system; remove if this system never uses it",
@@ -669,8 +652,10 @@
       ]
     },
     "v2/tests/core/l9-trace-pins-oracle.test.ts": {
-      "count": 5,
+      "count": 7,
       "reasons": [
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
         "added inspect() because inspect is used in tests/core/l9-trace-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added inspect() because inspect is used in tests/core/l9-trace-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added inspect() because inspect is used in tests/core/l9-trace-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
@@ -678,9 +663,16 @@
         "inspect needs inspect() on the system it runs on; add `inspect: inspect()` from \"@directive-run/core/inspect\" to that createSystem"
       ]
     },
-    "v2/tests/core/meta-query-timing.test.ts": {
-      "count": 3,
+    "v2/tests/core/meta-query-does-not-watch.test.ts": {
+      "count": 1,
       "reasons": [
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it"
+      ]
+    },
+    "v2/tests/core/meta-query-timing.test.ts": {
+      "count": 4,
+      "reasons": [
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
         "meta needs meta() on the system it runs on; add `meta: meta()` from \"@directive-run/core/meta\" to that createSystem",
         "added meta() because meta is used in tests/core/meta-query-timing.test.ts and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/meta-query-timing.test.ts and could not be traced to one system; remove if this system never uses it"
@@ -695,7 +687,7 @@
       ]
     },
     "v2/tests/core/mutants-derivations.test.ts": {
-      "count": 81,
+      "count": 85,
       "reasons": [
         "the system passed in as `system` uses meta; every createSystem whose system reaches here needs `meta: meta()` from \"@directive-run/core/meta\"",
         "the system passed in as `system` uses derive.register; every createSystem whose system reaches here needs `dynamic: dynamic()` from \"@directive-run/core/dynamic\"",
@@ -713,6 +705,7 @@
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
@@ -721,14 +714,17 @@
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
@@ -796,6 +792,12 @@
       "count": 1,
       "reasons": [
         "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
+      ]
+    },
+    "v2/tests/core/schema-freeze-scope.test.ts": {
+      "count": 1,
+      "reasons": [
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it"
       ]
     },
     "v2/tests/core/system.test.ts": {
@@ -868,8 +870,9 @@
       ]
     },
     "v2/tests/plugins/audit-ledger-latch.test.ts": {
-      "count": 9,
+      "count": 10,
       "reasons": [
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger-latch.test.ts); add `inspect: inspect()` from \"@directive-run/core/inspect\" to every system built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger-latch.test.ts); add `observe: observe()` from \"@directive-run/core/observe\" to every system built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger-latch.test.ts); add `meta: meta()` from \"@directive-run/core/meta\" to every system built from it",
@@ -949,7 +952,7 @@
       ]
     },
     "v2/tests/plugins/audit-ledger.test.ts": {
-      "count": 166,
+      "count": 168,
       "reasons": [
         "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "createAuditLedger() needs inspect() on the system it runs on; add `inspect: inspect()` from \"@directive-run/core/inspect\" to that createSystem",
@@ -991,6 +994,7 @@
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `observe: observe()` from \"@directive-run/core/observe\" to every system built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `meta: meta()` from \"@directive-run/core/meta\" to every system built from it",
         "added predicates() because constraint data `when` is used in tests/plugins/audit-ledger.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `inspect: inspect()` from \"@directive-run/core/inspect\" to every system built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `observe: observe()` from \"@directive-run/core/observe\" to every system built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `meta: meta()` from \"@directive-run/core/meta\" to every system built from it",
@@ -999,6 +1003,7 @@
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `observe: observe()` from \"@directive-run/core/observe\" to every system built from it",
         "added predicates() because constraint data `when` is used in tests/plugins/audit-ledger.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because createAuditLedger() is used in tests/plugins/audit-ledger.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "this module declares tags, which 2.0 checks only when the system configures meta(); add `meta: meta()` from \"@directive-run/core/meta\" to every createSystem built from it",
         "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `inspect: inspect()` from \"@directive-run/core/inspect\" to every system built from it",
         "createAuditLedger() also reaches code the codemod cannot trace (in tests/plugins/audit-ledger.test.ts); add `observe: observe()` from \"@directive-run/core/observe\" to every system built from it",
@@ -1158,6 +1163,21 @@
         "createAuditLedger() needs inspect() on the system it runs on; add `inspect: inspect()` from \"@directive-run/core/inspect\" to that createSystem",
         "createAuditLedger() needs observe() on the system it runs on; add `observe: observe()` from \"@directive-run/core/observe\" to that createSystem",
         "createAuditLedger() needs meta() on the system it runs on; add `meta: meta()` from \"@directive-run/core/meta\" to that createSystem"
+      ]
+    },
+    "v2/tests/utils/l13-testing-pins-oracle.test.ts": {
+      "count": 10,
+      "reasons": [
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
+        "assertDynamic() needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
+        "assertNotDynamic() needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
+        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it"
       ]
     }
   }

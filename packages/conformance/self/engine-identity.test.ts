@@ -23,9 +23,7 @@ import { checkV1Pin } from "../lib/v1-pin.js";
 import {
   V2_SHIM_USERS,
   V2_WRAPPED,
-  loadV2Features,
   unwrapV2Features,
-  v2TargetFromEnv,
 } from "../lib/v2-features.js";
 
 const build = process.env.DIRECTIVE_BUILD as "development" | "production";
@@ -170,19 +168,12 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
   }
 
   // Temporary (RFC Q7): delete with lib/v2-features.ts before the beta tag.
-  it("wraps only on v2, only through the RFC Q7 shim", async () => {
-    const features =
-      which === "v2" ? await loadV2Features(v2TargetFromEnv()) : [];
+  it("never wraps: every engine project imports the engine itself", async () => {
     for (const w of V2_WRAPPED) {
-      const file = files.get(w.specifier) as string;
       const mod = (await import(/* @vite-ignore */ w.specifier)) as Module;
-      const wrapped = unwrapV2Features(mod[w.name]) !== undefined;
-      // On v2, wrapped exactly when the engine provides a feature (and has
-      // built the entry): a pass-through before the feature seam, never a
-      // silent no-op after it. Never on v1 or local.
-      expect(wrapped, w.specifier).toBe(
-        which === "v2" && !file.endsWith("/unbuilt.ts") && features.length > 0,
-      );
+      // The v2 projects run v2/tests, the codemod's output, straight on
+      // core-next (option A): a feature a test uses is one it configures.
+      expect(unwrapV2Features(mod[w.name]), w.specifier).toBeUndefined();
     }
     // Only the listed files import the shim, and only its alias module
     // imports core-next's root under the shim's alias.

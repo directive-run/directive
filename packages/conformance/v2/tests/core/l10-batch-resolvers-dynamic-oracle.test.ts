@@ -24,30 +24,6 @@ afterEach(() => {
 
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-/**
- * A resolver's `batch:` for `config`, made the same way on both engines: read
- * back from a module createModule builds. 1.35 keeps the config as given;
- * 2.0 takes batch() from "@directive-run/core/batch" instead (RFC B5 row F12),
- * which its temporary test bridge (RFC Q7) puts on a module's enabled
- * `batch:`. A resolver registered on its own (system.resolvers.register)
- * passes through no module, so it takes its value from one.
- */
-function batchValue(config: { enabled: true; windowMs: number }): unknown {
-  // TODO(directive-2): resolver `fetch`'s `batch` is not an object literal; wrap it in batch() from "@directive-run/core/batch" when batching is enabled
-  const mod = createModule("batch-value", {
-    schema: {
-      facts: {},
-      derivations: {},
-      events: {},
-      requirements: { FETCH: { id: t.string() } },
-    },
-    resolvers: {
-      fetch: { requirement: "FETCH", batch: config, resolveBatch() {} },
-    },
-  } as never) as unknown as { resolvers: { fetch: { batch: unknown } } };
-
-  return mod.resolvers.fetch.batch;
-}
 const sorted = (xs: string[]) => [...xs].sort();
 
 function gate() {
@@ -128,11 +104,10 @@ describe("unregistering a batched resolver", () => {
       dynamic: dynamic(),
     } as never) as any;
     system.start();
-    // TODO(directive-2): resolver `batch` is not an object literal; wrap it in batch() from "@directive-run/core/batch" when batching is enabled
     system.resolvers.register("fetch", {
       requirement: "FETCH",
       key: (req: { id: string }) => req.id,
-      batch: batchValue({ enabled: true, windowMs: 100 }),
+      batch: batch({ enabled: true, windowMs: 100 }),
       resolveBatch,
     });
 
@@ -165,12 +140,11 @@ describe("unregistering a batched resolver", () => {
     system.resolvers.unregister("fetch");
 
     const second = batchHandler();
-    // TODO(directive-2): resolver `batch` is not an object literal; wrap it in batch() from "@directive-run/core/batch" when batching is enabled
     // TODO(directive-2): resolvers.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from "@directive-run/core/dynamic" to that createSystem
     system.resolvers.register("fetch", {
       requirement: "FETCH",
       key: (req: { id: string }) => req.id,
-      batch: batchValue({ enabled: true, windowMs: 100 }),
+      batch: batch({ enabled: true, windowMs: 100 }),
       resolveBatch: second.fn,
     });
     system.facts.want = [];
@@ -230,16 +204,14 @@ describe("unregistering a batched resolver", () => {
     } as never) as any;
     system.start();
     const kept = batchHandler();
-    // TODO(directive-2): resolver `batch` is not an object literal; wrap it in batch() from "@directive-run/core/batch" when batching is enabled
     system.resolvers.register("one", {
       requirement: "ONE",
-      batch: batchValue({ enabled: true, windowMs: 100 }),
+      batch: batch({ enabled: true, windowMs: 100 }),
       resolveBatch: kept.fn,
     });
-    // TODO(directive-2): resolver `batch` is not an object literal; wrap it in batch() from "@directive-run/core/batch" when batching is enabled
     system.resolvers.register("two", {
       requirement: "TWO",
-      batch: batchValue({ enabled: true, windowMs: 100 }),
+      batch: batch({ enabled: true, windowMs: 100 }),
       resolveBatch: async () => {},
     });
     system.facts.go = true;
