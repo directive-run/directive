@@ -15,6 +15,7 @@ const {
   t,
   validatePredicateAgainstSchema,
 } = await import("@directive-run/core");
+const { predicates } = await import("@directive-run/core/predicates");
 
 // The production halves of the L11 RFC's probe pins (l11-predicate-pins-
 // oracle): U1, U3, U4 and U8 give the same answers with no warning, and U12
@@ -51,8 +52,6 @@ function probe(
   effects: Record<string, unknown> = {},
 ) {
   const state = { hits: 0, errors: [] as string[] };
-  // TODO(directive-2): `constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
-  // TODO(directive-2): `effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const mod = createModule("m", {
     schema: {
       facts: { n: t.number(), phase: t.string(), s: t.string() },
@@ -77,6 +76,7 @@ function probe(
       },
     },
   } as never);
+  // TODO(directive-2): added predicates() because constraint data `when` is used in tests/core/l11-predicate-pins-oracle-production.test.ts (and 3 more) and could not be traced to one system; remove if this system never uses it
   const system = createSystem({
     module: mod,
     plugins: [
@@ -86,6 +86,7 @@ function probe(
           state.errors.push(String(error?.message ?? error)),
       },
     ],
+    predicates: predicates(),
   } as never) as any;
   return { system, state };
 }
@@ -98,6 +99,7 @@ describe("L11 probe pins (production)", () => {
   // l11a-predicates "(bp) a global regex fires inside a system; a direct
   // call alternates".
   it("U1: a global regex in a constraint's $matches logs nothing in production; called directly it alternates (row (bp))", async () => {
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = probe({
       c: { when: { s: { $matches: /a/g } }, require: { type: "GO" } },
     });
@@ -119,6 +121,8 @@ describe("L11 probe pins (production)", () => {
 
   it("U3: a data form that names a derivation never matches, silently", async () => {
     const ran: number[] = [];
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system, state } = probe(
       { c: { when: { dbl: { $gte: 4 } }, require: { type: "GO" } } },
       {
@@ -142,6 +146,7 @@ describe("L11 probe pins (production)", () => {
   });
 
   it("U4: an unknown operator never matches, and production is silent", async () => {
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system, state } = probe({
       c: { when: { n: { $gtee: 1 } }, require: { type: "GO" } },
     });

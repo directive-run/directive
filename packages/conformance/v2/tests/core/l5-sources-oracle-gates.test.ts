@@ -2,6 +2,7 @@
 // Do not edit by hand: change the original and re-run the port.
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { source } from "@directive-run/core/source";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Black-box rewrites of the gated, keyed, linger and coalesce cases in
@@ -54,7 +55,6 @@ const kinds = (log: unknown[][], kind: string) =>
  * `other` (an unrelated number). Events: `tick` records its payload.
  */
 function gatedModule(sources: Record<string, unknown>, seen: unknown[] = []) {
-  // TODO(directive-2): `sources` in sources is not an object literal the codemod can read; wrap each def in source() from "@directive-run/core/source" (defs from @directive-run/sources or @directive-run/query are already wrapped)
   return createModule("m", {
     schema: {
       facts: {
@@ -95,14 +95,14 @@ describe("an active gate", () => {
     const unsubscribe = vi.fn();
     const system = createSystem({
       module: gatedModule({
-        s: {
+        s: source({
           active: (facts: any) => facts.on === true,
           attach: (publish: Publish) => {
             attach(publish);
 
             return unsubscribe;
           },
-        },
+        }),
       }),
     } as any);
     system.start();
@@ -125,10 +125,10 @@ describe("an active gate", () => {
     const attach = vi.fn(() => () => undefined);
     const system = createSystem({
       module: gatedModule({
-        s: {
+        s: source({
           active: (facts: any) => (facts.n === 2 ? true : facts.n),
           attach,
-        },
+        }),
       }),
     } as any);
     system.start();
@@ -144,7 +144,7 @@ describe("an active gate", () => {
       const order: string[] = [];
       const system = createSystem({
         module: gatedModule({
-          s: {
+          s: source({
             ...gate,
             attach: () => {
               order.push("attach");
@@ -153,7 +153,7 @@ describe("an active gate", () => {
                 order.push("detach");
               };
             },
-          },
+          }),
         }),
       } as any);
       system.start();
@@ -180,14 +180,14 @@ describe("an active gate", () => {
     const system = createSystem({
       module: gatedModule(
         {
-          s: {
+          s: source({
             active: (facts: any) => facts.on === true,
             attach: (publish: Publish) => {
               handles.s = publish;
 
               return () => undefined;
             },
-          },
+          }),
         },
         seen,
       ),
@@ -215,7 +215,7 @@ describe("an ungated source", () => {
         unsubscribe,
     );
     const system = createSystem({
-      module: gatedModule({ s: { attach } }),
+      module: gatedModule({ s: source({ attach }) }),
     } as any);
     system.start();
     expect(attach).toHaveBeenCalledTimes(1);
@@ -234,7 +234,7 @@ describe("a key gate", () => {
     const order: string[] = [];
     const system = createSystem({
       module: gatedModule({
-        s: {
+        s: source({
           key: (facts: any) => (facts.id ? `game:${facts.id}` : null),
           attach: (_publish: Publish, _reportError: unknown, ctx: any) => {
             order.push(`attach ${ctx?.key}`);
@@ -243,7 +243,7 @@ describe("a key gate", () => {
               order.push(`detach ${ctx?.key}`);
             };
           },
-        },
+        }),
       }),
     } as any);
     system.start();
@@ -264,7 +264,7 @@ describe("a key gate", () => {
     const system = createSystem({
       module: gatedModule(
         {
-          s: {
+          s: source({
             coalesce: "lastWriteWins",
             key: (facts: any) => facts.id,
             attach: (publish: Publish, _reportError: unknown, ctx: any) => {
@@ -275,7 +275,7 @@ describe("a key gate", () => {
 
               return () => undefined;
             },
-          },
+          }),
         },
         seen,
       ),
@@ -304,7 +304,7 @@ describe("a key gate", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: gatedModule({
-        s: {
+        s: source({
           key: (facts: any) => {
             if (facts.on) {
               throw new Error("gate boom");
@@ -313,7 +313,7 @@ describe("a key gate", () => {
             return "k";
           },
           attach: () => unsubscribe,
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -333,7 +333,7 @@ describe("a key gate", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: gatedModule({
-        s: { key: (facts: any) => (facts.on ? 42 : null), attach },
+        s: source({ key: (facts: any) => (facts.on ? 42 : null), attach }),
       }),
       plugins: [plugin],
     } as any);
@@ -350,7 +350,7 @@ describe("gateLingerMs", () => {
     const events: string[] = [];
     const system = createSystem({
       module: gatedModule({
-        s: {
+        s: source({
           ...gate,
           gateLingerMs: 100,
           attach: (_publish: Publish, _reportError: unknown, ctx: any) => {
@@ -360,7 +360,7 @@ describe("gateLingerMs", () => {
               events.push(`detach ${ctx?.key}`);
             };
           },
-        },
+        }),
       }),
     } as any);
     system.start();
@@ -438,14 +438,14 @@ describe("coalesce", () => {
     const system = createSystem({
       module: gatedModule(
         {
-          s: {
+          s: source({
             ...(coalesce ? { coalesce } : {}),
             attach: (publish: Publish) => {
               handles.s = publish;
 
               return () => undefined;
             },
-          },
+          }),
         },
         seen,
       ),

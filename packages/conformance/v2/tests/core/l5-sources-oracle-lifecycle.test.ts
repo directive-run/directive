@@ -2,6 +2,7 @@
 // Do not edit by hand: change the original and re-run the port.
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { source as sourceFeature } from "@directive-run/core/source";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Black-box rewrites of the `createSourcesManager` cases in
@@ -63,7 +64,6 @@ const errorTexts = (spy: { mock: { calls: unknown[][] } }) =>
 
 /** Module `m`: `poke` counts into `hits`, `seed` writes `seeded`. */
 function sourceModule(sources: Record<string, unknown>, id = "m") {
-  // TODO(directive-2): `sources` in sources is not an object literal the codemod can read; wrap each def in source() from "@directive-run/core/source" (defs from @directive-run/sources or @directive-run/query are already wrapped)
   return createModule(id, {
     schema: {
       facts: { hits: t.number(), seeded: t.number(), open: t.boolean() },
@@ -106,6 +106,9 @@ describe("sources follow attach order", () => {
         order.push(`detach ${id}`);
       },
     };
+    // TODO(directive-2): sources.g1 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
+    // TODO(directive-2): sources.u2 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
+    // TODO(directive-2): sources.u3 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
     const system = createSystem({
       module: sourceModule({
         g1: source("g1", true),
@@ -142,6 +145,9 @@ describe("sources follow attach order", () => {
         order.push(`evict ${name}`);
       },
     });
+    // TODO(directive-2): sources.g1 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
+    // TODO(directive-2): sources.u2 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
+    // TODO(directive-2): sources.u3 is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
     const system = createSystem({
       module: sourceModule({
         g1: source("g1", true),
@@ -170,7 +176,7 @@ describe("an attach that does not return an unsubscribe function", () => {
       errorSpy.mockClear();
       const { log, plugin } = recorder();
       const system = createSystem({
-        module: sourceModule({ forgot: { attach: () => value } }),
+        module: sourceModule({ forgot: sourceFeature({ attach: () => value }) }),
         plugins: [plugin],
       } as any);
       system.start();
@@ -199,7 +205,7 @@ describe("an attach that does not return an unsubscribe function", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { log, plugin } = recorder();
     const system = createSystem({
-      module: sourceModule({ forgot: { attach: () => undefined } }, "the-mod"),
+      module: sourceModule({ forgot: sourceFeature({ attach: () => undefined }) }, "the-mod"),
       plugins: [plugin],
     } as any);
     system.start();
@@ -217,7 +223,7 @@ describe("an attach that does not return an unsubscribe function", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: sourceModule({
-        eager: { attach: async () => () => undefined },
+        eager: sourceFeature({ attach: async () => () => undefined }),
       }),
       plugins: [plugin],
     } as any);
@@ -241,13 +247,13 @@ describe("an attach that does not return an unsubscribe function", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: sourceModule({
-        s: {
+        s: sourceFeature({
           attach: (publish: Publish) => {
             handles.s = publish;
 
             return Promise.resolve(() => undefined);
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -269,13 +275,13 @@ describe("a source's unsubscribe at stop", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: sourceModule({
-        first: { attach: () => () => unsubscribed.push("first") },
-        bad: {
+        first: sourceFeature({ attach: () => () => unsubscribed.push("first") }),
+        bad: sourceFeature({
           attach: () => () => {
             throw new Error("teardown failed");
           },
-        },
-        last: { attach: () => () => unsubscribed.push("last") },
+        }),
+        last: sourceFeature({ attach: () => () => unsubscribed.push("last") }),
       }),
       plugins: [plugin],
     } as any);
@@ -292,11 +298,11 @@ describe("a source's unsubscribe at stop", () => {
     let unsubscribed = 0;
     const system = createSystem({
       module: sourceModule({
-        s: {
+        s: sourceFeature({
           attach: () => () => {
             unsubscribed += 1;
           },
-        },
+        }),
       }),
     } as any);
     system.start();
@@ -311,7 +317,7 @@ describe("a source's unsubscribe at stop", () => {
     let unsubscribed = 0;
     const system = createSystem({
       module: sourceModule({
-        idle: {
+        idle: sourceFeature({
           attach: () => {
             attached += 1;
 
@@ -319,7 +325,7 @@ describe("a source's unsubscribe at stop", () => {
               unsubscribed += 1;
             };
           },
-        },
+        }),
       }),
     } as any);
     system.stop();
@@ -337,7 +343,7 @@ describe("stop then start", () => {
     let unsubscribed = 0;
     const system = createSystem({
       module: sourceModule({
-        cycler: {
+        cycler: sourceFeature({
           attach: (publish: Publish) => {
             attached += 1;
             handles.cycler = publish;
@@ -346,7 +352,7 @@ describe("stop then start", () => {
               unsubscribed += 1;
             };
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -371,20 +377,20 @@ describe("a publish", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: sourceModule({
-        sourceA: {
+        sourceA: sourceFeature({
           attach: (publish: Publish) => {
             publish("poke");
 
             return () => undefined;
           },
-        },
-        sourceB: {
+        }),
+        sourceB: sourceFeature({
           attach: (publish: Publish) => {
             publish("poke");
 
             return () => undefined;
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -406,6 +412,8 @@ describe("a publish", () => {
         return () => undefined;
       },
     };
+    // TODO(directive-2): sources.sourceA is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
+    // TODO(directive-2): sources.sourceB is not an object literal; wrap it in source() from "@directive-run/core/source" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)
     const system = createSystem({
       modules: {
         a: sourceModule({ sourceA: publishPoke }, "a"),
@@ -427,14 +435,14 @@ describe("a publish", () => {
     for (const gate of [{}, { active: (facts: any) => facts.open }]) {
       const system = createSystem({
         module: sourceModule({
-          seeder: {
+          seeder: sourceFeature({
             ...gate,
             attach: (publish: Publish) => {
               publish("seed", { n: 7 });
 
               return () => undefined;
             },
-          },
+          }),
         }),
       } as any);
       system.start();
@@ -451,13 +459,13 @@ describe("reportError", () => {
     let reportError: ((error: Error) => void) | undefined;
     const system = createSystem({
       module: sourceModule({
-        ws: {
+        ws: sourceFeature({
           attach: (_publish: Publish, report: (error: Error) => void) => {
             reportError = report;
 
             return () => undefined;
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -483,11 +491,11 @@ describe("a source error's message", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: sourceModule({
-        leaky: {
+        leaky: sourceFeature({
           attach: () => {
             throw new Error(huge);
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);

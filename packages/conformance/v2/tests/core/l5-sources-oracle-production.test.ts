@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("#is-development", () => ({ default: false }));
 
 const { createModule, createSystem, t } = await import("@directive-run/core");
+const { source } = await import("@directive-run/core/source");
 
 // A namespaced source in production: a publish naming another module's event
 // is dropped the same way, and nothing is logged. Public API only.
@@ -22,7 +23,6 @@ describe("a namespaced source in production", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const drops: string[][] = [];
     let feed: Publish | undefined;
-    // TODO(directive-2): `sources` in sources is not an object literal the codemod can read; wrap each def in source() from "@directive-run/core/source" (defs from @directive-run/sources or @directive-run/query are already wrapped)
     const pokeModule = (id: string, sources: Record<string, unknown>) =>
       createModule(id, {
         schema: {
@@ -43,13 +43,13 @@ describe("a namespaced source in production", () => {
     const system: any = createSystem({
       modules: {
         loop: pokeModule("loop", {
-          feed: {
+          feed: source({
             attach: (publish: Publish) => {
               feed = publish;
 
               return () => undefined;
             },
-          },
+          }),
         }),
         other: pokeModule("other", {}),
       },

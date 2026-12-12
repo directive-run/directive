@@ -21,7 +21,6 @@ const schema = {
 function build(effects: Record<string, unknown>) {
   const errors: Array<[string, unknown]> = [];
   const blocked: Array<[string, string]> = [];
-  // TODO(directive-2): `effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const mod = createModule("m", {
     schema,
     init: (facts: any) => {

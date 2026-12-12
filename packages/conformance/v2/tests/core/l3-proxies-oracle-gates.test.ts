@@ -401,6 +401,7 @@ describe("a view of a composed system refuses a symbol-keyed write", () => {
 
 describe("batch resolvers in a composed system", () => {
   function build(resolver: Record<string, unknown>) {
+    // TODO(directive-2): `...resolver` in a resolver definition cannot be checked; if it holds an enabled `batch`, wrap it in batch() from "@directive-run/core/batch"
     const m = createModule("m", {
       schema: {
         facts: { want: t.array<string>(), done: t.array<string>() },

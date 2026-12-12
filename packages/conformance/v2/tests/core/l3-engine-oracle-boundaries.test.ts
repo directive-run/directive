@@ -277,7 +277,6 @@ describe("a resolver's error strategy and its module hook", () => {
     thrown?: unknown;
   }) {
     let calls = 0;
-    // TODO(directive-2): `...(options.hooks ? { hooks: options....` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
     const mod = createModule("flaky", {
       schema: {
         facts: { go: t.boolean(), done: t.boolean() },

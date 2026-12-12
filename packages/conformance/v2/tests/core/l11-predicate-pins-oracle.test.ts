@@ -79,7 +79,6 @@ function probe(
     errors: [] as string[],
     evaluations: [] as Evaluation[],
   };
-  // TODO(directive-2): `constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   // TODO(directive-2): `effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const mod = createModule("m", {
     schema: {
@@ -120,7 +119,7 @@ function probe(
             ) => state.evaluations.push({ id, active, whenExplain }),
           },
         ];
-  // TODO(directive-2): added predicates() because constraint data `when` in constraints.register() is used in tests/core/l11-predicate-pins-oracle.test.ts (and 6 more) and could not be traced to one system; remove if this system never uses it
+  // TODO(directive-2): added predicates() because constraint data `when` is used in tests/core/l11-predicate-pins-oracle.test.ts (and 13 more) and could not be traced to one system; remove if this system never uses it
   // TODO(directive-2): added inspect() because inspect is used in tests/core/l11-predicate-pins-oracle.test.ts (and 3 more) and could not be traced to one system; remove if this system never uses it
   // TODO(directive-2): added dynamic() because constraints.register is used in tests/core/l11-predicate-pins-oracle.test.ts (and 10 more) and could not be traced to one system; remove if this system never uses it
   const system = createSystem({
@@ -156,6 +155,7 @@ describe("L11 probe pins (development)", () => {
   // a system; a direct call alternates".
   it("U1: a global or sticky regex in a constraint's $matches: the system runs and inspect() keeps the caller's regex (row (bp))", async () => {
     const global = /a/g;
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = probe({
       global: { when: { s: { $matches: global } }, require: { type: "GO" } },
       sticky: { when: { s: { $matches: /a/y } }, require: { type: "GO" } },
@@ -216,6 +216,7 @@ describe("L11 probe pins (development)", () => {
   // development".
   it("U3: a data-form when or on that names a derivation reads undefined and never matches (row (br))", async () => {
     const ran: number[] = [];
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system, state } = probe(
       { c: { when: { dbl: { $gte: 4 } }, require: { type: "GO" } } },
       {
@@ -241,6 +242,7 @@ describe("L11 probe pins (development)", () => {
 
   it("U4: an unknown operator never matches and warns on every evaluation in development; validatePredicate and isPredicate accept it", async () => {
     const spec = { n: { $gtee: 1 } };
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system, state } = probe(
       { c: { when: spec, require: { type: "GO" } } },
       { plugin: false },
@@ -266,6 +268,7 @@ describe("L11 probe pins (development)", () => {
 
   it("U5: registration deep-freezes the caller's spec, and inspect()'s whenSpec is that same object", () => {
     const spec = { phase: { $in: ["red", "green"] }, n: { $gte: 0 } };
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = probe({ c: { when: spec, require: { type: "GO" } } });
 
     expect(Object.isFrozen(spec)).toBe(true);
@@ -298,6 +301,7 @@ describe("L11 probe pins (development)", () => {
     );
     expect(count("predicate depth limit (64) exceeded")).toBeGreaterThan(0);
 
+    // TODO(directive-2): cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     const { system, state } = probe({
       c: { when: deep, require: { type: "GO" } },
     });
@@ -308,6 +312,7 @@ describe("L11 probe pins (development)", () => {
   });
 
   it("U9: a data-form when with deps and async still fires, with the two development warnings", async () => {
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system, state } = probe({
       c: {
         when: { n: { $eq: 1 } },
@@ -355,6 +360,7 @@ describe("L11 probe pins (development)", () => {
   it("U17: with a plugin installed a data form is evaluated a second time per pass, so the unknown-operator warning prints twice; with none, once", async () => {
     const run = async (plugin: boolean, spec: object, needle: string) => {
       vi.mocked(console.warn).mockClear();
+      // TODO(directive-2): cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from "@directive-run/core/predicates"
       const { system } = probe(
         { c: { when: spec, require: { type: "GO" } } },
         { plugin },
@@ -388,6 +394,7 @@ describe("L11 probe pins (development)", () => {
   });
 
   it("U17: the tracked evaluation short-circuits, so only what it read is a dependency; whenExplain visits every clause", async () => {
+    // TODO(directive-2): constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system, state } = probe({
       c: {
         when: { $all: [{ n: { $gte: 1 } }, { phase: "green" }] },

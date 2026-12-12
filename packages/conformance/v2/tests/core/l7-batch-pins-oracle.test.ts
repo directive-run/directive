@@ -2,6 +2,7 @@
 // Do not edit by hand: change the original and re-run the port.
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { batch } from "@directive-run/core/batch";
 import { inspect } from "@directive-run/core/inspect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -116,7 +117,7 @@ const ids = (n: number) => Array.from({ length: n }, (_, i) => `r${i}`);
 describe("the cancel hook for a batched requirement (U3)", () => {
   it("gets the whole requirement when the requirement is still queued", async () => {
     const { system, cancelArgs, log } = build({
-      batch: { enabled: true, windowMs: 50 },
+      batch: batch({ enabled: true, windowMs: 50 }),
       resolveBatch: async () => {},
     });
     system.facts.want = ["x", "y"];
@@ -138,7 +139,7 @@ describe("the cancel hook for a batched requirement (U3)", () => {
 
   it("cancels the retracted requirement of a batch that is running", async () => {
     const { system, cancelArgs, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: async () => {
         await sleep(60);
       },
@@ -158,7 +159,7 @@ describe("the cancel hook for a batched requirement (U3)", () => {
 describe("settle() and inspect() while a batch runs (U7)", () => {
   it("settle() runs the queued batch, and inspect() lists no batch while it is queued", async () => {
     const { system, log, at } = build({
-      batch: { enabled: true, windowMs: 50 },
+      batch: batch({ enabled: true, windowMs: 50 }),
       resolveBatch: async (reqs: Array<{ id: string }>) => {
         log.push(`start ${reqs.map((r) => r.id).join(",")} @${at()}`);
         await sleep(100);
@@ -193,7 +194,7 @@ describe("stop() from a completion hook during a batch's completion loop (U10)",
     let stopped = false;
     const { system, log } = build(
       {
-        batch: { enabled: true, windowMs: 10 },
+        batch: batch({ enabled: true, windowMs: 10 }),
         resolveBatch: async () => {},
       },
       {
@@ -225,7 +226,7 @@ describe("requeue() inside a batch handler (U13)", () => {
     async (requeue) => {
       const calls: string[][] = [];
       const { system } = build({
-        batch: { enabled: true, windowMs: 10 },
+        batch: batch({ enabled: true, windowMs: 10 }),
         resolveBatch: async (reqs: Array<{ id: string }>, ctx: any) => {
           calls.push(reqs.map((r) => r.id));
           if (requeue && calls.length === 1) {
@@ -279,7 +280,7 @@ describe("what a batch's signal carries when it aborts (U14)", () => {
   it("the batch's write still lands when a requirement of the running batch is retracted", async () => {
     const h = waiting();
     const { system } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -297,7 +298,7 @@ describe("what a batch's signal carries when it aborts (U14)", () => {
   it("an AbortError when the system stops", async () => {
     const h = waiting();
     const { system } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -316,7 +317,7 @@ describe("what a batch's signal carries when it aborts (U14)", () => {
     const h = waiting();
     const { system, log } = build(
       {
-        batch: { enabled: true, windowMs: 10 },
+        batch: batch({ enabled: true, windowMs: 10 }),
         resolveBatch: h.fn,
       },
       { abortOn: ["status"] },
@@ -350,7 +351,7 @@ describe("a queue with no maxSize (U15)", () => {
       at: number;
     }> = [];
     const { system, at } = build({
-      batch: { enabled: true, windowMs: 50 },
+      batch: batch({ enabled: true, windowMs: 50 }),
       resolveBatch: async (reqs: Array<{ id: string }>) => {
         calls.push({
           size: reqs.length,
@@ -385,7 +386,7 @@ describe("the attempt number a batch reports (U16)", () => {
     let call = 0;
     const asked: Array<[string, number]> = [];
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: {
         attempts: 3,
         backoff: "none",

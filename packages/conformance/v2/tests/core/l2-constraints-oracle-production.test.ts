@@ -19,7 +19,6 @@ const req = (tag: string) => ({ type: "R", tag });
 
 function build(constraints: Record<string, unknown>) {
   const started: string[] = [];
-  // TODO(directive-2): `constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const mod = createModule("m", {
     schema: {
       facts: { n: t.number() },

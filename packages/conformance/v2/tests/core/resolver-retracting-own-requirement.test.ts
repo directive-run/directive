@@ -24,7 +24,6 @@ type Shape = "no-effects" | "sync-effect" | "await-before-write";
 async function runOnce(shape: Shape) {
   let completed = 0;
   let canceled = 0;
-  // TODO(directive-2): `effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const mod = createModule("load", {
     schema: {
       facts: { go: t.boolean(), done: t.boolean() },

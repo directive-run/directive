@@ -2,6 +2,7 @@
 // Do not edit by hand: change the original and re-run the port.
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { source } from "@directive-run/core/source";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Black-box pins for the engine's side of sources (L5): the plugin hooks a
@@ -60,7 +61,6 @@ function pokeModule(
   handles: Handles,
   sources?: Record<string, unknown>,
 ) {
-  // TODO(directive-2): `sources` in sources is not an object literal the codemod can read; wrap each def in source() from "@directive-run/core/source" (defs from @directive-run/sources or @directive-run/query are already wrapped)
   return createModule(id, {
     schema: {
       facts: { hits: t.number(), open: t.boolean() },
@@ -77,13 +77,13 @@ function pokeModule(
       },
     },
     sources: sources ?? {
-      feed: {
+      feed: source({
         attach: (publish: Publish) => {
           handles.feed = publish;
 
           return () => undefined;
         },
-      },
+      }),
     },
   } as any);
 }
@@ -95,7 +95,7 @@ describe("plugins and a source's lifecycle", () => {
     let unsubscribed = 0;
     const system = createSystem({
       module: pokeModule("m", handles, {
-        feed: {
+        feed: source({
           attach: (publish: Publish) => {
             handles.feed = publish;
 
@@ -103,7 +103,7 @@ describe("plugins and a source's lifecycle", () => {
               unsubscribed += 1;
             };
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -136,18 +136,18 @@ describe("a source whose attach throws", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: pokeModule("m", handles, {
-        broken: {
+        broken: source({
           attach: () => {
             throw new Error("no transport");
           },
-        },
-        feed: {
+        }),
+        feed: source({
           attach: (publish: Publish) => {
             handles.feed = publish;
 
             return () => undefined;
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -170,11 +170,11 @@ describe("a source whose attach throws, in a named module", () => {
         "game-engine",
         {},
         {
-          boom: {
+          boom: source({
             attach: () => {
               throw new Error("oops");
             },
-          },
+          }),
         },
       ),
       plugins: [plugin],
@@ -225,16 +225,16 @@ describe("a publish the engine refuses", () => {
     const { log, plugin } = recorder();
     const system = createSystem({
       module: pokeModule("m", handles, {
-        early: {
+        early: source({
           attach: (publish: Publish) => {
             handles.early = publish;
 
             return () => undefined;
           },
-        },
-        late: {
+        }),
+        late: source({
           attach: () => () => handles.early!("poke"),
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -366,7 +366,7 @@ describe("a gated source", () => {
     let attaches = 0;
     const system: any = createSystem({
       module: pokeModule("m", handles, {
-        gated: {
+        gated: source({
           active: (facts: any) => facts.open === true,
           attach: (publish: Publish) => {
             attaches += 1;
@@ -374,7 +374,7 @@ describe("a gated source", () => {
 
             return () => undefined;
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);

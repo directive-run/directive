@@ -27,7 +27,6 @@ function warnings(spy: ReturnType<typeof vi.spyOn>): string {
 function build(deps: Record<string, typeof vSchema>, extra: object = {}) {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   const seen: Record<string, unknown> = {};
-  // TODO(directive-2): `...extra` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
   const a = createModule("a", {
     schema: {
       facts: { v: t.number(), tick: t.number() },

@@ -605,7 +605,6 @@ describe("constraints and resolvers in a composed system", () => {
         f.token = "tok";
       },
     } as any);
-    // TODO(directive-2): `...(deps ? { crossModuleDeps: { auth:...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
     const make = (id: string, deps: boolean) =>
       createModule(id, {
         schema: {
@@ -672,7 +671,6 @@ describe("more than one module with crossModuleDeps in a composed system", () =>
     const make = (id: string, value: number, deps: string[]) => {
       const crossModuleDeps = Object.fromEntries(deps.map((d) => [d, vSchema]));
 
-      // TODO(directive-2): `...(deps.length > 0 ? { crossModuleDe...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
       return createModule(id, {
         schema: {
           facts: { v: t.number() },

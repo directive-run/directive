@@ -186,7 +186,6 @@ describe("a resolver in each module of one system", () => {
   const authSchema = { facts: { token: t.string() } };
 
   function owner(id: string, deps: Record<string, unknown>, seen: any) {
-    // TODO(directive-2): `...(Object.keys(deps).length > 0 ? { ...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
     return createModule(id, {
       schema: {
         facts: { draft: t.string(), mark: t.string(), saved: t.boolean() },

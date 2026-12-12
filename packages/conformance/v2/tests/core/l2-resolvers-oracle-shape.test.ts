@@ -25,7 +25,7 @@ function build(requirement: unknown, withFunctionDef: boolean) {
   // A plain resolver for the same requirement, after the function: an engine
   // that dropped every resolver would fail here, not pass.
   const objDef = { requirement: "LOAD", resolve: objResolve };
-  // TODO(directive-2): `resolvers` is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from "@directive-run/core/batch"
+  // TODO(directive-2): resolvers.fn is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from "@directive-run/core/batch"
   const mod = createModule("shape", {
     schema: {
       facts: { want: t.boolean() },

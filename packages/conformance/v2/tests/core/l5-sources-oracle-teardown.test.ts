@@ -2,6 +2,7 @@
 // Do not edit by hand: change the original and re-run the port.
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { source } from "@directive-run/core/source";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Black-box rewrites of the async-teardown and `evictAll` cases in
@@ -37,7 +38,6 @@ function errorLog() {
 }
 
 function sourceModule(sources: Record<string, unknown>) {
-  // TODO(directive-2): `sources` in sources is not an object literal the codemod can read; wrap each def in source() from "@directive-run/core/source" (defs from @directive-run/sources or @directive-run/query are already wrapped)
   return createModule("m", {
     schema: {
       facts: { open: t.boolean() },
@@ -59,12 +59,12 @@ describe("an async unsubscribe", () => {
     let finished = false;
     const system = createSystem({
       module: sourceModule({
-        s: {
+        s: source({
           attach: () => async () => {
             await new Promise((resolve) => setTimeout(resolve, 10));
             finished = true;
           },
-        },
+        }),
       }),
     } as any);
     system.start();
@@ -89,12 +89,12 @@ describe("an async unsubscribe", () => {
     let cleaned = false;
     const system = createSystem({
       module: sourceModule({
-        hung: { attach: () => never },
-        clean: {
+        hung: source({ attach: () => never }),
+        clean: source({
           attach: () => () => {
             cleaned = true;
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -114,7 +114,7 @@ describe("an async unsubscribe", () => {
     const { errors, messages, plugin } = errorLog();
     const system = createSystem({
       module: sourceModule({
-        slow: { evictTimeoutMs: 12_000, attach: () => never },
+        slow: source({ evictTimeoutMs: 12_000, attach: () => never }),
       }),
       plugins: [plugin],
     } as any);
@@ -138,26 +138,26 @@ describe("evict()", () => {
     const order: string[] = [];
     const system = createSystem({
       module: sourceModule({
-        first: {
+        first: source({
           attach: () => () => undefined,
           onEvict: async () => {
             await new Promise((resolve) => setTimeout(resolve, 5));
             order.push("first");
           },
-        },
-        bad: {
+        }),
+        bad: source({
           attach: () => () => undefined,
           onEvict: () => {
             order.push("bad");
             throw new Error("eviction failed");
           },
-        },
-        last: {
+        }),
+        last: source({
           attach: () => () => undefined,
           onEvict: () => {
             order.push("last");
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -176,13 +176,13 @@ describe("evict()", () => {
     let evicted = false;
     const system = createSystem({
       module: sourceModule({
-        hung: { attach: () => () => undefined, onEvict: never },
-        last: {
+        hung: source({ attach: () => () => undefined, onEvict: never }),
+        last: source({
           attach: () => () => undefined,
           onEvict: () => {
             evicted = true;
           },
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -201,11 +201,11 @@ describe("evict()", () => {
     const { errors, messages, plugin } = errorLog();
     const system = createSystem({
       module: sourceModule({
-        slow: {
+        slow: source({
           evictTimeoutMs: 12_000,
           attach: () => () => undefined,
           onEvict: never,
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -223,11 +223,11 @@ describe("evict()", () => {
     const { errors, plugin } = errorLog();
     const system = createSystem({
       module: sourceModule({
-        unbounded: {
+        unbounded: source({
           evictTimeoutMs: Number.POSITIVE_INFINITY,
           attach: () => () => undefined,
           onEvict: () => Promise.resolve(),
-        },
+        }),
       }),
       plugins: [plugin],
     } as any);
@@ -240,11 +240,11 @@ describe("evict()", () => {
     let unsubscribed = 0;
     const system = createSystem({
       module: sourceModule({
-        plain: {
+        plain: source({
           attach: () => () => {
             unsubscribed += 1;
           },
-        },
+        }),
       }),
     } as any);
     system.start();
@@ -257,11 +257,11 @@ describe("evict()", () => {
       const onEvict = vi.fn();
       const system = createSystem({
         module: sourceModule({
-          s: {
+          s: source({
             active: (facts: any) => facts.open === true,
             attach: () => () => undefined,
             onEvict,
-          },
+          }),
         }),
       } as any);
       system.start();

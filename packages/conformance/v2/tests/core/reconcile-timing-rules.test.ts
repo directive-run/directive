@@ -18,6 +18,7 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { batch } from "@directive-run/core/batch";
 import { history } from "@directive-run/core/history";
 import { describe, expect, it } from "vitest";
 
@@ -37,7 +38,6 @@ async function retractingRun(options: {
   let completed = 0;
   let canceled = 0;
   // TODO(directive-2): cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from "@directive-run/core/predicates"
-  // TODO(directive-2): resolvers.load is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from "@directive-run/core/batch"
   const mod = createModule("load", {
     schema: {
       facts: { go: t.boolean(), done: t.boolean() },
@@ -71,7 +71,7 @@ async function retractingRun(options: {
       load: options.batched
         ? {
             requirement: "LOAD",
-            batch: { enabled: true, windowMs: 0 },
+            batch: batch({ enabled: true, windowMs: 0 }),
             resolveBatch: async (_reqs: unknown, context: any) => {
               context.facts.done = true;
               await ticks(options.waitAfterWrite);

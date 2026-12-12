@@ -890,6 +890,18 @@ class Migration {
   private scanModule(def: ObjectLiteralExpression): void {
     for (const p of def.getProperties()) {
       if (tm.Node.isSpreadAssignment(p)) {
+        // A spread whose objects are all provable (a const, both branches
+        // of a conditional, a same-file helper parameter's literal
+        // arguments) is scanned as part of the definition.
+        const parts = this.spreadObjects(p.getExpression());
+        if (parts) {
+          for (const part of parts) {
+            if (this.scanned.has(part)) continue;
+            this.scanned.add(part);
+            this.scanModule(part);
+          }
+          continue;
+        }
         this.todo(
           p,
           "F13",
@@ -900,34 +912,52 @@ class Migration {
       const key = this.propName(p);
       if (!key || !MODULE_PARTS.includes(key)) continue;
       if (tm.Node.isMethodDeclaration(p)) continue;
-      const container = this.propValueObject(p);
-      if (!container) {
+      const containers = this.containerObjects(p);
+      if (!containers) {
         this.todo(p, this.partRow(key), this.partHint(key, `\`${key}\``));
         continue;
       }
-      if (this.scanned.has(container)) continue;
-      this.scanned.add(container);
-      if (key === WRAP_RULES.sources.container) {
-        this.wrapSources(container);
-        continue;
-      }
-      for (const entry of this.entryObjects(container, key)) {
-        if (key === WRAP_RULES.batch.container) this.wrapBatch(entry);
-        for (const rule of DATA_FORM_RULES) {
-          if (rule.container !== key) continue;
-          const form = this.dataForm(entry, rule);
-          const prop = this.findProp(entry, rule.key);
-          if (!prop || form === "none") continue;
-          if (form === "unknown") {
-            this.todo(
-              prop,
-              rule.row,
-              `cannot tell whether \`${rule.key}\` is a function or data; if it is data (${rule.what}), the system needs \`predicates: predicates()\` from "${featureModule("predicates")}"`,
-            );
-            continue;
-          }
-          this.route(prop, "predicates", rule.row, rule.what);
+      for (const container of containers) this.scanPart(container, key);
+    }
+  }
+
+  /**
+   * The object literals a definition part's value can be: an object literal
+   * or a `const` holding one, both sides of a conditional or of `??` / `||`,
+   * or the literal arguments of a same-file helper parameter (spreadObjects).
+   * Undefined when any is not provable.
+   */
+  private containerObjects(p: Node): ObjectLiteralExpression[] | undefined {
+    const value = this.propValue(p);
+    if (!value) return undefined;
+    const one = this.resolveObject(value);
+    return one ? [one] : this.spreadObjects(value);
+  }
+
+  /** One part of a definition (`resolvers`, `sources`, …), scanned once. */
+  private scanPart(container: ObjectLiteralExpression, key: string): void {
+    if (this.scanned.has(container)) return;
+    this.scanned.add(container);
+    if (key === WRAP_RULES.sources.container) {
+      this.wrapSources(container);
+      return;
+    }
+    for (const entry of this.entryObjects(container, key)) {
+      if (key === WRAP_RULES.batch.container) this.wrapBatch(entry);
+      for (const rule of DATA_FORM_RULES) {
+        if (rule.container !== key) continue;
+        const form = this.dataForm(entry, rule);
+        const prop = this.findProp(entry, rule.key);
+        if (!prop || form === "none") continue;
+        if (form === "unknown") {
+          this.todo(
+            prop,
+            rule.row,
+            `cannot tell whether \`${rule.key}\` is a function or data; if it is data (${rule.what}), the system needs \`predicates: predicates()\` from "${featureModule("predicates")}"`,
+          );
+          continue;
         }
+        this.route(prop, "predicates", rule.row, rule.what);
       }
     }
   }
@@ -984,7 +1014,9 @@ class Migration {
       const value = this.propValue(p);
       if (!value || this.isFunctionish(value)) continue;
       const obj = this.resolveObject(value);
-      if (obj) out.push(obj);
+      // Or every object it can be (both branches of a conditional, …).
+      const objs = obj ? [obj] : this.spreadObjects(value);
+      if (objs) out.push(...objs.filter((o) => !out.includes(o)));
       else
         this.todo(
           p,
@@ -1142,8 +1174,29 @@ class Migration {
   }
 
   /** F12: wrap only `batch: { enabled: true, … }`; literal false is no batching. */
-  private wrapBatch(def: ObjectLiteralExpression): void {
+  private wrapBatch(
+    def: ObjectLiteralExpression,
+    seen = new Set<Node>(),
+  ): void {
     const { row, key, feature } = WRAP_RULES.batch;
+    if (seen.has(def)) return;
+    seen.add(def);
+    // A spread can carry `batch:` (a helper parameter's literal arguments,
+    // a const, a conditional's branches); one the codemod cannot follow
+    // gets a TODO rather than passing unchecked.
+    for (const sp of def.getProperties()) {
+      if (!tm.Node.isSpreadAssignment(sp)) continue;
+      const parts = this.spreadObjects(sp.getExpression());
+      if (parts) {
+        for (const part of parts) this.wrapBatch(part, seen);
+        continue;
+      }
+      this.todo(
+        sp,
+        row,
+        `\`${this.short(sp)}\` in a resolver definition cannot be checked; if it holds an enabled \`batch\`, wrap it in batch() from "${featureModule(feature)}"`,
+      );
+    }
     const p = this.findProp(def, key);
     if (!p) return;
     const raw = tm.Node.isPropertyAssignment(p)
@@ -2011,6 +2064,16 @@ class Migration {
       const a = this.spreadObjects(e.getWhenTrue(), depth + 1);
       const b = a && this.spreadObjects(e.getWhenFalse(), depth + 1);
       return a && b ? [...a, ...b] : undefined;
+    }
+    if (
+      tm.Node.isBinaryExpression(e) &&
+      [tm.SyntaxKind.QuestionQuestionToken, tm.SyntaxKind.BarBarToken].includes(
+        e.getOperatorToken().getKind(),
+      )
+    ) {
+      const a = this.spreadObjects(e.getLeft(), depth + 1);
+      const b = a && this.spreadObjects(e.getRight(), depth + 1);
+      return a && b ? [...a, ...b.filter((o) => !a.includes(o))] : undefined;
     }
     if (!tm.Node.isIdentifier(e)) return undefined;
     const args = this.helperArguments(e, true);

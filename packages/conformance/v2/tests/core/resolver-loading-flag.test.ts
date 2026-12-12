@@ -11,6 +11,7 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { batch } from "@directive-run/core/batch";
 import { describe, expect, it, vi } from "vitest";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -47,7 +48,7 @@ function loadSystem(
     resolvers: {
       load: {
         requirement: "LOAD",
-        ...(options.batch ? { batch: { enabled: true, windowMs: 0 } } : {}),
+        ...(options.batch ? { batch: batch({ enabled: true, windowMs: 0 }) } : {}),
         ...resolver,
       },
     },
@@ -119,7 +120,7 @@ describe("a loading flag survives a failure after satisfying", () => {
     let runs = 0;
     const system = loadSystem(
       {
-        batch: { enabled: true, windowMs: 0, timeoutMs: 10 },
+        batch: batch({ enabled: true, windowMs: 0, timeoutMs: 10 }),
         resolveBatch: async (_reqs: unknown, context: any) => {
           runs += 1;
           try {
@@ -150,7 +151,6 @@ describe("a loading flag survives a failure after satisfying", () => {
 
 describe("constraint errors", () => {
   function extModule(constraint: Record<string, unknown>, onRun: () => void) {
-    // TODO(directive-2): constraints.c is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     return createModule("m", {
       schema: {
         facts: { b: t.number(), cfg: t.any() },

@@ -37,7 +37,6 @@ function build(
   options: Record<string, unknown> = {},
 ) {
   const spy: Spy = { runs: [], errors: [], blocked: [] };
-  // TODO(directive-2): `effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   const mod = createModule("m", {
     schema,
     init: (facts: any) => {
@@ -49,7 +48,7 @@ function build(
     derive: { doubled: (facts) => facts.count * 2 },
     effects: effects as never,
   });
-  // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+  // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
   // TODO(directive-2): added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it
   const system = createSystem({
     module: mod,
@@ -253,7 +252,7 @@ describe("an effect that can read prevFacts is handed them", () => {
         facts.m = 0;
       },
     });
-    // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+    // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
     // TODO(directive-2): added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       modules: { a, b },
@@ -290,7 +289,7 @@ describe("an effect that can read prevFacts is handed them", () => {
         facts.m = 0;
       },
     });
-    // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+    // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
     // TODO(directive-2): added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       modules: { a, b },
@@ -383,6 +382,7 @@ describe("prevFacts values", () => {
 
   it("a data gate on $changed works although the body reads no prev", async () => {
     const runs: number[] = [];
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = build({
       gated: {
         on: { count: { $changed: true } },
@@ -474,6 +474,7 @@ describe("prevFacts values", () => {
 describe("which effects run", () => {
   it("every enabled effect runs once at start, and a disabled one waits", async () => {
     const ran: string[] = [];
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = build({
       a: { deps: ["count"], run: () => void ran.push("a") },
       b: { run: (facts: any) => void ran.push(`b${facts.count}`) },
@@ -901,6 +902,7 @@ describe("declared dependencies", () => {
 
 describe("data-form on", () => {
   it("rejects a value that is not a predicate, by what it is", () => {
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const attempt = (on: unknown) => () =>
       build({ e: { on, run: () => undefined } });
 
@@ -910,6 +912,7 @@ describe("data-form on", () => {
 
   it("freezes the spec it was given", () => {
     const on = { count: { $gt: 1 } };
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     build({ e: { on, run: () => undefined } });
 
     expect(Object.isFrozen(on)).toBe(true);
@@ -917,6 +920,7 @@ describe("data-form on", () => {
 
   it("fires only when the gate holds, and only for changes to its facts", async () => {
     const ran: number[] = [];
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = build({
       e: {
         on: { count: { $gt: 5 } },
@@ -939,6 +943,7 @@ describe("data-form on", () => {
 
   it("keeps the predicate's facts as its deps whatever the body reads", async () => {
     const ran: string[] = [];
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = build({
       e: {
         on: { count: { $gt: 0 } },
@@ -960,6 +965,7 @@ describe("data-form on", () => {
 
   it("swapping to a function-form effect drops the old gate", async () => {
     const ran: number[] = [];
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = build({
       e: { on: { count: { $gt: 100 } }, run: () => undefined },
     });
@@ -1603,7 +1609,7 @@ describe("a throwing effect", () => {
         },
       },
     } as never);
-    // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+    // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
     // TODO(directive-2): added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: mod,
@@ -2077,7 +2083,7 @@ describe("what a run tells the trace", () => {
         e: { deps: ["count"], run: (facts: any) => void ran.push(facts.count) },
       },
     } as never);
-    // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+    // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: mod,
       predicates: predicates(),
@@ -2117,7 +2123,7 @@ describe("effects after a history navigation", () => {
         },
       },
     });
-    // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+    // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
     // TODO(directive-2): added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: mod,
@@ -2288,6 +2294,7 @@ describe("an effect that cannot read prevFacts costs no snapshot", () => {
     const plain = await copiesFor({
       e: { deps: ["count"], run: (facts: any) => void facts.count },
     });
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const gated = await copiesFor({
       e: {
         on: { count: { $gt: 0 } },
@@ -2424,6 +2431,7 @@ describe("an effect that cannot read prevFacts costs no snapshot", () => {
 describe("more behaviour of the run loop", () => {
   it("a data gate with $changed ignores a write that left that fact alone", async () => {
     const runs: number[] = [];
+    // TODO(directive-2): effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from "@directive-run/core/predicates" to that createSystem
     const { system } = build({
       gated: {
         on: { count: { $changed: true }, flag: true },
@@ -2519,7 +2527,7 @@ describe("more behaviour of the run loop", () => {
         },
       },
     });
-    // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+    // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
     // TODO(directive-2): added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: mod,
@@ -2589,7 +2597,7 @@ describe("a namespaced non-reader costs fewer snapshots", () => {
         },
         effects: { watch: { deps: ["trigger"], run } } as never,
       } as never);
-      // TODO(directive-2): added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it
+      // TODO(directive-2): added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it
       // TODO(directive-2): added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it
       const system = createSystem({
         modules: { a },

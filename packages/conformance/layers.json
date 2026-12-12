@@ -12165,7 +12165,7 @@
       "category": "black-box",
       "rule": "L8",
       "tests": {
-        "zeroConfig and history > turns history on in development when none is asked for, and leaves an explicit false alone": {
+        "zeroConfig and history > keeps a history that was asked for under zeroConfig, and leaves an explicit false alone": {
           "layer": "L8",
           "by": ["member .history", "option history"]
         },

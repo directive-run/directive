@@ -1,6 +1,6 @@
 {
   "$comment": "Derived by `pnpm --filter @directive-run/conformance gen:v2` from the TODO(directive-2) lines the codemod added to each v2/tests file. Never edit by hand; check-expects fails if it differs from a fresh generation, and the census fails if `total` grows past oracle-baseline.json `codemodTodo`.",
-  "total": 791,
+  "total": 798,
   "files": {
     "v2/tests/adapters/l13-gate-worker-pins-oracle.test.ts": {
       "count": 1,
@@ -27,12 +27,6 @@
         "the module registered here (`makeModule()`) cannot be checked; if it uses a data form (F13), pass `predicates: predicates()` from \"@directive-run/core/predicates\" to handleWorkerMessages, and if its code uses the dynamic members (F9), `dynamic: dynamic()` from \"@directive-run/core/dynamic\""
       ]
     },
-    "v2/tests/core/blackbox-cross-module-deps.test.ts": {
-      "count": 1,
-      "reasons": [
-        "`...extra` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand"
-      ]
-    },
     "v2/tests/core/blackbox-derivations.test.ts": {
       "count": 5,
       "reasons": [
@@ -44,9 +38,8 @@
       ]
     },
     "v2/tests/core/blackbox-effects-production.test.ts": {
-      "count": 5,
+      "count": 4,
       "reasons": [
-        "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added dynamic() because effects.call is used in tests/core/blackbox-effects-production.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.call is used in tests/core/blackbox-effects-production.test.ts and could not be traced to one system; remove if this system never uses it",
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
@@ -54,29 +47,29 @@
       ]
     },
     "v2/tests/core/blackbox-effects-readonly.test.ts": {
-      "count": 4,
+      "count": 3,
       "reasons": [
-        "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added dynamic() because effects.call is used in tests/core/blackbox-effects-readonly.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem"
       ]
     },
     "v2/tests/core/blackbox-effects.test.ts": {
-      "count": 71,
+      "count": 79,
       "reasons": [
-        "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it",
         "effects.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.assign needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.assign needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "effect data `on` in effects.register() needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "effects.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
@@ -91,6 +84,11 @@
         "the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "derive.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "effects.assign needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effect data `on` in effects.assign() needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "effects.assign needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
@@ -112,7 +110,7 @@
         "effects.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.unregister needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it",
         "cannot tell whether this system configures trace: in 2.0 reading it throws (1.35 gave null); add `trace: trace()` to createSystem or probe with hasFeature(system, trace)",
         "cannot tell whether this system configures trace: in 2.0 reading it throws (1.35 gave null); add `trace: trace()` to createSystem or probe with hasFeature(system, trace)",
@@ -120,21 +118,23 @@
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "cannot tell whether this system configures trace: in 2.0 reading it throws (1.35 gave null); add `trace: trace()` to createSystem or probe with hasFeature(system, trace)",
         "cannot tell whether this system configures trace: in 2.0 reading it throws (1.35 gave null); add `trace: trace()` to createSystem or probe with hasFeature(system, trace)",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it",
         "cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)",
         "cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "effects.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.unregister needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.assign needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.assign needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "effects.call needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it",
         "effects.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
         "effects.unregister needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
-        "added predicates() because effect data `on` in effects.register() is used in tests/core/blackbox-effects.test.ts (and 2 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because effect data `on` is used in tests/core/blackbox-effects.test.ts (and 11 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because effects.register is used in tests/core/blackbox-effects.test.ts (and 43 more) and could not be traced to one system; remove if this system never uses it"
       ]
     },
@@ -153,10 +153,9 @@
       ]
     },
     "v2/tests/core/derivation-deps.test.ts": {
-      "count": 3,
+      "count": 2,
       "reasons": [
         "the definition passed to derive.register() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
       ]
     },
@@ -286,22 +285,32 @@
       ]
     },
     "v2/tests/core/l11-predicate-pins-oracle-production.test.ts": {
-      "count": 2,
+      "count": 5,
       "reasons": [
-        "`constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
+        "added predicates() because constraint data `when` is used in tests/core/l11-predicate-pins-oracle-production.test.ts (and 3 more) and could not be traced to one system; remove if this system never uses it",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "effect data `on` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem"
       ]
     },
     "v2/tests/core/l11-predicate-pins-oracle.test.ts": {
-      "count": 27,
+      "count": 34,
       "reasons": [
-        "`constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "added predicates() because constraint data `when` in constraints.register() is used in tests/core/l11-predicate-pins-oracle.test.ts (and 6 more) and could not be traced to one system; remove if this system never uses it",
+        "added predicates() because constraint data `when` is used in tests/core/l11-predicate-pins-oracle.test.ts (and 13 more) and could not be traced to one system; remove if this system never uses it",
         "added inspect() because inspect is used in tests/core/l11-predicate-pins-oracle.test.ts (and 3 more) and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because constraints.register is used in tests/core/l11-predicate-pins-oracle.test.ts (and 10 more) and could not be traced to one system; remove if this system never uses it",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "inspect needs inspect() on the system it runs on; add `inspect: inspect()` from \"@directive-run/core/inspect\" to that createSystem",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "inspect needs inspect() on the system it runs on; add `inspect: inspect()` from \"@directive-run/core/inspect\" to that createSystem",
+        "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
+        "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
+        "constraint data `when` needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "inspect needs inspect() on the system it runs on; add `inspect: inspect()` from \"@directive-run/core/inspect\" to that createSystem",
         "constraint data `when` in constraints.register() needs predicates() on the system it runs on; add `predicates: predicates()` from \"@directive-run/core/predicates\" to that createSystem",
         "constraints.register needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
@@ -356,12 +365,6 @@
         "`...extra` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand"
       ]
     },
-    "v2/tests/core/l2-constraints-oracle-production.test.ts": {
-      "count": 1,
-      "reasons": [
-        "`constraints` is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
-      ]
-    },
     "v2/tests/core/l2-constraints-oracle-state.test.ts": {
       "count": 2,
       "reasons": [
@@ -412,7 +415,7 @@
     "v2/tests/core/l2-resolvers-oracle-shape.test.ts": {
       "count": 1,
       "reasons": [
-        "`resolvers` is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from \"@directive-run/core/batch\""
+        "resolvers.fn is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from \"@directive-run/core/batch\""
       ]
     },
     "v2/tests/core/l2-resolvers-oracle.test.ts": {
@@ -429,29 +432,33 @@
       ]
     },
     "v2/tests/core/l3-engine-oracle-boundaries.test.ts": {
-      "count": 6,
+      "count": 5,
       "reasons": [
         "`...body` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
         "dynamic member access on a system; if it reads inspect, observe, meta, history, trace, the dynamic members or distributable, add that feature to createSystem",
         "dynamic member access on a system; if it reads inspect, observe, meta, history, trace, the dynamic members or distributable, add that feature to createSystem",
         "dynamic member access on a system; if it reads inspect, observe, meta, history, trace, the dynamic members or distributable, add that feature to createSystem",
-        "dynamic member access on a system; if it reads inspect, observe, meta, history, trace, the dynamic members or distributable, add that feature to createSystem",
-        "`...(options.hooks ? { hooks: options....` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand"
+        "dynamic member access on a system; if it reads inspect, observe, meta, history, trace, the dynamic members or distributable, add that feature to createSystem"
       ]
     },
     "v2/tests/core/l3-engine-oracle.test.ts": {
-      "count": 6,
+      "count": 5,
       "reasons": [
         "`...(options.orphan ? { orphan: { when...` in constraints: is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "`...(options.effects ? { effects: opti...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
-        "`...(options.hooks ? { hooks: options....` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
+        "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "dynamic member access on a system; if it reads inspect, observe, meta, history, trace, the dynamic members or distributable, add that feature to createSystem"
       ]
     },
+    "v2/tests/core/l3-proxies-oracle-gates.test.ts": {
+      "count": 1,
+      "reasons": [
+        "`...resolver` in a resolver definition cannot be checked; if it holds an enabled `batch`, wrap it in batch() from \"@directive-run/core/batch\""
+      ]
+    },
     "v2/tests/core/l3-proxies-oracle-transform.test.ts": {
-      "count": 16,
+      "count": 14,
       "reasons": [
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
@@ -466,29 +473,19 @@
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand",
-        "`...(deps ? { crossModuleDeps: { auth:...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
-        "`...(deps.length > 0 ? { crossModuleDe...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
         "the definition passed to createModule (`config() as any`) is not an object literal the codemod can read; check its sources (F11), resolver batch (F12) and data forms (F13) by hand"
       ]
     },
-    "v2/tests/core/l3-proxies-oracle-views.test.ts": {
+    "v2/tests/core/l3-system-oracle-production.test.ts": {
       "count": 1,
       "reasons": [
-        "`...(Object.keys(deps).length > 0 ? { ...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand"
-      ]
-    },
-    "v2/tests/core/l3-system-oracle-production.test.ts": {
-      "count": 2,
-      "reasons": [
-        "`...(opts.tick ? { tick: (facts: any) ...` in events: is not an object literal the codemod can read; if it uses event `{ patch }`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "`...(opts.deps ? { crossModuleDeps: op...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand"
+        "`...(opts.tick ? { tick: (facts: any) ...` in events: is not an object literal the codemod can read; if it uses event `{ patch }`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
       ]
     },
     "v2/tests/core/l3-system-oracle.test.ts": {
-      "count": 11,
+      "count": 10,
       "reasons": [
         "`...(opts.tick ? { tick: (facts: any) ...` in events: is not an object literal the codemod can read; if it uses event `{ patch }`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "`...(opts.deps ? { crossModuleDeps: op...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand",
         "createSystem options `bad as never` are not an object literal the codemod can read; if they set history, trace or zeroConfig, 2.0 takes history() / trace() from \"@directive-run/core/history\" / \"@directive-run/core/trace\"",
         "createSystem options `options({ tickMs: 0 }) as never` are not an object literal the codemod can read; if they set history, trace or zeroConfig, 2.0 takes history() / trace() from \"@directive-run/core/history\" / \"@directive-run/core/trace\"",
         "createSystem options `options({ tickMs: -1 }) as never` are not an object literal the codemod can read; if they set history, trace or zeroConfig, 2.0 takes history() / trace() from \"@directive-run/core/history\" / \"@directive-run/core/trace\"",
@@ -500,34 +497,23 @@
         "zeroConfig no longer turns on history in development; add `history: history()` from \"@directive-run/core/history\" if you relied on it"
       ]
     },
-    "v2/tests/core/l5-sources-oracle-gates.test.ts": {
-      "count": 1,
-      "reasons": [
-        "`sources` in sources is not an object literal the codemod can read; wrap each def in source() from \"@directive-run/core/source\" (defs from @directive-run/sources or @directive-run/query are already wrapped)"
-      ]
-    },
     "v2/tests/core/l5-sources-oracle-lifecycle.test.ts": {
-      "count": 1,
+      "count": 8,
       "reasons": [
-        "`sources` in sources is not an object literal the codemod can read; wrap each def in source() from \"@directive-run/core/source\" (defs from @directive-run/sources or @directive-run/query are already wrapped)"
+        "sources.g1 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
+        "sources.u2 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
+        "sources.u3 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
+        "sources.g1 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
+        "sources.u2 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
+        "sources.u3 is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
+        "sources.sourceA is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)",
+        "sources.sourceB is not an object literal; wrap it in source() from \"@directive-run/core/source\" unless it comes from @directive-run/sources or @directive-run/query (already wrapped)"
       ]
     },
-    "v2/tests/core/l5-sources-oracle-production.test.ts": {
+    "v2/tests/core/l7-batch-gate-debt-oracle.test.ts": {
       "count": 1,
       "reasons": [
-        "`sources` in sources is not an object literal the codemod can read; wrap each def in source() from \"@directive-run/core/source\" (defs from @directive-run/sources or @directive-run/query are already wrapped)"
-      ]
-    },
-    "v2/tests/core/l5-sources-oracle-teardown.test.ts": {
-      "count": 1,
-      "reasons": [
-        "`sources` in sources is not an object literal the codemod can read; wrap each def in source() from \"@directive-run/core/source\" (defs from @directive-run/sources or @directive-run/query are already wrapped)"
-      ]
-    },
-    "v2/tests/core/l5-sources-oracle.test.ts": {
-      "count": 1,
-      "reasons": [
-        "`sources` in sources is not an object literal the codemod can read; wrap each def in source() from \"@directive-run/core/source\" (defs from @directive-run/sources or @directive-run/query are already wrapped)"
+        "`...resolver({ log, at })` in a resolver definition cannot be checked; if it holds an enabled `batch`, wrap it in batch() from \"@directive-run/core/batch\""
       ]
     },
     "v2/tests/core/l7-batch-pins-oracle.test.ts": {
@@ -618,10 +604,9 @@
       ]
     },
     "v2/tests/core/l8-system-oracle.test.ts": {
-      "count": 2,
+      "count": 1,
       "reasons": [
-        "cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)",
-        "zeroConfig no longer turns on history in development; add `history: history()` from \"@directive-run/core/history\" if you relied on it"
+        "cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)"
       ]
     },
     "v2/tests/core/l9-meta-trace-gate-debt-oracle.test.ts": {
@@ -796,23 +781,15 @@
       ]
     },
     "v2/tests/core/reconcile-timing-rules.test.ts": {
-      "count": 2,
+      "count": 1,
       "reasons": [
-        "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "resolvers.load is not an object literal the codemod can read; wrap an enabled resolver `batch` in batch() from \"@directive-run/core/batch\""
+        "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
       ]
     },
     "v2/tests/core/resolver-loading-flag.test.ts": {
-      "count": 2,
-      "reasons": [
-        "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
-        "constraints.c is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
-      ]
-    },
-    "v2/tests/core/resolver-retracting-own-requirement.test.ts": {
       "count": 1,
       "reasons": [
-        "`effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
+        "cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from \"@directive-run/core/predicates\""
       ]
     },
     "v2/tests/core/round-2-criticals.test.ts": {

@@ -37,7 +37,6 @@ function counter(
   } = {},
 ) {
   // TODO(directive-2): `...(opts.tick ? { tick: (facts: any) ...` in events: is not an object literal the codemod can read; if it uses event `{ patch }`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
-  // TODO(directive-2): `...(opts.deps ? { crossModuleDeps: op...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
   return createModule(id, {
     schema: {
       facts: { count: t.number() },

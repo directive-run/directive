@@ -2,6 +2,7 @@
 // Do not edit by hand: change the original and re-run the port.
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { batch } from "@directive-run/core/batch";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Black-box pins for the gate=L7 mutation debt in 1.35's batch paths
@@ -39,9 +40,13 @@ interface Options {
  * A system whose `want` fact lists the ids to fetch: one FETCH requirement per
  * id, keyed by that id, from the constraint `fetch`. Setting `status` to a
  * number of ms raises one SLOW requirement, resolved by a plain (unbatched)
- * resolver that waits that long and then sets `status` to "done".
+ * resolver that waits that long and then sets `status` to "done". FETCH's
+ * resolver is batched with a `windowMs` window; `resolver` gives the rest of
+ * it. The batch config is written out here, in the module, so the 2.0 codemod
+ * wraps it in batch() (RFC B5 row F12).
  */
 function build(
+  windowMs: number,
   resolver: (rec: Rec) => Record<string, unknown>,
   options: Options = {},
 ) {
@@ -74,6 +79,7 @@ function build(
       options.onRetry?.(holder.system);
     },
   };
+  // TODO(directive-2): `...resolver({ log, at })` in a resolver definition cannot be checked; if it holds an enabled `batch`, wrap it in batch() from "@directive-run/core/batch"
   const mod = createModule("m", {
     schema: {
       facts: { want: t.array<string>(), status: t.string() },
@@ -101,6 +107,7 @@ function build(
       fetch: {
         requirement: "FETCH",
         key: (req: { id: string }) => req.id,
+        batch: batch({ enabled: true, windowMs }),
         ...resolver({ log, at }),
       },
       slow: {
@@ -124,8 +131,7 @@ function build(
 
 describe("a batch that retracts all its requirements by one write", () => {
   it("completes each of them, with none canceled: the batch's runs own the write jointly", async () => {
-    const { system, log } = build(() => ({
-      batch: { enabled: true, windowMs: 10 },
+    const { system, log } = build(10, () => ({
       resolveBatch: async (_reqs: Reqs, ctx: any) => {
         ctx.facts.want = [];
         await sleep(40);
@@ -143,14 +149,13 @@ describe("settle() leaves nothing subscribed once it has answered", () => {
   // settle() waits on the plain SLOW run; FETCH is batched with a 50 ms
   // window, which a settle() listener left behind would flush early.
   const batched = ({ log, at }: Rec) => ({
-    batch: { enabled: true, windowMs: 50 },
     resolveBatch: async (reqs: Reqs) => {
       log.push(`call ${idsOf(reqs)} @${at()}`);
     },
   });
 
   it("after it resolves, a later batch still waits out its window", async () => {
-    const { system, log, at } = build(batched);
+    const { system, log, at } = build(50, batched);
     system.facts.status = "30";
     const settled = system.settle().then(() => log.push(`settled @${at()}`));
     await advance(30);
@@ -163,7 +168,7 @@ describe("settle() leaves nothing subscribed once it has answered", () => {
   });
 
   it("after it times out, a later batch still waits out its window", async () => {
-    const { system, log } = build(batched);
+    const { system, log } = build(50, batched);
     system.facts.status = "200";
     const outcome = system.settle(20).then(
       () => "resolved",
@@ -183,8 +188,8 @@ describe("settle() leaves nothing subscribed once it has answered", () => {
 describe("the batch retry loop's exits", () => {
   it("a batch aborted as its retry is announced never runs again", async () => {
     const { system, log } = build(
+      10,
       ({ log, at }) => ({
-        batch: { enabled: true, windowMs: 10 },
         retry: { attempts: 2, backoff: "exponential", initialDelay: 100 },
         resolveBatch: async (reqs: Reqs) => {
           log.push(`call ${idsOf(reqs)} @${at()}`);
@@ -208,8 +213,7 @@ describe("the batch retry loop's exits", () => {
   });
 
   it("an all-failed with-results batch that satisfied its requirements by its own write is not run again", async () => {
-    const { system, log } = build(({ log, at }) => ({
-      batch: { enabled: true, windowMs: 10 },
+    const { system, log } = build(10, ({ log, at }) => ({
       retry: { attempts: 2, backoff: "none", initialDelay: 10 },
       resolveBatchWithResults: async (reqs: Reqs, ctx: any) => {
         log.push(`call ${idsOf(reqs)} @${at()}`);
@@ -230,8 +234,8 @@ describe("the batch retry loop's exits", () => {
 describe("a requirement back while a bound batch that was detached from it still runs", () => {
   it("leaves that batch running to completion: only a batch that satisfied it is superseded", async () => {
     const { system, log } = build(
+      10,
       ({ log, at }) => ({
-        batch: { enabled: true, windowMs: 10 },
         resolveBatch: async (reqs: Reqs) => {
           log.push(`call ${idsOf(reqs)} @${at()}`);
           await sleep(60);

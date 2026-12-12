@@ -649,7 +649,6 @@ describe("invalidation cost", () => {
       derivations[`d${i}`] = t.number();
     }
 
-    // TODO(directive-2): `effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
     return createModule("chain", {
       schema: { facts: { x: t.number() }, derivations },
       init: (facts) => {

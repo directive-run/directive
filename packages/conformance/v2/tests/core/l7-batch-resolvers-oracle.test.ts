@@ -128,7 +128,7 @@ describe("resolveBatchWithResults reports each item on its own", () => {
   it("completes every item that succeeds and runs the batch once, whatever the retry policy", async () => {
     const h = handler((ids) => ids.map(() => ({ success: true })));
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "none" },
       resolveBatchWithResults: h.fn,
     });
@@ -150,7 +150,7 @@ describe("resolveBatchWithResults reports each item on its own", () => {
       { success: true },
     ]);
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatchWithResults: h.fn,
     });
     system.facts.want = ["a", "b", "c"];
@@ -167,7 +167,7 @@ describe("resolveBatchWithResults reports each item on its own", () => {
   it("reports a failed item that carries no error as an Error", async () => {
     const h = handler(() => [{ success: true }, { success: false }]);
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatchWithResults: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -190,7 +190,7 @@ describe("resolveBatchWithResults reports each item on its own", () => {
       ),
     );
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "none" },
       resolveBatchWithResults: h.fn,
     });
@@ -210,7 +210,7 @@ describe("resolveBatchWithResults reports each item on its own", () => {
       ids.map(() => ({ success: false, error: new Error("nope") })),
     );
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "none" },
       resolveBatchWithResults: h.fn,
     });
@@ -226,7 +226,7 @@ describe("resolveBatchWithResults reports each item on its own", () => {
   it("fails the whole batch when the results do not match the requirements in number", async () => {
     const h = handler(() => [{ success: true }, { success: true }]);
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatchWithResults: h.fn,
     });
     system.facts.want = ["a", "b", "c"];
@@ -246,7 +246,7 @@ describe("resolveBatchWithResults reports each item on its own", () => {
       return ids.map(() => ({ success: false, error: new Error("late") }));
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatchWithResults: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -271,7 +271,7 @@ describe("a whole-batch failure retries the batch and reports every requirement"
       }
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "exponential", initialDelay: 100 },
       resolveBatch: h.fn,
     });
@@ -300,7 +300,7 @@ describe("a whole-batch failure retries the batch and reports every requirement"
       throw new Error(`boom${call}`);
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 2, backoff: "none" },
       resolveBatch: h.fn,
     });
@@ -321,7 +321,7 @@ describe("a whole-batch failure retries the batch and reports every requirement"
       throw new Error("fatal");
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "none", shouldRetry: () => false },
       resolveBatch: h.fn,
     });
@@ -339,7 +339,7 @@ describe("a whole-batch failure retries the batch and reports every requirement"
       throw new Error("boom");
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "linear", initialDelay: 100 },
       resolveBatch: h.fn,
     });
@@ -421,7 +421,7 @@ describe("a batch that never settles times out", () => {
     "%s: batch.timeoutMs fails every requirement, and wins over the resolver timeout",
     async (kind) => {
       const { system, log } = build({
-        batch: { enabled: true, windowMs: 10, timeoutMs: 100 },
+        batch: batch({ enabled: true, windowMs: 10, timeoutMs: 100 }),
         timeout: 5000,
         [kind]: () => new Promise(() => {}),
       });
@@ -441,7 +441,7 @@ describe("a batch that never settles times out", () => {
     "%s: with no batch.timeoutMs, the resolver timeout applies",
     async (kind) => {
       const { system, log } = build({
-        batch: { enabled: true, windowMs: 10 },
+        batch: batch({ enabled: true, windowMs: 10 }),
         timeout: 200,
         [kind]: () => new Promise(() => {}),
       });
@@ -460,7 +460,7 @@ describe("the batch window", () => {
   it("by default collects requirements raised close together into one call and runs ones raised later in another", async () => {
     const h = handler();
     const { system, log } = build({
-      batch: { enabled: true },
+      batch: batch({ enabled: true }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -484,7 +484,7 @@ describe("the batch window", () => {
   it("windowMs holds requirements back until it has passed", async () => {
     const h = handler();
     const { system } = build({
-      batch: { enabled: true, windowMs: 100 },
+      batch: batch({ enabled: true, windowMs: 100 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -499,7 +499,7 @@ describe("the batch window", () => {
   it("maxSize runs a full batch at once and leaves the rest to the window", async () => {
     const h = handler();
     const { system } = build({
-      batch: { enabled: true, windowMs: 5000, maxSize: 3 },
+      batch: batch({ enabled: true, windowMs: 5000, maxSize: 3 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -522,7 +522,7 @@ describe("the batch window", () => {
   it("takes a retracted requirement out of the batch before it runs", async () => {
     const h = handler();
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 100 },
+      batch: batch({ enabled: true, windowMs: 100 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b", "c"];
@@ -541,7 +541,7 @@ describe("the batch window", () => {
   it("never runs the handler with no requirements when the only queued one is retracted", async () => {
     const h = handler();
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 100 },
+      batch: batch({ enabled: true, windowMs: 100 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a"];
@@ -558,7 +558,7 @@ describe("the batch window", () => {
   it("settle() runs a queued batch now instead of waiting out the window", async () => {
     const h = handler();
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 600_000 },
+      batch: batch({ enabled: true, windowMs: 600_000 }),
       resolveBatch: h.fn,
     });
     const start = Date.now();
@@ -580,7 +580,7 @@ describe("stopping or destroying a system ends batched work", () => {
     async (how) => {
       const h = handler();
       const { system, log } = build({
-        batch: { enabled: true, windowMs: 100 },
+        batch: batch({ enabled: true, windowMs: 100 }),
         resolveBatch: h.fn,
       });
       system.facts.want = ["a", "b"];
@@ -606,7 +606,7 @@ describe("stopping or destroying a system ends batched work", () => {
         await g.promise;
       });
       const { system, log } = build({
-        batch: { enabled: true, windowMs: 10 },
+        batch: batch({ enabled: true, windowMs: 10 }),
         resolveBatch: h.fn,
       });
       system.facts.want = ["a", "b", "c"];
@@ -633,7 +633,7 @@ describe("stopping or destroying a system ends batched work", () => {
       await g.promise;
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -739,7 +739,7 @@ describe("retracting every requirement of a running batch aborts it", () => {
       await g.promise;
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b", "c"];
@@ -839,7 +839,7 @@ describe("a batch that fails after it was taken away from its requirements", () 
       throw new Error("aborted by the caller");
     });
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       retry: { attempts: 3, backoff: "none" },
       resolveBatch: h.fn,
     });
@@ -937,7 +937,7 @@ describe("once a batch has finished", () => {
   it("retracting its requirements later cancels nothing", async () => {
     const h = handler();
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];
@@ -955,7 +955,7 @@ describe("once a batch has finished", () => {
   it.each(["stop", "destroy"] as const)("%s() cancels nothing", async (how) => {
     const h = handler();
     const { system, log } = build({
-      batch: { enabled: true, windowMs: 10 },
+      batch: batch({ enabled: true, windowMs: 10 }),
       resolveBatch: h.fn,
     });
     system.facts.want = ["a", "b"];

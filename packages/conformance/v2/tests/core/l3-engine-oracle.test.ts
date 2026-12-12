@@ -91,8 +91,7 @@ interface ModOptions {
 function mod(options: ModOptions = {}) {
   // TODO(directive-2): `...(options.orphan ? { orphan: { when...` in constraints: is not an object literal the codemod can read; if it uses constraint data `when`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   // TODO(directive-2): cannot tell whether `when` is a function or data; if it is data (constraint data `when`), the system needs `predicates: predicates()` from "@directive-run/core/predicates"
-  // TODO(directive-2): `...(options.effects ? { effects: opti...` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
-  // TODO(directive-2): `...(options.hooks ? { hooks: options....` in a module definition cannot be checked; check the sources (F11), resolver batch (F12) and data forms (F13) it holds by hand
+  // TODO(directive-2): `effects` is not an object literal the codemod can read; if it uses effect data `on`, the system needs `predicates: predicates()` from "@directive-run/core/predicates"
   return createModule("m", {
     schema,
     init: (facts: any) => {

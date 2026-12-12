@@ -1,7 +1,7 @@
 {
   "$comment": "sha256 of every harness file (lib/harness.ts), the 2.0 codemod in packages/cli/src/lib/migrate-2 included, and the ts-morph it runs on (`runtime`). Regenerate with `pnpm --filter @directive-run/conformance oracle:update`; a PR that changes this file needs the oracle-change label.",
   "files": {
-    "../cli/src/lib/migrate-2/engine.ts": "3f8fc2e133acb91b13b2f83ca7cb88227bb9a9fc7062e932ab28e8f4fa9068ed",
+    "../cli/src/lib/migrate-2/engine.ts": "b1c89ed9c0470741fd2c648156b30c8d26301be54d702cc842f51f2a048135ae",
     "../cli/src/lib/migrate-2/rules.ts": "48daaecaf727530ddec8ce1fb32e4295f3b6b6468ba3ef95ecc5c1342d0cde87",
     "aheadOfV1.json": "908c4c52eb380fd335000c7bf01fcf13c56025a092ea00f8da2094a1b60c2d49",
     "contracts/GATE-0.md": "3cd4a4b08258f22d5abf416db9641c179b56ce1d4aafb0bedf02f46cc8f4299a",
@@ -160,7 +160,7 @@
     "lib/v2-root.ts": "e3e88a543c400cb18d33146b2de98fff550c6a0063ce8ce7b68e9247f6739fa2",
     "lib/v2-testing.ts": "a31e024d13bd5a368dd49f830883f2e4d9d4ebef758910b09a4295efddf4dfb9",
     "lib/v2-tests.ts": "3c79bcbb687b72ce8834b8501cc03f3501314fbd66dfadf7d63bda10626bdab9",
-    "oracle-baseline.json": "118246af15cbb1d921328ac4943da9c90d79c2b7fc122f197ade975e7d342a5c",
+    "oracle-baseline.json": "54caa8ec4a6f548b73677ce06251051dce5384472b5aa90b4fc54f134d520beb",
     "package.json": "73f2d5e74b8bee3acaa3a01e38f24e58694f8f1a668cc406a989a62fc672b74d",
     "scripts/__tests__/check.test.ts": "2f2e7f5b8df552fb1280b7a6607a52c9acf17cb1b43864a72086fd264bed9035",
     "scripts/__tests__/core-entries.test.ts": "7707905b7920bd6f07bf92019d19bfd6814de589b2da7e53b0298a6151d0cae2",
