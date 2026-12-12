@@ -38,6 +38,7 @@ import {
 } from "@directive-run/core/adapter-utils";
 import { history as historyFeature } from "@directive-run/core/history";
 import { inspect as inspectFeature } from "@directive-run/core/inspect";
+import { meta as metaFeature } from "@directive-run/core/meta";
 import type {
   OrchestratorStreamChunk,
   OrchestratorStreamResult,
@@ -70,6 +71,7 @@ import {
   setConversation,
   setToolCalls,
 } from "./orchestrator-bridge.js";
+import { pluginPartsNeeded } from "./plugin-parts.js";
 import { ReflectionExhaustedError } from "./reflection.js";
 import type { ReflectionEvaluation } from "./reflection.js";
 import type {
@@ -771,12 +773,16 @@ export function createMultiAgentOrchestrator(
 
   // The orchestrator installs only the parts its options use: history for
   // `debug` (timeline snapshots, checkpoint/restore), inspect for
-  // `metaContext` (it reads `system.inspect()` before each run).
+  // `metaContext` (it reads `system.inspect()` before each run). Meta is
+  // installed when a plugin declares it needs it (the PII guardrail reads fact
+  // tags), since a caller has no other way to pass a part to this system.
+  const partsNeeded = pluginPartsNeeded(plugins);
   const system = createSystem({
     modules: modulesMap,
     plugins: allPlugins,
     history: debug ? historyFeature() : undefined,
     inspect: options.metaContext ? inspectFeature() : undefined,
+    meta: partsNeeded.has("meta") ? metaFeature() : undefined,
   });
 
   system.start();

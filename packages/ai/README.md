@@ -56,6 +56,9 @@ const system = createSystem({
 Directive logs a plugin's start-up error as `[Directive] Plugin error:` and
 keeps the system running, so watch the console when you upgrade.
 
+When you pass `createFactPIIGuardrail()` in an orchestrator's `plugins`, the
+orchestrator installs `meta()` in the system it builds, so you do not pass it.
+
 ## Quick Start
 
 ```typescript

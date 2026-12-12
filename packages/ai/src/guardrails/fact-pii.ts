@@ -102,6 +102,7 @@
 
 import { hasFeature } from "@directive-run/core";
 import type { Plugin, System } from "@directive-run/core";
+import { declarePluginParts } from "../plugin-parts.js";
 
 // ============================================================================
 // Sync PII patterns
@@ -510,6 +511,8 @@ function salvageForScan(
  * The system must be built with `meta: meta()` (from
  * `@directive-run/core/meta`), which holds the tags. Without it `onInit`
  * throws `E_FEATURE_MISSING`, and every write is screened rather than none.
+ * The plugin declares that it needs meta(), so the agent and multi-agent
+ * orchestrators install meta() themselves when given it.
  *
  * @returns a `Plugin` instance ready to add to `SystemConfig.plugins`.
  */
@@ -644,9 +647,10 @@ export function createFactPIIGuardrail(
     const covered: string[] = [];
     let unanswerable = 0;
 
-    for (const key of Object.keys(
-      (systemRef as unknown as { facts?: object } | null)?.facts ?? {},
-    )) {
+    // By the names the hooks see: on a namespaced system the facts surface's
+    // own keys are module names, which no fact carries a tag under.
+    const facts = factsSurface();
+    for (const key of facts ? factKeys(facts) : []) {
       if (excludedSet.has(key)) {
         continue;
       }
@@ -1131,7 +1135,7 @@ export function createFactPIIGuardrail(
     }
   }
 
-  return {
+  const plugin: Plugin = {
     name: "fact-pii-guardrail",
 
     onInit(system) {
@@ -1343,4 +1347,6 @@ export function createFactPIIGuardrail(
       }
     },
   };
+
+  return declarePluginParts(plugin, ["meta"]);
 }

@@ -19,6 +19,8 @@ What you change, on a system you build yourself:
   it let writes through unredacted with no error. Directive logs a plugin's
   start-up error as `[Directive] Plugin error:` and keeps running, so watch the
   console.
+  When you pass the guardrail in an orchestrator's `plugins`, the orchestrator
+  installs `meta()` in the system it builds, so there is nothing to add.
 - The guardrail's `guardrail.blocked` events reach subscribers only through
   `system.observe()`. To receive them, also pass `observe: observe()`. Without
   it they are not delivered; your `onBlocked` callback still runs.
