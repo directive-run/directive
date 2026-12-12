@@ -106,7 +106,10 @@ publish needs the owner's go". To publish:
    <https://github.com/directive-run/directive/settings/variables/actions>
    (New repository variable, Name `ALLOW_MAJOR_PUBLISH`, Value `2`) or with
    `gh variable set ALLOW_MAJOR_PUBLISH --body 2 -R directive-run/directive`.
-2. Merge the Version Packages pull request. If it was merged before step 1,
+2. Start CI on the Version Packages pull request and wait until all six
+   required checks pass (see "Checks on the Version Packages pull request"
+   below). `main` will not let it merge before that.
+3. Merge the Version Packages pull request. If it was merged before step 1,
    re-run the failed Release run from the Actions tab instead.
 
 Afterwards:
@@ -219,15 +222,34 @@ change in the same pull request.
 checks that `fetch-api-reference.sh` would select it from a 2.x release tag.
 The GitHub prerelease step that used to follow it is retired.
 
-## Follow-up
+## Checks on the Version Packages pull request
 
-The Version Packages PR is opened with `GITHUB_TOKEN`, so CI does not run on
-it. Using a GitHub App token for that step needs a credential and is not part
-of this change.
+The Version Packages pull request is pushed by the release bot with
+`GITHUB_TOKEN`. `main` requires six checks (build-and-test, conformance,
+oracle-guard, package-checks, examples, e2e) with `enforce_admins` on, so it
+cannot merge until all six pass on its head. How each one gets there
+(checked 2026-12-12 on #380 and on #175, the last Version Packages pull
+request merged):
 
-Because of that, main requires its checks with `enforce_admins` on, and the
-Version Packages PR has none. To merge it, a human closes and reopens the PR
-(or pushes an empty commit to its branch), which triggers CI. As a second
-guard, `release.yml` re-runs build, typecheck, tests and the package checks
-(`check:packages`, `smoke:install`) before the publish step, so a publish
-refuses if any of them fail.
+- **oracle-guard** needs nothing. release.yml's `guard-release-pr` job
+  dispatches it on each new head (#380's head shows it passing).
+- **The other five** come from ci.yml, and the bot's push does not start
+  them. It creates a CI run for the new head that stops at "action required"
+  and runs no job: on #380's head `5bec9ca6` that is
+  <https://github.com/directive-run/directive/actions/runs/44667040434>. The
+  owner starts it: open the waiting CI run (the pull request's Checks tab, or
+  <https://github.com/directive-run/directive/actions/workflows/ci.yml?query=branch%3Achangeset-release%2Fmain>)
+  and approve or re-run it. On #175 the CI run on the merged head is attempt
+  2, started by the owner, and all six passed.
+- If no CI run is waiting for the head, close and reopen the pull request
+  (the owner did this on #175 too). ci.yml runs on the `reopened` event.
+
+Each Release run on `main` rewrites the pull request, so check that the
+six passes are on its current head before merging.
+
+As a second guard, `release.yml` re-runs build, typecheck, tests and the
+package checks (`check:packages`, `smoke:install`) before the publish step,
+so a publish refuses if any of them fail.
+
+Follow-up: a GitHub App token for the Version step would start CI by itself.
+It needs a credential the owner creates, so it is not part of this change.
