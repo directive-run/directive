@@ -78,27 +78,44 @@ function main() {
   log.header(PHASE);
 
   if (!existsSync(JSON_PATH)) {
-    // Fail rather than write a placeholder. The placeholder was five lines and
-    // exited zero, so a release built anywhere the sibling docs checkout is
-    // absent — which is every CI runner, since the release workflow checks out
-    // this repository alone — published a stub in place of the whole API
-    // reference, to the knowledge package and to every skill copy inside the
-    // plugin.
+    // Never write a placeholder. The old one was five lines and exited zero,
+    // so a release built where the sibling docs checkout is absent published a
+    // stub in place of the whole API reference, to the knowledge package and
+    // to every skill copy inside the plugin. Nothing caught it: the skill-sync
+    // check compares those copies against each other, and twelve identical
+    // stubs are perfectly in sync.
     //
-    // Nothing caught it: the skill-sync check compares those copies against
-    // each other, and twelve identical stubs are perfectly in sync.
-    throw new Error(
-      [
-        `[knowledge] api-reference.json not found at ${JSON_PATH}.`,
-        "",
-        "This file is the whole API skeleton. Writing a placeholder instead of",
-        "failing is how a stub reached npm, so this now stops the build.",
-        "",
-        "Locally: build the website docs, which generate it.",
-        "In CI: the release must produce or fetch api-reference.json before",
-        "building this package — it is not in this repository.",
-      ].join("\n"),
+    // The release generates api-reference.json from its own tree and sets
+    // REQUIRE_API_REFERENCE=1, so there a missing file stops the build.
+    if (process.env.REQUIRE_API_REFERENCE === "1") {
+      throw new Error(
+        [
+          `[knowledge] api-reference.json not found at ${JSON_PATH}.`,
+          "",
+          "REQUIRE_API_REFERENCE=1: this build publishes the API skeleton, so it",
+          "must be generated from this tree, not kept from a commit.",
+          "",
+          "release.yml generates the file before it builds, in the step",
+          "named Generate api-reference.json from this tree. Locally: build",
+          "the website docs, which generate it.",
+        ].join("\n"),
+      );
+    }
+
+    // Everywhere else (CI, a fresh clone) keep the committed api-skeleton.md:
+    // it was generated from a tree and reviewed. CI used to download the newest
+    // release's api-reference.json instead, which describes the last release,
+    // not this tree, and does not exist for a major nobody has released yet.
+    if (!existsSync(OUTPUT)) {
+      throw new Error(
+        `[knowledge] api-reference.json not found at ${JSON_PATH}, and there is no committed api-skeleton.md to keep.`,
+      );
+    }
+    log.item(
+      `No api-reference.json at ${JSON_PATH}: kept the committed api-skeleton.md unchanged.`,
     );
+    log.done(PHASE);
+    return;
   }
 
   const raw = readFileSync(JSON_PATH, "utf-8");
