@@ -5,13 +5,23 @@
 `@directive-run/ai` now runs on Directive 2.0 and needs `@directive-run/core`
 2.0 (peer range `^2.0.0`).
 
-What you change:
+What you change, on a system you build yourself:
 
 - `attachSourcesToOtel(system, ...)` reads source events through
   `system.observe()`, which 2.0 only has when you ask for it. Build that system
   with `observe: observe()` (import `observe` from
   `@directive-run/core/observe`). Without it the call throws an error with code
   `E_FEATURE_MISSING` that names the import.
+- `createFactPIIGuardrail()` finds pii-tagged facts through the system's
+  `meta()` part. Build the system with `meta: meta()` (import `meta` from
+  `@directive-run/core/meta`). Without it the guardrail throws an error with
+  code `E_FEATURE_MISSING` that names `meta()` when the system starts. Before,
+  it let writes through unredacted with no error. Directive logs a plugin's
+  start-up error as `[Directive] Plugin error:` and keeps running, so watch the
+  console.
+- The guardrail's `guardrail.blocked` events reach subscribers only through
+  `system.observe()`. To receive them, also pass `observe: observe()`. Without
+  it they are not delivered; your `onBlocked` callback still runs.
 
 What stays the same: the orchestrator options. `debug: true` still records the
 debug timeline and makes `checkpoint()` and `restore()` work, and they still

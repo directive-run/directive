@@ -263,6 +263,8 @@ it("processes intermediate state", async () => {
 ```typescript
 import { createCoverageTracker } from "@directive-run/core/testing";
 
+// A system you build yourself needs inspect() and observe() on createSystem
+// (from "@directive-run/core/inspect" and "/observe"); createTestSystem adds them.
 const tracker = createCoverageTracker(system);
 
 await tracker.run(async () => {
@@ -285,6 +287,8 @@ Capture observation events for assertion-based testing:
 ```typescript
 import { createTestObserver } from "@directive-run/core/testing";
 
+// A system you build yourself needs observe() from "@directive-run/core/observe"
+// on createSystem; createTestSystem adds it.
 const observer = createTestObserver(system);
 
 system.facts.count = 5;

@@ -22,7 +22,7 @@
 //
 // With no lab on disk it stops with exit 2 and claims no result.
 //
-// Usage: pnpm --filter @directive-run/core-next consumer:alpha <2.0.tgz>
+// Usage: pnpm --filter @directive-run/core consumer:alpha <2.0.tgz>
 //          [--version <v>]               the version the tarball holds (default 2.0.0-alpha.0)
 //          [--cli <cli.js>]              the codemod for a beta (default: packages/cli/dist/cli.js)
 //          [--baseline <core-1.35.tgz>]  default: `npm pack @directive-run/core@1.35.0`

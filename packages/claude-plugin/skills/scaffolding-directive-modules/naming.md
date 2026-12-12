@@ -57,7 +57,7 @@ Declared via `effects: { name: { run: (facts, prevFacts, derived) => … } }`. R
 
 ### `sources` — typed external event subscriptions
 
-The inbound dual of effects. Declared via `sources: { name: { attach: (publish) => cleanup } }`. The runtime mounts each source once at `system.start()` and unmounts at `system.stop()`. Inside `attach`, the source subscribes to an external event stream (WebSocket, Supabase realtime, browser events, MCP server lifecycle) and calls `publish(eventName, payload)` to dispatch into the system's event queue. Sources are the canonical replacement for `useEffect(() => subscribe(); return unsubscribe)` patterns. See [`sources.md`](./sources.md).
+The inbound dual of effects. Declared via `sources: { name: source({ attach: (publish) => cleanup }) }`, with `source` imported from `@directive-run/core/source` (Directive 2.0; an unwrapped entry throws at `createSystem`). The runtime mounts each source once at `system.start()` and unmounts at `system.stop()`. Inside `attach`, the source subscribes to an external event stream (WebSocket, Supabase realtime, browser events, MCP server lifecycle) and calls `publish(eventName, payload)` to dispatch into the system's event queue. Sources are the canonical replacement for `useEffect(() => subscribe(); return unsubscribe)` patterns. See [`sources.md`](./sources.md).
 
 ### `events` — typed mutation entry points
 

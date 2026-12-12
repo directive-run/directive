@@ -9,7 +9,7 @@
  * Run: tsx scripts/generate-api-skeleton.ts
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { log } from "../../../scripts/lib/log";
@@ -199,6 +199,31 @@ function declaredExports(dtsPath: string): string[] {
 }
 
 /**
+ * The directory under packages/ of the public package `@directive-run/<key>`.
+ *
+ * Looked up by name, not assumed: since the 2.0 name swap, packages/core holds
+ * the private 1.x copy (`@directive-run/core-v1`) and `@directive-run/core`
+ * lives in packages/core-next.
+ */
+function packageDir(key: "core" | "ai"): string {
+  const name = `@directive-run/${key}`;
+  const packages = join(REPO_ROOT, "packages");
+  for (const dir of readdirSync(packages)) {
+    const file = join(packages, dir, "package.json");
+    if (!existsSync(file)) {
+      continue;
+    }
+    const pkg = JSON.parse(readFileSync(file, "utf-8"));
+    if (pkg.name === name && pkg.private !== true) {
+      return dir;
+    }
+  }
+  throw new Error(
+    `[knowledge] no public package named ${name} under packages/`,
+  );
+}
+
+/**
  * Name every export the published reference does not carry yet.
  *
  * `api-reference.json` is fetched from **the newest release that carries the
@@ -217,7 +242,7 @@ function declaredExports(dtsPath: string): string[] {
 function undocumented(key: "core" | "ai", entries: ApiDocEntry[]): string[] {
   const documented = new Set(entries.map((entry) => entry.name));
   const missing = declaredExports(
-    join(REPO_ROOT, "packages", key, "dist", "index.d.ts"),
+    join(REPO_ROOT, "packages", packageDir(key), "dist", "index.d.ts"),
   )
     .filter((name) => !documented.has(name))
     .sort();

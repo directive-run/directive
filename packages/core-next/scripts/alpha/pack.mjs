@@ -11,7 +11,7 @@
 // is no swap commit: nothing in the repo changes, and packages/core, the
 // changesets config, release.yml and every branch are left alone.
 //
-// Usage: pnpm --filter @directive-run/core-next pack:alpha [--version <v>] [--out <dir>] [--no-build]
+// Usage: pnpm --filter @directive-run/core pack:alpha [--version <v>] [--out <dir>] [--no-build]
 //   --version   the version to pack (default 2.0.0-alpha.0), e.g. 2.0.0-beta.0
 //   --out       where the tarball goes (default: <tmpdir>/directive-<prerelease id>);
 //               a relative path is read from where pnpm was run

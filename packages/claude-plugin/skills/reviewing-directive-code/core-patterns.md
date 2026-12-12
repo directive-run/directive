@@ -112,13 +112,17 @@ const myModule = createModule("name", {
 
 ```typescript
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 import { loggingPlugin, devtoolsPlugin } from "@directive-run/core/plugins";
 
 // Single module – direct access: system.facts.count
+// Optional parts (history, inspect, observe, meta, ...) are imports in 2.0
 const system = createSystem({
   module: myModule,
   plugins: [loggingPlugin(), devtoolsPlugin()],
-  history: { maxSnapshots: 100 },
+  history: history({ maxSnapshots: 100 }),
+  inspect: inspect(), // devtoolsPlugin's inspection panel reads it
 });
 
 // Multi-module – namespaced access: system.facts.auth.token

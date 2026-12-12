@@ -223,6 +223,7 @@ publish closure (if any) receives lifecycle events.
 
 ```ts
 import { createSystem, createModule, t } from "@directive-run/core";
+import { source } from "@directive-run/core/source";
 import type { SourcePublish } from "@directive-run/core";
 import { createMCPAdapter } from "@directive-run/ai/mcp";
 
@@ -279,7 +280,7 @@ function makeOrchestrator() {
         Object.values(facts.mcp.servers).every((s) => s === "connected"),
     },
     sources: {
-      mcpLifecycle: {
+      mcpLifecycle: source({
         attach: (publish) => {
           publishRef = publish;
           // Kick the adapter's connection lifecycle once the source is
@@ -290,7 +291,7 @@ function makeOrchestrator() {
             await adapter.disconnect();
           };
         },
-      },
+      }),
     },
   });
 
@@ -340,10 +341,14 @@ either redacts (default) or alerts:
 
 ```ts
 import { createSystem } from "@directive-run/core";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
 import { createFactPIIGuardrail } from "@directive-run/ai/guardrails";
 
 const system = createSystem({
   module: customer,                 // schema tags `email` + `ssn` with `tags: ['pii']`
+  meta: meta(),                     // required: finds the pii tags
+  observe: observe(),               // delivers guardrail.blocked events
   plugins: [
     createFactPIIGuardrail({
       mode: "redact",               // 'redact' (default) | 'alert'
@@ -355,6 +360,15 @@ const system = createSystem({
   ],
 });
 ```
+
+**Parts the system needs (Directive 2.0):** the guardrail finds pii-tagged
+facts through `meta()`, so pass `meta: meta()` from `@directive-run/core/meta`.
+Without it the guardrail throws an error with code `E_FEATURE_MISSING` that
+names `meta()` when the system starts (Directive logs a plugin's start-up error
+as `[Directive] Plugin error:` and keeps running). Before, it let writes through
+unredacted with no error. Its `guardrail.blocked` events reach subscribers only
+through `system.observe()`, so pass `observe: observe()` from
+`@directive-run/core/observe` to receive them. `onBlocked` runs either way.
 
 **Modes:**
 
@@ -418,7 +432,10 @@ install-error nag for the other.
 
 `attachSourcesToOtel(system, { tracer, serviceName })` bridges the
 `system.observe()` source lifecycle (`source.attach` / `.publish` /
-`.detach` / `.error`) into OTel spans. Pairs with `createOtelPlugin`
+`.detach` / `.error`) into OTel spans. In Directive 2.0 that system must be
+built with `observe: observe()` (import `observe` from
+`@directive-run/core/observe`); without it the call throws an error with code
+`E_FEATURE_MISSING` that names the import. Pairs with `createOtelPlugin`
 which exports the agent-side trace surface; the two together cover
 the entire publish-to-prompt pipeline:
 
@@ -471,7 +488,7 @@ LLM tokens are a per-generation hot stream. Wrap them in an
 ```ts
 // WRONG — sources are mount-once; tokens are per-call
 sources: {
-  llmTokens: {
+  llmTokens: source({
     attach: (publish) => {
       const stream = openai.chat.completions.create({ stream: true });
       for await (const chunk of stream) {
@@ -479,7 +496,7 @@ sources: {
       }
       return () => stream.abort();
     },
-  },
+  }),
 },
 
 // RIGHT — tokens flow through the runStream AsyncIterable
@@ -519,7 +536,7 @@ resolvers: {
 
 // RIGHT — declare a source; the engine owns the lifecycle
 sources: {
-  inventoryPoll: {
+  inventoryPoll: source({
     attach: (publish) => {
       const id = setInterval(async () => {
         const latest = await fetch("/api/inventory");
@@ -527,7 +544,7 @@ sources: {
       }, 5000);
       return () => clearInterval(id);
     },
-  },
+  }),
 },
 ```
 

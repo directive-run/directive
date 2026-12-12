@@ -51,12 +51,17 @@ Does module A need to read module B's state in constraints/effects/derivations?
 
 ```typescript
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 import { loggingPlugin, devtoolsPlugin } from "@directive-run/core/plugins";
 
+// Directive 2.0: optional parts (history, inspect, observe, meta, ...) are
+// imports passed to createSystem. A part you do not pass is not bundled.
 const system = createSystem({
   module: myModule,
   plugins: [loggingPlugin(), devtoolsPlugin()],
-  history: { maxSnapshots: 100 },
+  history: history({ maxSnapshots: 100 }),
+  inspect: inspect(), // devtoolsPlugin's inspection panel reads it
 });
 
 system.start();
@@ -326,11 +331,12 @@ events.auth.login({ token: "abc" });   // Multi-module
 
 ```typescript
 import { useSystem } from "@directive-run/react";
+import { history } from "@directive-run/core/history";
 
 function GameBoard() {
   const gameSystem = useSystem({   // Created on mount, destroyed on unmount
     module: gameModule,
-    history: true,
+    history: history(),
   });
   const score = useSelector(gameSystem, (s) => s.facts.score);
 
@@ -476,6 +482,8 @@ persistencePlugin({ key: "app", storage: localStorage, version: 1, migrate: (old
 ---
 
 ## Inspecting System State
+
+Needs `inspect: inspect()` from `@directive-run/core/inspect` on `createSystem` (Directive 2.0).
 
 ```typescript
 const inspection = system.inspect();

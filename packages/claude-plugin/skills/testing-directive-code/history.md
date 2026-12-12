@@ -19,16 +19,17 @@ What's the use case?
 
 ```typescript
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 
 const system = createSystem({
   module: myModule,
-  history: {
+  history: history({
     maxSnapshots: 100, // Cap memory usage (default: 100)
-  },
+  }),
 });
 ```
 
-History is disabled by default. When disabled, `system.history` is `null`. When enabled, snapshots are recorded automatically after every fact mutation.
+History is an import in Directive 2.0: pass `history: history()` from `@directive-run/core/history` to turn it on. Without it, reading `system.history` throws an error with code `E_FEATURE_MISSING` that names the import (1.x returned `null`). `history: true` from 1.x throws at `createSystem`; run `directive migrate 2` to rewrite it. When enabled, snapshots are recorded automatically after every fact mutation.
 
 ## Filtering Snapshot Events
 
@@ -65,10 +66,10 @@ In a multi-module system, control which modules create snapshots at the system l
 ```typescript
 const system = createSystem({
   modules: { ui: uiModule, game: gameModule },
-  history: {
+  history: history({
     maxSnapshots: 100,
     snapshotModules: ["game"], // Only game events create snapshots
-  },
+  }),
 });
 ```
 
@@ -82,7 +83,7 @@ const system = createSystem({
 ## Core API: `system.history` (`HistoryAPI`)
 
 ```typescript
-const history = system.history; // HistoryAPI | null
+const history = system.history; // HistoryAPI; throws E_FEATURE_MISSING without history()
 
 if (history) {
   // Read-only state
@@ -191,7 +192,7 @@ function HistoryToolbar() {
 ```typescript
 const system = createSystem({
   module: editorModule,
-  history: { maxSnapshots: 200 },
+  history: history({ maxSnapshots: 200 }),
 });
 
 system.start();
@@ -201,7 +202,7 @@ system.facts.text = "Hello";
 system.facts.text = "Hello, world";
 system.facts.text = "Hello, world!";
 
-const history = system.history!;
+const history = system.history;
 
 // Undo (one step back)
 history.goBack();
@@ -241,7 +242,7 @@ Snapshots are taken **once per reconciliation cycle**, not per individual fact c
 Changesets group snapshots from **multiple separate events** into one undo/redo unit. Useful when a single user action triggers a sequence of events.
 
 ```typescript
-const history = system.history!;
+const history = system.history;
 
 // Two separate events = two snapshots
 system.events.pickUp({ index: 0 });      // → snapshot 1
@@ -274,7 +275,7 @@ Always close your changesets. If you forget `endChangeset()`, all subsequent mut
 Serialize the full snapshot history for bug reports or debugging.
 
 ```typescript
-const history = system.history!;
+const history = system.history;
 
 // Export — returns a JSON string
 const exported = history.export();
@@ -297,13 +298,13 @@ Every fact mutation creates a snapshot. Cap the number to control memory:
 
 ```typescript
 // Low memory — keeps last 20 snapshots, discards oldest
-history: { maxSnapshots: 20 },
+history: history({ maxSnapshots: 20 }),
 
 // Development — generous cap for deep debugging
-history: { maxSnapshots: 500 },
+history: history({ maxSnapshots: 500 }),
 
 // Default if not specified
-history: true, // maxSnapshots defaults to 100
+history: history(), // maxSnapshots defaults to 100
 ```
 
 When the cap is reached, the oldest snapshot is discarded (ring buffer / FIFO).
@@ -316,15 +317,15 @@ When the cap is reached, the oldest snapshot is discarded (ring buffer / FIFO).
 // WRONG — snapshots consume memory on every mutation
 const system = createSystem({
   module: myModule,
-  history: true,
+  history: history(),
 });
 
 // CORRECT — gate on environment
 const system = createSystem({
   module: myModule,
   history: process.env.NODE_ENV === "development"
-    ? { maxSnapshots: 100 }
-    : false,
+    ? history({ maxSnapshots: 100 })
+    : undefined,
 });
 ```
 
@@ -346,19 +347,22 @@ history.endChangeset();
 ### Accessing history when disabled
 
 ```typescript
-// WRONG — history not enabled, system.history is null
+// WRONG — history not configured: reading system.history throws
+// E_FEATURE_MISSING (1.x returned null, so the old null check no longer works)
 const system = createSystem({ module: myModule });
-system.history.goBack(); // TypeError!
+system.history.goBack(); // throws: pass history() from "@directive-run/core/history"
 
-// CORRECT — check before using
-if (system.history) {
+// CORRECT — probe with hasFeature before using (it never throws)
+import { hasFeature } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+if (hasFeature(system, history)) {
   system.history.goBack();
 }
 
 // Or enable it
 const system = createSystem({
   module: myModule,
-  history: true,
+  history: history(),
 });
 ```
 

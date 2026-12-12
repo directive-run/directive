@@ -234,11 +234,11 @@ resolvers: {
 resolvers: {
   fetchUsers: {
     requirement: "FETCH_USER",
-    batch: {
-      enabled: true,
+    // Directive 2.0: wrap with batch() from "@directive-run/core/batch"
+    batch: batch({
       windowMs: 50,     // Collect requirements for 50ms
       maxSize: 20,      // Flush immediately at 20 items
-    },
+    }),
     resolveBatch: async (reqs, context) => {
       const ids = reqs.map((req) => req.userId);
       context.facts.users = await fetchUsersBatch(ids);

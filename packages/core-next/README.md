@@ -20,6 +20,24 @@ Constraint-driven runtime for TypeScript. Declare requirements, let the runtime 
 npm install @directive-run/core
 ```
 
+This README describes Directive 2.0. In 2.0 the optional parts of a system
+(history, trace, inspect, observe, meta, dynamic definitions, distributable
+snapshots, data-form definitions, module sources and resolver batching) are
+imports you pass to `createSystem`. A part you do not import is not in your
+bundle. The quick start below uses none of them.
+
+Upgrading from 1.x: read the
+[migration guide](https://github.com/directive-run/directive/blob/main/packages/core-next/MIGRATION.md),
+then run the codemod on your source:
+
+```bash
+npx @directive-run/cli migrate 2 src
+```
+
+It rewrites 1.x options to the 2.0 imports and leaves a
+`// TODO(directive-2)` comment wherever it cannot decide. Search for those
+lines and settle each one, then run `tsc --noEmit` and your tests.
+
 ## Quick Start
 
 ```typescript
@@ -173,11 +191,53 @@ system.events.addItem({ name: "Widget", price: 9.99 });
 | [`@directive-run/solid`](https://www.npmjs.com/package/@directive-run/solid) | Solid.js 1+ | `Accessor` signals |
 | [`@directive-run/lit`](https://www.npmjs.com/package/@directive-run/lit) | Lit 3+ | `ReactiveController` classes |
 
+## Optional Parts
+
+Pass each part you use to `createSystem` under its own key:
+
+```ts
+import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
+
+const system = createSystem({
+  module: counter,
+  history: history({ maxSnapshots: 50 }),
+  inspect: inspect(),
+});
+
+system.history.goBack();
+system.inspect();
+```
+
+| You use | Pass to `createSystem` | Import from |
+|---------|------------------------|-------------|
+| `system.history`, `system.onHistoryChange` | `history: history()` | `@directive-run/core/history` |
+| `system.trace` | `trace: trace()` (brings `inspect()` with it) | `@directive-run/core/trace` |
+| `system.inspect()` | `inspect: inspect()` | `@directive-run/core/inspect` |
+| `system.observe()` | `observe: observe()` | `@directive-run/core/observe` |
+| `system.meta`, and tags that drive redaction | `meta: meta()` | `@directive-run/core/meta` |
+| `register`, `assign`, `unregister`, `call`, `isDynamic`, `listDynamic` | `dynamic: dynamic()` | `@directive-run/core/dynamic` |
+| `getDistributableSnapshot()`, `watchDistributableSnapshot()` | `distributable: distributable()` | `@directive-run/core/distributable` |
+| Definitions written as data, such as `when: { count: { $gt: 5 } }` | `predicates: predicates()` | `@directive-run/core/predicates` |
+
+Two parts wrap one definition instead of going to `createSystem`: `source(def)`
+from `@directive-run/core/source` around each module `sources:` entry, and
+`batch({ ... })` from `@directive-run/core/batch` for a resolver's batching.
+
+Using a member of a part you did not pass throws an error with code
+`E_FEATURE_MISSING` whose message names the import. Calling it is also a
+type error. To check for a part without throwing, use
+`hasFeature(system, history)` from `@directive-run/core`.
+
+`restore()`, `getSnapshot()`, `registerModule()` and plugins stay built in.
+
 ## Subpath Exports
 
 | Import | Purpose |
 |--------|---------|
-| `@directive-run/core` | Core runtime &ndash; modules, systems, schema types |
+| `@directive-run/core` | Core runtime &ndash; modules, systems, schema types, `hasFeature` |
+| `@directive-run/core/history`, `/trace`, `/inspect`, `/observe`, `/meta`, `/dynamic`, `/distributable`, `/predicates`, `/source`, `/batch` | The optional parts above, one import each |
 | `@directive-run/core/plugins` | Logging, devtools, persistence, observability, circuit breaker |
 | `@directive-run/core/testing` | Mock resolvers, fake timers, assertion helpers |
 | `@directive-run/core/migration` | Redux/Zustand/XState migration helpers |
@@ -186,7 +246,7 @@ system.events.addItem({ name: "Widget", price: 9.99 });
 
 ## Observability
 
-Every system exposes a typed `system.observe(observer)` stream – one listener receives every observation event with full TypeScript narrowing on `event.type`. Source-publish, source-drop, fact-change, constraint evaluation, requirement lifecycle, resolver lifecycle, and effect runs all flow through the same channel.
+A system built with `observe: observe()` (from `@directive-run/core/observe`) exposes a typed `system.observe(observer)` stream – one listener receives every observation event with full TypeScript narrowing on `event.type`. Source-publish, source-drop, fact-change, constraint evaluation, requirement lifecycle, resolver lifecycle, and effect runs all flow through the same channel.
 
 ```ts
 const unsubscribe = system.observe((event) => {
