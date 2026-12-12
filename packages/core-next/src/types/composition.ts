@@ -1000,26 +1000,19 @@ export interface SingleModuleSystem<
 
 /**
  * Events dispatcher for a single module (direct access).
- *
- * `S["events"]` of `any` (as in `SingleModuleSystem<any>`) is one dispatcher
- * taking any payload, so a concrete system stays assignable there (1.35
- * parity). Without it the conditional below distributes `any` into
- * `Record<string, never> | { [x: string]: (() => void) | ((payload:
- * { [x: string]: any }) => void) }`, which a dispatcher with a typed payload
- * is not assignable to; 1.35 never compared it, as its one type parameter
- * took the variance shortcut that `F`'s conditional slots now skip.
  */
-type SingleModuleEvents<S extends ModuleSchema> = 0 extends 1 & S["events"]
-  ? { [event: string]: (payload?: any) => void }
-  : S["events"] extends Record<string, unknown>
-    ? {
-        [E in keyof S["events"]]: S["events"][E] extends Record<string, unknown>
-          ? keyof S["events"][E] extends never
-            ? () => void
-            : (payload: InferEventPayload<S["events"][E]>) => void
-          : () => void;
-      }
-    : Record<string, never>;
+type SingleModuleEvents<S extends ModuleSchema> = S["events"] extends Record<
+  string,
+  unknown
+>
+  ? {
+      [E in keyof S["events"]]: S["events"][E] extends Record<string, unknown>
+        ? keyof S["events"][E] extends never
+          ? () => void
+          : (payload: InferEventPayload<S["events"][E]>) => void
+        : () => void;
+    }
+  : Record<string, never>;
 
 // ============================================================================
 // Type Guards
