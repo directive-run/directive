@@ -15,6 +15,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,6 +50,7 @@ import {
   type CoreEntry,
   coreEntries,
   v2Entries,
+  v2FeatureEntries,
 } from "../../lib/core-entries.js";
 import { FUZZ_DEFAULT_RUNS, maxRunaways, v2Cases } from "../../lib/fuzz.js";
 import {
@@ -103,10 +105,11 @@ function cleanReports(): Record<string, JsonReport> {
       };
     }),
   });
-  // On v2 the layer gate skips what core-next has not built yet.
+  // On v2 the layer gate skips what core-next has not built yet, and the
+  // project runs the port's codemod output, v2/tests/x.
   const portFile = (rel: string, project: string) =>
     file(
-      rel,
+      project.startsWith("conformance:v2") ? `v2/${rel}` : rel,
       Object.keys(layers[rel]?.tests ?? {}).map((k) => k.replace(/ #\d+$/, "")),
       (n) =>
         project.startsWith("conformance:v2") &&
@@ -121,6 +124,9 @@ function cleanReports(): Record<string, JsonReport> {
         {
           length:
             coreEntries().length +
+            (engine.startsWith("conformance:v2")
+              ? v2FeatureEntries().length
+              : 0) +
             (engine.startsWith("conformance:v1") ? 6 : 5),
         },
         (_, i) => `engine identity (${engine}) > case ${i}`,
@@ -191,6 +197,48 @@ describe("the census", () => {
     expect(census(repoRoot, reports).join("\n")).toMatch(
       /conformance:local: tests\/plugins\/logging\.test\.ts did not run/,
     );
+  });
+
+  it("fails a v2 project that runs a port instead of its codemod output", () => {
+    const reports = cleanReports();
+    const v2 = reports["conformance:v2"] as JsonReport;
+    const at = v2.testResults.findIndex((f) =>
+      f.name.endsWith("/v2/tests/core/blackbox-facts.test.ts"),
+    );
+    const ran = v2.testResults[at] as JsonReport["testResults"][number];
+    v2.testResults[at] = {
+      ...ran,
+      name: join(conformance, "tests/core/blackbox-facts.test.ts"),
+    };
+    const failures = census(repoRoot, reports).join("\n");
+    expect(failures).toMatch(
+      /conformance:v2: tests\/core\/blackbox-facts\.test\.ts ran, but the v2 projects run its codemod output/,
+    );
+    expect(failures).toMatch(
+      /conformance:v2: tests\/core\/blackbox-facts\.test\.ts did not run/,
+    );
+  });
+
+  it("fails when a v2 file is missing or a v2 test is renamed", () => {
+    const reports = cleanReports();
+    const dist = reports["conformance:v2:dist"] as JsonReport;
+    dist.testResults = dist.testResults.filter(
+      (f) => !f.name.endsWith("/v2/tests/core/blackbox-facts.test.ts"),
+    );
+    const v2 = reports["conformance:v2"] as JsonReport;
+    const renamed = v2.testResults
+      .find((f) => f.name.endsWith("/v2/tests/core/blackbox-facts.test.ts"))
+      ?.assertionResults.find((a) => a.status === "passed") as {
+      ancestorTitles: string[];
+      title: string;
+    };
+    const was = [...renamed.ancestorTitles, renamed.title].join(" > ");
+    renamed.title = `${renamed.title} (renamed)`;
+    const failures = census(repoRoot, reports).join("\n");
+    expect(failures).toMatch(
+      /conformance:v2:dist: tests\/core\/blackbox-facts\.test\.ts did not run/,
+    );
+    expect(failures).toContain(`"${was}" did not run`);
   });
 
   it("fails when v2 skips a test at or below its layer", () => {
@@ -906,6 +954,39 @@ describe("the vitest config", () => {
     ).toMatch(/conformance:local test options differ/);
   });
 
+  it("rejects a v2 project that runs the ports or wraps the engine", () => {
+    const v2 = (c: Config) =>
+      c.test.projects.find(
+        (p) => p.test.name === "conformance:v2",
+      ) as Config["test"]["projects"][number];
+    expect(
+      tamper((c) => {
+        v2(c).test.include = [
+          "tests/**/*.test.ts",
+          ...(v2(c).test.include as string[]).slice(1),
+        ];
+      }),
+    ).toMatch(/conformance:v2 test options differ/);
+    // The old shim's shape: the root specifier to a module of the suite's.
+    expect(
+      tamper((c) => {
+        (v2(c).resolve as { alias: unknown[] }).alias.unshift({
+          find: /^@directive-run\/core$/,
+          replacement: join(conformance, "lib/wrapper.ts"),
+        });
+      }),
+    ).toMatch(/conformance:v2 aliases differ/);
+    // A feature entry dropped from the aliases.
+    expect(
+      tamper((c) => {
+        const alias = (v2(c).resolve as { alias: { find: RegExp }[] }).alias;
+        (v2(c).resolve as { alias: unknown[] }).alias = alias.filter(
+          (a) => a.find.source !== "^@directive-run\\/core\\/history$",
+        );
+      }),
+    ).toMatch(/conformance:v2 aliases differ/);
+  });
+
   it("rejects core aliased to another engine", () => {
     expect(
       tamper((c) => {
@@ -959,9 +1040,22 @@ describe("the vitest config", () => {
 });
 
 describe("the harness lock", () => {
+  let root: string;
   let copy: string;
   beforeAll(() => {
-    copy = mkdtempSync(join(tmpdir(), "conformance-lock-"));
+    // A repo slice: the conformance harness and the 2.0 codemod it locks,
+    // which resolves ts-morph where the real one does.
+    root = mkdtempSync(join(tmpdir(), "conformance-lock-"));
+    copy = join(root, "packages/conformance");
+    cpSync(
+      join(repoRoot, "packages/cli/src/lib/migrate-2"),
+      join(root, "packages/cli/src/lib/migrate-2"),
+      { recursive: true },
+    );
+    symlinkSync(
+      join(repoRoot, "packages/cli/node_modules"),
+      join(root, "packages/cli/node_modules"),
+    );
     for (const f of [
       "helpers",
       "self",
@@ -980,7 +1074,7 @@ describe("the harness lock", () => {
       cpSync(join(conformance, f), join(copy, f), { recursive: true });
     }
   });
-  afterAll(() => rmSync(copy, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
   const tampered = (edit: () => void, undo: () => void) => {
     edit();
     try {
@@ -1051,6 +1145,63 @@ describe("the harness lock", () => {
         () => writeFileSync(ahead, aheadBefore),
       ),
     ).toMatch(/aheadOfV1\.json differs/);
+  });
+
+  it("rejects a codemod edit made without oracle:update", () => {
+    const path = join(root, "packages/cli/src/lib/migrate-2/rules.ts");
+    const before = readFileSync(path, "utf8");
+    expect(
+      tampered(
+        () =>
+          writeFileSync(
+            path,
+            before.replace(
+              'export const TODO_PREFIX = "TODO(directive-2):";',
+              'export const TODO_PREFIX = "NOTE(directive-2):";',
+            ),
+          ),
+        () => writeFileSync(path, before),
+      ),
+    ).toMatch(/\.\.\/cli\/src\/lib\/migrate-2\/rules\.ts differs/);
+  });
+
+  it("rejects a codemod file added, or importing what the lock does not cover", () => {
+    const added = join(root, "packages/cli/src/lib/migrate-2/extra.ts");
+    expect(
+      tampered(
+        () => writeFileSync(added, "export {};\n"),
+        () => rmSync(added),
+      ),
+    ).toMatch(/migrate-2\/extra\.ts is not in harness\.lock\.json/);
+    const engine = join(root, "packages/cli/src/lib/migrate-2/engine.ts");
+    const before = readFileSync(engine, "utf8");
+    const text = tampered(
+      () =>
+        writeFileSync(
+          engine,
+          `import "../outside.js";\nimport "picocolors";\n${before}`,
+        ),
+      () => writeFileSync(engine, before),
+    );
+    expect(text).toMatch(
+      /migrate-2\/engine\.ts imports \.\.\/outside\.js, which harness\.lock\.json does not cover/,
+    );
+    expect(text).toMatch(/imports picocolors, which harness\.lock\.json/);
+  });
+
+  it("rejects the codemod running on a ts-morph the lock does not pin", () => {
+    const path = join(copy, "harness.lock.json");
+    const before = readFileSync(path, "utf8");
+    const lock = JSON.parse(before) as { runtime: Record<string, string> };
+    lock.runtime["ts-morph"] = "27.0.2";
+    expect(
+      tampered(
+        () => writeFileSync(path, JSON.stringify(lock)),
+        () => writeFileSync(path, before),
+      ),
+    ).toMatch(
+      /the codemod runs on ts-morph 28\.0\.0, but harness\.lock\.json pins 27\.0\.2/,
+    );
   });
 
   // An engine PR may change the lock alongside a signed divergence
@@ -1176,6 +1327,8 @@ describe("the oracle guard", () => {
       "packages/conformance/oracle-baseline.json",
       "packages/conformance/layers.rules.json",
       "packages/conformance/v1-pin.json",
+      "packages/cli/src/lib/migrate-2/engine.ts",
+      "packages/cli/src/lib/migrate-2/rules.ts",
       ".github/workflows/ci.yml",
       ".github/workflows/oracle-guard.yml",
       "package.json",
@@ -1194,8 +1347,11 @@ describe("the oracle guard", () => {
       checkPullRequest(
         [
           "packages/conformance/tests/core/clock.test.ts",
+          "packages/conformance/v2/tests/core/clock.test.ts",
+          "packages/conformance/v2/codemodTodo.json",
           "packages/conformance/README.md",
           "packages/conformance/layers.json",
+          "packages/cli/src/commands/migrate.ts",
           "packages/core/src/core/engine.ts",
           "packages/react/package.json",
         ],
@@ -1238,6 +1394,15 @@ describe("the oracle guard", () => {
       ).toMatch(/needs the oracle-change label/);
     });
 
+    it("needs the label when the codemod's ts-morph moves", () => {
+      expect(
+        edit(
+          "  ts-morph@28.0.0:\n    resolution: {integrity: sha512-",
+          "  ts-morph@28.0.0:\n    resolution: {integrity: sha512-X",
+        ),
+      ).toMatch(/needs the oracle-change label/);
+    });
+
     it("does not need it for an unrelated package", () => {
       expect(
         edit(
@@ -1258,6 +1423,7 @@ describe("the oracle guard", () => {
       "packages/conformance/layers.rules.json",
       "packages/conformance/aheadOfV1.json",
       "packages/conformance/tsconfig.json",
+      "packages/cli/src/lib/migrate-2/rules.ts",
     ]) {
       const changed = ["packages/core-next/src/kernel.ts", harness];
       expect(checkPullRequest(changed, ["oracle-change"]).join("\n")).toMatch(

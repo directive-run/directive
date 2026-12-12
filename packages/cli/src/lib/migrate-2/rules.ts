@@ -228,6 +228,18 @@ export const CONSUMER_RULES: ReadonlyArray<{
     features: ["observe"],
   },
   {
+    row: "F9",
+    callee: "assertDynamic",
+    kind: "system-arg",
+    features: ["dynamic"],
+  },
+  {
+    row: "F9",
+    callee: "assertNotDynamic",
+    kind: "system-arg",
+    features: ["dynamic"],
+  },
+  {
     row: "F5",
     callee: "useInspect",
     kind: "system-arg",
@@ -280,6 +292,8 @@ export const DATA_FORM_RULES: ReadonlyArray<{
   key: string;
   what: string;
   objectOnly: boolean;
+  /** 1.35 also sends a non-function literal (null, 42, …) down the data path. */
+  literal?: boolean;
 }> = [
   {
     row: "F13",
@@ -308,6 +322,7 @@ export const DATA_FORM_RULES: ReadonlyArray<{
     key: "compute",
     what: "derivation data `compute`",
     objectOnly: true,
+    literal: true,
   },
 ];
 

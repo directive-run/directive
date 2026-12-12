@@ -25,7 +25,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { ts } from "ts-morph";
 import { defaultRepoRoot, v1PackageDir } from "../../lib/core-entries.js";
-import { V2_DEFINITIONS, V2_FEATURES } from "../../lib/v2-features.js";
+import { V2_FEATURES } from "../../lib/v2-normalise.js";
 import { declarationEntries } from "./surface.js";
 
 const typesDir = join(defaultRepoRoot, "packages/conformance/contracts/types");
@@ -133,13 +133,13 @@ function tsc(dir: string, compilerOptions: object, files: string[]): string {
 }
 
 /**
- * Temporary (RFC Q7): delete before the beta tag, with the shim.
- *
  * check.ts's `./features.js`: the createSystem options every fixture system
  * spreads in. The workspace engine has no opt-in features: `{}`. On
- * core-next, every slot in V2_FEATURES that core-next declares a subpath
- * for, so check.ts's systems are a migrated 1.35 app's (which passes every
- * feature), as the shim makes them at runtime. A slot left out types its
+ * core-next, every system feature in lib/v2-normalise.ts V2_FEATURES (all
+ * but the `wrap` kind, batch() and source(), which wrap a definition) that
+ * core-next declares a subpath for, as option values, so check.ts's systems
+ * are a migrated 1.35 app's (which passes every feature), as the harness's
+ * own systems are at runtime (diff/features.ts). A slot left out types its
  * members `Missing<K>`, and (d) then fails, so this cannot pass by dropping one.
  *
  * It also exports `F12Batch<S>`, which (b)'s lifecycle-hook check applies to
@@ -161,9 +161,9 @@ export function featuresFixture(engine: TypeEngine): string {
   }
   const entries = declarationEntries(nextDir);
   // batch() and source() wrap a definition, not a createSystem slot.
-  const slots = V2_FEATURES.filter(
-    (slot) => !V2_DEFINITIONS.has(slot) && `./${slot}` in entries,
-  );
+  const slots = Object.entries(V2_FEATURES)
+    .filter(([slot, kind]) => kind !== "wrap" && `./${slot}` in entries)
+    .map(([slot]) => slot);
   const f12 =
     "./batch" in entries
       ? [
@@ -302,12 +302,9 @@ const PAGE_CODE_CALLBACKS = [
 ];
 
 /**
- * Temporary (RFC Q7): delete before the beta tag, with the shim.
- *
  * `text` (a lab file, 1.35 code) with each entry of a `sources:` object
  * wrapped in `source(…)` and `source` imported from "@directive-run/core/source",
- * as a migrated 1.35 app has it (B6-6, RFC B5 row F11) and as the shim does at
- * run time. Only text is inserted, inside the entry's own lines and before
+ * as a migrated 1.35 app has it (B6-6, RFC B5 row F11). Only text is inserted, inside the entry's own lines and before
  * line 1's first import, so every other position (PAGE_CODE_CALLBACKS) stays.
  */
 export function wrapApertureSources(text: string): string {

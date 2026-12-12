@@ -5,6 +5,7 @@
  * delete, and the per-system/per-process non-JSON warning.
  */
 
+import { featureOptions } from "../features.js";
 import { type BuildContext, scenario, suite } from "../scenario.js";
 
 /** a → (b = a+1, c = a*2) → d = b + c; plus an impure probe of each compute. */
@@ -218,9 +219,9 @@ suite("L0 isolation and glitch-free reads", () => {
         label: "a second system of the same module",
         fn: async (system, ctx) => {
           const { core, external } = ctx;
-          const other = core.createSystem({
-            module: diamond(ctx),
-          } as never) as any;
+          const other = core.createSystem(
+            featureOptions({ module: diamond(ctx) }, ctx.features) as never,
+          ) as any;
           other.start();
           other.subscribe(["a"], () =>
             external(["other notified", other.facts.a]),

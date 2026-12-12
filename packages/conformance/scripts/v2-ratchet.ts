@@ -94,10 +94,11 @@ const reachesUnbuilt = (project: string, file: string, test: string) => {
   const key = `${dist}:${file}`;
   let reached = unbuiltCache.get(key);
   if (!reached) {
+    // What ran is the port's codemod output, v2/tests/x.
     reached = unbuiltReached(
       reachProject.createSourceFile(
         `/${file}`,
-        readFileSync(join(conformanceRoot, file), "utf8"),
+        readFileSync(join(conformanceRoot, "v2", file), "utf8"),
         { overwrite: true },
       ),
       dist ? v2DistEntries(repoRoot) : v2Entries(repoRoot),

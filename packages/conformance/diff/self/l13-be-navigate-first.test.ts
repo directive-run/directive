@@ -14,6 +14,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Difference } from "../compare.js";
 import { engines } from "../engines.js";
+import { type Features, featureOptions } from "../features.js";
 import { type FuzzSpec, toScenario } from "../fuzz/model.js";
 import type { TraceEntry } from "../record.js";
 import { markAcrossChangeset, runScenario } from "../scenario.js";
@@ -31,7 +32,8 @@ const [CASE_2056, TWIN] = JSON.parse(
 const hasV2 = () => engines().some((e) => e.name === "v2");
 
 /** The repro (scratch fz2056-repro.mjs), on one engine: ids, index, n. */
-async function repro(core: any): Promise<unknown> {
+/** On core-next, `features` are its factories (diff/features.ts). */
+async function repro(core: any, features: Features = {}): Promise<unknown> {
   const { createModule, createSystem, t } = core;
   const m = createModule("m", {
     schema: {
@@ -44,7 +46,9 @@ async function repro(core: any): Promise<unknown> {
       f.n = 0;
     },
   });
-  const s = createSystem({ module: m, history: { maxSnapshots: 3 } });
+  const s = createSystem(
+    featureOptions({ module: m, history: { maxSnapshots: 3 } }, features),
+  );
   s.start();
   await s.settle();
   s.facts.n = 2;
@@ -75,7 +79,7 @@ describe("row (be): the navigate call as the first difference", () => {
     });
     const two = byName.get("v2");
     if (two !== undefined) {
-      expect(await repro(await two.load())).toEqual({
+      expect(await repro(await two.load(), await two.loadFeatures())).toEqual({
         ids: [1, 2, 3],
         index: 0,
         n: 0,

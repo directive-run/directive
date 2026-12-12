@@ -7,8 +7,8 @@
  *
  * `./features.js` is generated per engine by that test (contracts/lib/types.ts
  * `featuresFixture`): `{}` for the workspace engine; on core-next, every
- * opt-in feature (lib/v2-features.ts V2_FEATURES), as a migrated 1.35 app
- * passes them. Temporary (RFC Q7), like the shim. It also exports F12Batch,
+ * opt-in system feature (lib/v2-normalise.ts V2_FEATURES), as a migrated
+ * 1.35 app passes them. It also exports F12Batch,
  * the one allowed lifecycle-hook System difference (RFC B5 row F12, see (b)).
  */
 

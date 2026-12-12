@@ -2135,7 +2135,7 @@
         "history.snapshotModules in a namespaced system > is quiet for entries that name a module of the system, and warns once for one that names none",
         "hydrate() data in a single-module system > carrying a prototype-pollution key is skipped whole, with a warning in development",
         "hydrate() data in a single-module system > is applied over initialFacts when it is clean",
-        "zeroConfig and history > turns history on in development when none is asked for, and leaves an explicit false alone"
+        "zeroConfig and history > keeps a history that was asked for under zeroConfig, and leaves an explicit false alone"
       ],
       "tests/core/l9-constraints-observed-derivations.test.ts": [
         "a disabled constraint > no longer keeps watched the derivation it read, and does again once enabled"
@@ -3718,6 +3718,12 @@
       "file": "tests/core/trace.test.ts",
       "test": "Trace > returns null when trace is not enabled",
       "reason": "B6-4, RFC B5 row F4 (Jason, 2026-12-05: \"Approve all as recommended (Recommended)\" (RFC B5 rows F4, F14); Q10: \"Throw (with hasFeature for probing); adapters keep returning null\"): reading system.trace with trace off answers null on 1.35 and throws featureMissing on 2.0. The owner chose \"Edit them like history (Recommended)\" (Jason, 2026-12-06) for the test originals, so the case is renamed to \"is not available when trace is not enabled\" and keeps what both engines share: it asks whether trace is on with a probe that answers false on both (null on 1.35, the throw on 2.0). 2.0's throw is pinned in core-next b6-trace (\"%s form (F4, Q6) > absent: off; system.trace throws featureMissing naming the import, only on use\")."
+    },
+    {
+      "project": "conformance:v2",
+      "file": "tests/core/l8-system-oracle.test.ts",
+      "test": "zeroConfig and history > turns history on in development when none is asked for, and leaves an explicit false alone",
+      "reason": "RFC B5 row F3 (Jason, 2026-12-05: \"Approve all as recommended (Recommended)\"): 1.35's zeroConfig turns history on in development when no history: is given; 2.0's does not. The temporary bridge (RFC Q7) emulated that, and conformance option A (RFC B5 §3.2) runs the codemod's output with no bridge, so the owner's \"Edit them like history (Recommended)\" (Jason, 2026-12-06) applies to the original: the 1.35-only assertion is dropped and the case is renamed to \"keeps a history that was asked for under zeroConfig, and leaves an explicit false alone\", which ratchet --update adds back. The production twin was edited the same way in B6-3."
     }
   ]
 }

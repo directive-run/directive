@@ -95,7 +95,10 @@ export function layerFor(
 
 beforeEach((ctx) => {
   const task = ctx.task as unknown as TaskLike;
-  const file = relative(root, task.file?.filepath ?? "");
+  // The v2 projects run v2/tests/x, the codemod's output for the port
+  // tests/x, under the same test names (check-expects): gate it as the port.
+  const ran = relative(root, task.file?.filepath ?? "");
+  const file = ran.startsWith("v2/tests/") ? ran.slice("v2/".length) : ran;
   if (!file.startsWith("tests/")) {
     return;
   }

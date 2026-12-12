@@ -9,21 +9,25 @@
  * - config: the vitest config has exactly the ten projects, each with the
  *   expected root, includes, excludes, setup file, env and core aliases, and
  *   nothing else (no extra setup files, global setup, server deps or mocks);
- * - files: every port ran in every engine project that should run it, and the
- *   self tests and tamper tests ran too;
+ * - files: every port ran in every engine project that should run it (on
+ *   v2, as its codemod output v2/tests/x, read here as the port tests/x; a
+ *   v2 project that runs tests/x itself fails), and the self tests and
+ *   tamper tests ran too;
  * - tests: every test passed, except exactly the aheadOfV1 tests on v1, which
  *   were skipped, and on v2 exactly the tests the layer gate skips (files in
  *   the `internals` category, tests above layers.rules.json `current`), each
  *   of which must be skipped; nothing is todo; every statically named test
  *   ran under its name, and each file ran the same tests on v1, local and v2;
  * - aheadOfV1.json: one entry per test, each with a reason, no wildcards;
+ * - v2/codemodTodo.json: its total never grows past oracle-baseline.json
+ *   `codemodTodo` (checkCodemodTodo);
  * - the differential project: every diff/ file ran, every scenario under
  *   its literal title, nothing skipped; every scenario file has a layer;
  *   every divergences.json entry is complete, signed off and still covers
  *   a difference the run found (none stale).
  */
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Node, Project, type SourceFile } from "ts-morph";
 import { PART_NAMES, partLayer } from "../contracts/lib/golden.js";
@@ -42,6 +46,7 @@ import {
   coreEntries,
   v2DistEntries,
   v2Entries,
+  v2FeatureEntries,
 } from "./core-entries.js";
 import {
   FUZZ_FLOOR as FLOOR,
@@ -51,9 +56,10 @@ import {
   maxNeverSettles,
   maxRunaways,
 } from "./fuzz.js";
+import { BASELINE_FILE } from "./guard.js";
 import { LAYERS, type Layer, layerIndex, reachesAny } from "./layers.js";
 import { staticTests } from "./tests.js";
-import { V2_WRAPPED } from "./v2-features.js";
+import { TODO_FILE } from "./v2-tests.js";
 
 /** The fewest fuzz cases a differential run may execute (lib/fuzz.ts). */
 export const FUZZ_FLOOR = FLOOR;
@@ -266,9 +272,16 @@ function walk(dir: string): string[] {
   });
 }
 
-/** Ports that mock `#is-development` and so run in the `:prod` projects. */
-export function prodPorts(conformanceRoot: string): string[] {
-  return walk(join(conformanceRoot, "tests"))
+/**
+ * Ports that mock `#is-development` and so run in the `:prod` projects: under
+ * `tests` (v1, local), or under `v2/tests`, the codemod's output the v2
+ * projects run.
+ */
+export function prodPorts(
+  conformanceRoot: string,
+  dir: "tests" | "v2/tests" = "tests",
+): string[] {
+  return walk(join(conformanceRoot, dir))
     .filter(
       (f) =>
         f.endsWith(".test.ts") &&
@@ -280,6 +293,64 @@ export function prodPorts(conformanceRoot: string): string[] {
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
+}
+
+/**
+ * v2/codemodTodo.json never grows: its `total`, the TODO(directive-2) lines
+ * the codemod left in v2/tests (derived by gen:v2, checked fresh by
+ * check-expects), may not exceed `codemodTodo` in oracle-baseline.json. Only
+ * oracle:update moves that ceiling, so raising it is a harness change that
+ * needs the oracle-change label; a codemod or port change that adds TODOs
+ * fails here until it does.
+ */
+export function checkCodemodTodo(conformanceRoot: string): string[] {
+  const path = join(conformanceRoot, TODO_FILE);
+  if (!existsSync(path)) {
+    return [`${TODO_FILE} is missing; run gen:v2`];
+  }
+  let todo: { total?: unknown; files?: unknown };
+  try {
+    todo = readJson(path);
+  } catch {
+    return [`${TODO_FILE} is not valid JSON`];
+  }
+  const files = (todo.files ?? {}) as Record<
+    string,
+    { count?: unknown; reasons?: unknown }
+  >;
+  const failures: string[] = [];
+  let sum = 0;
+  for (const [file, entry] of Object.entries(files)) {
+    const count = entry?.count;
+    if (
+      typeof count !== "number" ||
+      !Array.isArray(entry.reasons) ||
+      entry.reasons.length !== count
+    ) {
+      failures.push(`${TODO_FILE}: ${file} needs a count equal to its reasons`);
+      continue;
+    }
+    sum += count;
+  }
+  if (todo.total !== sum) {
+    failures.push(
+      `${TODO_FILE}: total ${String(todo.total)} is not the sum of its files (${sum})`,
+    );
+  }
+  const ceiling = readJson<{ codemodTodo?: unknown }>(
+    join(conformanceRoot, BASELINE_FILE),
+  ).codemodTodo;
+  if (typeof ceiling !== "number") {
+    failures.push(
+      `${BASELINE_FILE} has no codemodTodo ceiling; run oracle:update`,
+    );
+  } else if (sum > ceiling) {
+    failures.push(
+      `${TODO_FILE}: ${sum} TODO(directive-2) lines in v2/tests, up from ${ceiling} (${BASELINE_FILE} codemodTodo); the list only shrinks, and raising the ceiling means oracle:update in a PR labelled oracle-change`,
+    );
+  }
+
+  return failures;
 }
 
 /** aheadOfV1.json: `{ tests: { [port]: { [test name]: reason } } }`. */
@@ -327,6 +398,12 @@ interface ProjectConfig {
   [key: string]: unknown;
 }
 
+/** The port `tests/x` that the v2 projects' `v2/tests/x` is the codemod output of. */
+export const V2_TESTS_DIR = "v2/tests/";
+export function portOfV2(file: string): string | undefined {
+  return file.startsWith(V2_TESTS_DIR) ? file.slice("v2/".length) : undefined;
+}
+
 /** The `RegExp.source` an exact-match alias for `specifier` has. */
 function exactSource(specifier: string): string {
   return new RegExp(`^${specifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`)
@@ -361,23 +438,19 @@ function expectedAlias(
         ? "packages/core-next/src/dev-true.ts"
         : "packages/core/src/dev-true.ts",
     );
+    // On v2, each core entry and each of core-next's feature entries
+    // (`/history`, `/batch`, …) straight to core-next's file: no module in
+    // between (self/engine-identity.test.ts).
     const entries = !v2
       ? coreEntries(repoRoot)
-      : dist
-        ? v2DistEntries(repoRoot, build)
-        : v2Entries(repoRoot);
+      : [
+          ...(dist ? v2DistEntries(repoRoot, build) : v2Entries(repoRoot)),
+          ...(dist
+            ? v2FeatureEntries(repoRoot, { condition: build })
+            : v2FeatureEntries(repoRoot)),
+        ];
     for (const entry of entries) {
       out[exactSource(entry.specifier)] = entry.file;
-    }
-    // The v2 shim (lib/v2-features.ts V2_WRAPPED): the wrapped specifiers
-    // resolve to the shim's modules, which import core-next's file as the
-    // `#directive-v2-*` alias. An entry core-next has not built stays plain.
-    for (const w of v2 ? V2_WRAPPED : []) {
-      const e = entries.find((x) => x.subpath === w.subpath);
-      if (e && !e.file.endsWith("/unbuilt.ts")) {
-        out[exactSource(w.alias)] = e.file;
-        out[exactSource(w.specifier)] = join(conformanceRoot, w.module);
-      }
     }
   }
 
@@ -420,6 +493,7 @@ export function checkConfig(
   }
 
   const prod = prodPorts(conformanceRoot);
+  const v2Prod = prodPorts(conformanceRoot, "v2/tests");
   const self = ["self/**/*.test.ts"];
   for (const project of projects) {
     const test = project.test ?? {};
@@ -467,6 +541,8 @@ export function checkConfig(
         : "local";
     const build = name.endsWith(":prod") ? "production" : "development";
     const dist = name.startsWith("conformance:v2:dist");
+    // The v2 projects run the codemod's output (v2/tests), never the ports.
+    const ports = engine === "v2" ? v2Prod : prod;
     const want = {
       name,
       root: conformanceRoot,
@@ -474,9 +550,12 @@ export function checkConfig(
       environment: "node",
       include:
         build === "production"
-          ? [...prod, ...self]
-          : ["tests/**/*.test.ts", ...self],
-      exclude: build === "production" ? [] : prod,
+          ? [...ports, ...self]
+          : [
+              engine === "v2" ? "v2/tests/**/*.test.ts" : "tests/**/*.test.ts",
+              ...self,
+            ],
+      exclude: build === "production" ? [] : ports,
       setupFiles: ["helpers/layer-gate.ts"],
       env: {
         DIRECTIVE_ENGINE: engine,
@@ -543,6 +622,15 @@ export function census(
     join(conformanceRoot, "layers.rules.json"),
   ).current;
   const prod = new Set(prodPorts(conformanceRoot));
+  // The v2 projects' :prod split, read from v2/tests and named by port.
+  const v2Prod = new Set(
+    prodPorts(conformanceRoot, "v2/tests").map((f) => portOfV2(f) as string),
+  );
+  if (!sameJson([...v2Prod].sort(), [...prod].sort())) {
+    fail(
+      `v2/tests: the files that mock #is-development (${[...v2Prod].sort().join(", ")}) are not the ports that do (${[...prod].sort().join(", ")}); run gen:v2`,
+    );
+  }
   // Files that import an entry core-next has not built: the stub exports
   // nothing useful, so a test that reaches one of its bindings and runs on v2
   // is reading undefined. Only a gated test may reach one.
@@ -554,10 +642,11 @@ export function census(
     const cacheKey = `${dist}:${file}`;
     let reached = reachedCache.get(cacheKey);
     if (!reached) {
+      // What ran on v2 is the port's codemod output, v2/tests/x.
       reached = unbuiltReached(
         unbuiltProject.createSourceFile(
           `/${file}`,
-          readFileSync(join(conformanceRoot, file), "utf8"),
+          readFileSync(join(conformanceRoot, "v2", file), "utf8"),
           { overwrite: true },
         ),
         dist ? v2DistUnbuilt : v2Unbuilt,
@@ -594,9 +683,13 @@ export function census(
     .filter((f) => f.endsWith(".test.ts"))
     .map((f) => relative(conformanceRoot, f));
   const diffFiles = diffTestFiles(conformanceRoot);
-  // One per entry point, five shared, and the v1 tarball check on v1.
+  // One per entry point (on v2, core-next's feature entries too), five
+  // shared, and the v1 tarball check on v1.
   const identityTests = (project: string) =>
     coreEntries(repoRoot).length +
+    (project.startsWith("conformance:v2")
+      ? v2FeatureEntries(repoRoot).length
+      : 0) +
     (project.startsWith("conformance:v1") ? 6 : 5);
 
   const project = new Project({ useInMemoryFileSystem: true });
@@ -620,9 +713,24 @@ export function census(
       continue;
     }
     const files = new Map<string, [string, string][]>();
+    const isV2 = name.startsWith("conformance:v2");
     for (const file of report.testResults) {
+      const rel = relative(conformanceRoot, file.name);
+      // A v2 project runs the codemod's output: its v2/tests/x stands for
+      // the port tests/x (same test names, check-expects). The port itself
+      // or a v2 file anywhere else has no place there.
+      if (isV2 && rel.startsWith("tests/")) {
+        fail(
+          `${name}: ${rel} ran, but the v2 projects run its codemod output v2/${rel}`,
+        );
+        continue;
+      }
+      if (!isV2 && rel.startsWith("v2/")) {
+        fail(`${name}: ${rel} ran, but only the v2 projects run v2/tests`);
+        continue;
+      }
       files.set(
-        relative(conformanceRoot, file.name),
+        (isV2 ? portOfV2(rel) : undefined) ?? rel,
         file.assertionResults.map((a) => [
           [...a.ancestorTitles, a.title].join(" > "),
           a.status,
@@ -642,7 +750,9 @@ export function census(
         : name === DIFF_PROJECT
           ? diffFiles
           : [
-              ...runnable.filter((f) => (isProd ? prod.has(f) : !prod.has(f))),
+              ...runnable.filter(
+                (f) => isProd === (isV2 ? v2Prod : prod).has(f),
+              ),
               ...selfFiles,
             ];
     for (const file of expected) {

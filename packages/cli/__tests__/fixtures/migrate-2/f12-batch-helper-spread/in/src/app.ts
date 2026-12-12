@@ -1,0 +1,25 @@
+import { createModule, createSystem, t } from "@directive-run/core";
+
+function build(resolver: Record<string, unknown>, batched = false) {
+  const mod = createModule("m", {
+    schema: { facts: { want: t.array<string>() }, requirements: { FETCH: {} } },
+    init: (f) => {
+      f.want = [];
+    },
+    resolvers: {
+      fetch: {
+        requirement: "FETCH",
+        ...(batched ? { batch: { enabled: true, windowMs: 0 } } : {}),
+        ...resolver,
+      },
+    },
+  });
+
+  return createSystem({ module: mod });
+}
+
+export const a = build({
+  batch: { enabled: true, windowMs: 10 },
+  resolveBatch: async () => {},
+});
+export const b = build({ resolve: async () => {} }, true);

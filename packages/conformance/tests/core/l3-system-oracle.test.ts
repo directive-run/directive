@@ -678,11 +678,24 @@ describe("the status properties", () => {
 
   // Both engines agree once trace is configured: `trace: true` on 1.35,
   // which the v2 run turns into `trace()` (F4), gives an enumerable,
-  // configurable accessor that Object.keys and spread both see.
-  it.each(forms)(
+  // configurable accessor that Object.keys and spread both see. Each form
+  // writes `trace: true` in its own options, where the codemod can see it.
+  const traced: [string, () => any][] = [
+    [
+      "single",
+      () => createSystem({ module: counter("c"), trace: true } as never),
+    ],
+    [
+      "namespaced",
+      () =>
+        createSystem({ modules: { c: counter("c") }, trace: true } as never),
+    ],
+  ];
+
+  it.each(traced)(
     "%s: a configured trace is an enumerable, configurable accessor",
     (_, build) => {
-      const system = build({ trace: true });
+      const system = build();
       const trace = Object.getOwnPropertyDescriptor(system, "trace");
 
       expect(typeof trace?.get).toBe("function");
@@ -696,22 +709,41 @@ describe("the status properties", () => {
     },
   );
 
-  it.each(forms)(
-    "%s: meta is an enumerable, configurable value",
-    (_, build) => {
-      const system = build();
-      const descriptor = Object.getOwnPropertyDescriptor(system, "meta");
+  // RFC B5 row F7: 1.35 puts meta on every system, 2.0 on one that
+  // configures meta(). Each form is built in its own test and reads
+  // system.meta, so the codemod adds meta() to that createSystem.
+  const metaIsAValue = (system: any) => {
+    const descriptor = Object.getOwnPropertyDescriptor(system, "meta");
 
-      expect(descriptor).toBeDefined();
-      expect(descriptor && "value" in descriptor).toBe(true);
-      expect(descriptor?.value).toBeDefined();
-      expect(descriptor?.enumerable).toBe(true);
-      expect(descriptor?.configurable).toBe(true);
-      expect(Object.keys(system)).toContain("meta");
+    expect(descriptor).toBeDefined();
+    expect(descriptor && "value" in descriptor).toBe(true);
+    expect(descriptor?.value).toBeDefined();
+    expect(descriptor?.enumerable).toBe(true);
+    expect(descriptor?.configurable).toBe(true);
+    expect(Object.keys(system)).toContain("meta");
 
-      system.destroy();
-    },
-  );
+    system.destroy();
+  };
+
+  it("single: meta is an enumerable, configurable value", () => {
+    const system = createSystem({ module: counter("c") } as never) as any;
+
+    expect(Object.getOwnPropertyDescriptor(system, "meta")?.value).toBe(
+      system.meta,
+    );
+    metaIsAValue(system);
+  });
+
+  it("namespaced: meta is an enumerable, configurable value", () => {
+    const system = createSystem({
+      modules: { c: counter("c") },
+    } as never) as any;
+
+    expect(Object.getOwnPropertyDescriptor(system, "meta")?.value).toBe(
+      system.meta,
+    );
+    metaIsAValue(system);
+  });
 
   it.each(forms)("%s: follow the lifecycle", async (_, build) => {
     const system = build();

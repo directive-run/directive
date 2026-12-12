@@ -76,6 +76,7 @@
       ".stryker-cache",
       ".stryker-tmp",
       "packages/conformance/reports",
+      "packages/conformance/v2",
       "packages/knowledge/examples",
       "packages/claude-plugin/skills/*/examples.md",
       "packages/mcp/src/generated",

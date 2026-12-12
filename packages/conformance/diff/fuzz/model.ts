@@ -36,6 +36,7 @@
 
 import fc from "fast-check";
 import { FUZZ_TRIGGERS, type FuzzTrigger } from "../../lib/fuzz.js";
+import { featureOptions } from "../features.js";
 import {
   type AnySystem,
   type BuildContext,
@@ -3350,7 +3351,7 @@ function steps(spec: FuzzSpec): Step[] {
           label,
           open: (_system, ctx) => {
             const twin = ctx.core.createSystem(
-              ctx.handles.rebuild() as never,
+              featureOptions(ctx.handles.rebuild(), ctx.features) as never,
             ) as any;
             twin.start();
 

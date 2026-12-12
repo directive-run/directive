@@ -422,7 +422,12 @@ describe("L13 probe pins: the spread keeps what the system defines", () => {
   it("a test system has the system's own enumerable keys, plus its own members", () => {
     const ts = single();
     const system = createSystem({ module: counter() } as never) as any;
+    // createTestSystem installs inspect() and observe() itself (RFC B5 rows
+    // F5, F6, F21); 1.35 has both on every system, where the set below
+    // already holds them.
     const extra = [
+      "inspect",
+      "observe",
       "eventHistory",
       "resolverCalls",
       "allRequirements",

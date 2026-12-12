@@ -11128,8 +11128,8 @@
         },
         "the status properties > \"%s: enumerable, configurable accessors\"": {
           "layer": "L9",
-          "by": ["member .trace"],
-          "above": ["member .trace"],
+          "by": ["member .trace", "option trace"],
+          "above": ["member .trace", "option trace"],
           "dynamic": true
         },
         "the status properties > \"%s: a configured trace is an enumerable, configurable accessor\"": {
@@ -11138,14 +11138,20 @@
           "above": ["member .trace", "option trace"],
           "dynamic": true
         },
-        "the status properties > \"%s: meta is an enumerable, configurable value\"": {
-          "layer": "L1",
-          "by": ["option crossModuleDeps", "option modules", "reflection"],
-          "dynamic": true
+        "the status properties > single: meta is an enumerable, configurable value": {
+          "layer": "L9",
+          "by": ["member .meta", "option trace"],
+          "above": ["member .meta", "option trace"]
+        },
+        "the status properties > namespaced: meta is an enumerable, configurable value": {
+          "layer": "L9",
+          "by": ["member .meta", "option trace"],
+          "above": ["member .meta", "option trace"]
         },
         "the status properties > \"%s: follow the lifecycle\"": {
-          "layer": "L3",
-          "by": ["member .whenReady"],
+          "layer": "L9",
+          "by": ["option trace"],
+          "above": ["option trace"],
           "dynamic": true
         },
         "the events view of a single-module system > names the module's events and nothing else": {
@@ -12165,7 +12171,7 @@
       "category": "black-box",
       "rule": "L8",
       "tests": {
-        "zeroConfig and history > turns history on in development when none is asked for, and leaves an explicit false alone": {
+        "zeroConfig and history > keeps a history that was asked for under zeroConfig, and leaves an explicit false alone": {
           "layer": "L8",
           "by": ["member .history", "option history"]
         },

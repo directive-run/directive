@@ -102,7 +102,7 @@ describe("ratchet", () => {
     const report = {
       testResults: [
         {
-          name: join(conformanceRoot, FILE),
+          name: join(conformanceRoot, "v2", FILE),
           assertionResults: [
             { ancestorTitles: ["a"], title: "one", status: "passed" },
             { ancestorTitles: ["a"], title: "two", status: "failed" },
@@ -118,6 +118,63 @@ describe("ratchet", () => {
       ],
     };
     expect(passedIn(report, conformanceRoot)).toEqual({ [FILE]: ["a > one"] });
+  });
+
+  // A v2 project runs v2/tests/x for the port tests/x: a listed test fails,
+  // never drops out, when that file is missing, the test was renamed, or the
+  // project ran the port itself.
+  const reportOf = (rel: string, titles: string[]) => ({
+    testResults: [
+      {
+        name: join(conformanceRoot, rel),
+        assertionResults: titles.map((title) => ({
+          ancestorTitles: ["a"],
+          title,
+          status: "passed",
+        })),
+      },
+    ],
+  });
+  const ranAs = (source: ReturnType<typeof reportOf>): Passed => ({
+    ...allPass(),
+    "conformance:v2": passedIn(source, conformanceRoot),
+  });
+
+  it("counts a v2/tests file as its port", () => {
+    expect(
+      checkRatchet(
+        baseline(),
+        ranAs(reportOf(`v2/${FILE}`, ["one", "two", "three"])),
+      ),
+    ).toEqual([]);
+  });
+
+  it("fails every listed test of a port whose v2/tests file did not run", () => {
+    const failures = checkRatchet(baseline(), ranAs({ testResults: [] })).join(
+      "\n",
+    );
+    expect(failures).toMatch(/conformance:v2: .*"a > one" .*no longer passes/);
+    expect(failures).toMatch(/conformance:v2: .*"a > two" .*no longer passes/);
+  });
+
+  it("fails a listed test whose name changed in v2/tests", () => {
+    expect(
+      checkRatchet(
+        baseline(),
+        ranAs(reportOf(`v2/${FILE}`, ["one", "two (renamed)"])),
+      ).join("\n"),
+    ).toMatch(/conformance:v2: .*"a > two" .*no longer passes/);
+  });
+
+  it("counts nothing a v2 project ran from tests/ itself", () => {
+    expect(passedIn(reportOf(FILE, ["one", "two"]), conformanceRoot)).toEqual(
+      {},
+    );
+    expect(
+      checkRatchet(baseline(), ranAs(reportOf(FILE, ["one", "two"]))).join(
+        "\n",
+      ),
+    ).toMatch(/conformance:v2: .*"a > one" .*no longer passes/);
   });
 
   it("the committed ratchet is well formed", () => {

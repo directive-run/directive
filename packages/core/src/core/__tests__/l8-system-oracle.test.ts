@@ -63,11 +63,13 @@ describe("zeroConfig and history", () => {
     return on;
   }
 
-  it("turns history on in development when none is asked for, and leaves an explicit false alone", () => {
+  // 1.35 also turned history on in development for `zeroConfig: true` with
+  // no `history:`; 2.0 does not (RFC B5 row F3, approved 2026-12-05), so
+  // that case is left out here: zeroConfig's history is what was asked for.
+  it("keeps a history that was asked for under zeroConfig, and leaves an explicit false alone", () => {
     quietWarn();
 
     expect(historyOn({})).toBe(false);
-    expect(historyOn({ zeroConfig: true })).toBe(true);
     expect(historyOn({ zeroConfig: true, history: true })).toBe(true);
     expect(historyOn({ zeroConfig: true, history: false })).toBe(false);
   });

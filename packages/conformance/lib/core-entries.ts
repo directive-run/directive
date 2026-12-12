@@ -280,3 +280,55 @@ export function v2DistEntries(
 
   return assertAllBuilt(entries, current);
 }
+
+/**
+ * core-next's opt-in feature entries (RFC B5 §1): every subpath its
+ * package.json exports that 1.35 has no entry for (`./history`, `./batch`,
+ * …), as `@directive-run/core/<name>`. The v2/tests files import their
+ * feature factories from these, so the v2 projects alias each straight to
+ * core-next: `src/<name>.ts`, or with `dist` the file core-next's exports
+ * serve under `condition` (the condition-less target without one). Derived
+ * from core-next's exports, so a new feature entry is picked up without a
+ * list to keep.
+ */
+export function v2FeatureEntries(
+  repoRoot = defaultRepoRoot,
+  dist?: { condition?: "development" | "production" },
+): CoreEntry[] {
+  const nextRoot = nextPackageDir(repoRoot);
+  const pkg = JSON.parse(readFileSync(join(nextRoot, "package.json"), "utf8"));
+  const exportsMap = pkg.exports as Record<string, unknown>;
+  const known = new Set(coreEntries(repoRoot).map((e) => e.subpath));
+
+  return Object.keys(exportsMap)
+    .filter((subpath) => subpath.startsWith("./") && !known.has(subpath))
+    .sort()
+    .map((subpath) => {
+      const name = subpath.slice(2);
+      const specifier = `@directive-run/core/${name}`;
+      let file: string;
+      if (!dist) {
+        file = join(nextRoot, "src", `${name}.ts`);
+      } else {
+        const target = exportsMap[subpath];
+        const rel = runtimeTarget(
+          dist.condition
+            ? (target as Record<string, unknown>)[dist.condition]
+            : target,
+        );
+        if (!rel) {
+          throw new Error(
+            `core-next has no ${dist.condition ?? "default"} build for ${specifier}`,
+          );
+        }
+        file = resolve(nextRoot, rel);
+      }
+      if (!existsSync(file)) {
+        throw new Error(
+          `core-next exports ${subpath} but has no ${relative(nextRoot, file)}${dist ? "; run `pnpm --filter @directive-run/core-next build`" : ""}`,
+        );
+      }
+
+      return { specifier, subpath, file };
+    });
+}

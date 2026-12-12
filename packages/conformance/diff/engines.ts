@@ -29,7 +29,7 @@ import {
   v1Entries,
   v2Entries,
 } from "../lib/core-entries.js";
-import { type V2Target, applyV2Features } from "../lib/v2-features.js";
+import { type Features, featureFiles, loadFeatures } from "./features.js";
 
 export type CoreApi = typeof Core;
 
@@ -54,6 +54,13 @@ export interface EngineHandle {
    * stubs, which load and throw `featureMissing` when called.
    */
   loadEntries(): Promise<Record<string, Record<string, any>>>;
+  /**
+   * core-next's feature factories (`history`, `inspect`, …) from the
+   * instance the last `load()` created, for the options the harness passes
+   * its `createSystem` (diff/features.ts featureOptions). Empty for v1 and
+   * local, whose systems have every part built in.
+   */
+  loadFeatures(): Promise<Features>;
 }
 
 /** The subpaths `loadEntries` offers (the root and `./plugins` have their own). */
@@ -82,20 +89,19 @@ export function engineAt(
     ? join(file, "../plugins/index.ts")
     : undefined,
   entryFiles: Record<string, string> = {},
-  /**
-   * Temporary (RFC Q7): delete before the beta tag. A v2 engine's root gets
-   * every feature it provides (lib/v2-features.ts); unset for v1 and local.
-   */
-  v2Features?: V2Target,
+  /** The engine's feature entries (core-next only; diff/features.ts). */
+  features: Parameters<typeof loadFeatures>[0] = [],
 ): EngineHandle {
   return {
     name,
     file,
     async load() {
       vi.resetModules();
-      const core = (await import(/* @vite-ignore */ file)) as CoreApi;
 
-      return v2Features ? applyV2Features(core, ".", v2Features) : core;
+      return (await import(/* @vite-ignore */ file)) as CoreApi;
+    },
+    loadFeatures() {
+      return loadFeatures(features);
     },
     async loadEntries() {
       const out: Record<string, Record<string, any>> = {};
@@ -105,9 +111,7 @@ export function engineAt(
             string,
             any
           >;
-          out[subpath] = v2Features
-            ? await applyV2Features(mod, subpath, v2Features)
-            : mod;
+          out[subpath] = mod;
         }
       }
 
@@ -196,7 +200,9 @@ export function v2Status(): { present: boolean; reason: string } {
 export function engines(): EngineHandle[] {
   const out = [handle("v1"), handle("local")];
   if (v2Status().present) {
-    out.push(engineAt("v2", V2_ENTRY, undefined, v2EntryFiles(), "src"));
+    out.push(
+      engineAt("v2", V2_ENTRY, undefined, v2EntryFiles(), featureFiles("src")),
+    );
   }
 
   return out;

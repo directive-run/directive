@@ -8,10 +8,13 @@
  *    pinned test may move to a higher layer.
  * 2. A pull request that changes any harness file needs the `oracle-change`
  *    label. The harness is the conformance package's own (lib/harness.ts,
- *    including its lock and this baseline) plus what decides how it runs
- *    from outside: the workflows, the root package.json, pnpm-workspace.yaml,
- *    .npmrc, and the pnpm-lock.yaml entries that resolve directive-v1 and
- *    vitest (lib/lockfile.ts).
+ *    including its lock and this baseline), the 2.0 codemod that writes
+ *    v2/tests (packages/cli/src/lib/migrate-2/**), plus what decides how it
+ *    runs from outside: the workflows, the root package.json,
+ *    pnpm-workspace.yaml, .npmrc, and the pnpm-lock.yaml entries that
+ *    resolve directive-v1, vitest and ts-morph (lib/lockfile.ts). The codemod
+ *    counts as harness for rule 3 too: codemod changes land in their own
+ *    labelled PR, never alongside packages/core-next.
  * 3. A pull request that touches packages/core-next may not also touch the
  *    harness: the oracle changes in its own pull request, never alongside the
  *    engine it judges. One exception (Jason, 2026-11-01): signed divergences.
@@ -59,9 +62,10 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LOCK_FILE, isHarnessPath } from "./harness.js";
+import { CODEMOD_DIR, LOCK_FILE, isHarnessPath } from "./harness.js";
 import { oracleLockHash } from "./lockfile.js";
 import { RATCHET_FILE, type Ratchet, checkShrink } from "./ratchet.js";
+import { TODO_FILE } from "./v2-tests.js";
 
 export const BASELINE_FILE = "oracle-baseline.json";
 export const LABEL = "oracle-change";
@@ -115,6 +119,11 @@ export interface Baseline {
   instruments: Record<string, string[]>;
   allowAbove: Record<string, string[]>;
   layers: Record<string, Record<string, string>>;
+  /**
+   * The most TODO(directive-2) lines v2/tests may carry (v2/codemodTodo.json
+   * `total` when the baseline was written). The census fails a higher total.
+   */
+  codemodTodo: number;
 }
 
 function readJson<T>(path: string): T {
@@ -129,7 +138,13 @@ export function baselineFrom(conformanceRoot: string): Baseline {
     .map(([f]) => f)
     .sort();
 
+  const todoPath = join(conformanceRoot, TODO_FILE);
+  const codemodTodo = existsSync(todoPath)
+    ? (readJson<{ total: number }>(todoPath).total ?? 0)
+    : 0;
+
   return {
+    codemodTodo,
     pins,
     instruments: Object.fromEntries(
       pins.map((f) => [f, [...(rules.rules[f]?.instruments ?? [])].sort()]),
@@ -211,7 +226,11 @@ function isOutsideHarness(path: string): boolean {
 }
 
 function isConformanceHarness(path: string): boolean {
-  return path.startsWith(PREFIX) && isHarnessPath(path.slice(PREFIX.length));
+  return (
+    (path.startsWith(PREFIX) && isHarnessPath(path.slice(PREFIX.length))) ||
+    // The 2.0 codemod writes v2/tests: it is judged as harness (rules 2, 3).
+    path.startsWith(`${CODEMOD_DIR}/`)
+  );
 }
 
 /**

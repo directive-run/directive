@@ -7,6 +7,7 @@
   "scripts": {
     "port": "tsx scripts/port.ts",
     "check:expects": "tsx scripts/check-expects.ts",
+    "gen:v2": "tsx scripts/gen-v2-tests.ts",
     "test": "vitest run --config vitest.config.ts",
     "test:v1": "vitest run --config vitest.config.ts --project conformance:v1 --project conformance:v1:prod",
     "test:local": "vitest run --config vitest.config.ts --project conformance:local --project conformance:local:prod",
@@ -31,7 +32,7 @@
     "@types/node": "^25.2.0",
     "directive-v1": "npm:@directive-run/core@1.35.0",
     "fast-check": "4.10.2",
-    "ts-morph": "^27.0.2",
+    "ts-morph": "28.0.0",
     "tsx": "^4.21.0",
     "typescript": "^5.7.2",
     "vitest": "^3.2.6"

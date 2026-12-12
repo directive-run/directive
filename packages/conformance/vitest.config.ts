@@ -8,8 +8,12 @@
  *   `directive-v1`). The reference: whatever it does is the contract.
  * - `conformance:local` — the workspace's core source. Proves the port is
  *   faithful (it must agree with v1) and keeps 1.x honest while it still ships.
- * - `conformance:v2`    — core-next. The layer gate skips what it has not
- *   built yet: tests above layers.rules.json `current`, and internals files.
+ * - `conformance:v2`    — core-next, running `v2/tests`: the same ports
+ *   after the 2.0 codemod (`gen:v2`; check-expects holds them to `tests/`),
+ *   with `@directive-run/core[/sub]` aliased straight to core-next's files and
+ *   nothing in between, so a feature a test uses is one it configures. The
+ *   layer gate skips what core-next has not built yet: tests above
+ *   layers.rules.json `current`, and internals files.
  * - `conformance:v2:dist` — the same, against core-next's built `dist/` (what
  *   ships: mangled internal members, the dev check folded at each use). Its
  *   `:prod` project sets NODE_ENV=production, which is how the built dev check
@@ -31,19 +35,19 @@ import {
   v1Entries,
   v2DistEntries,
   v2Entries,
+  v2FeatureEntries,
 } from "./lib/core-entries.js";
-import { V2_WRAPPED } from "./lib/v2-features.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const coreRoot = join(defaultRepoRoot, "packages/core");
 const nextRoot = join(defaultRepoRoot, "packages/core-next");
 
-/** Ported tests that flip the dev flag by mocking `#is-development`. */
-function prodFiles(): string[] {
+/** Test files under `dir` that flip the dev flag by mocking `#is-development`. */
+function prodFiles(dir: string): string[] {
   const out: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name);
+  const walk = (at: string) => {
+    for (const name of readdirSync(at)) {
+      const full = join(at, name);
       if (statSync(full).isDirectory()) {
         walk(full);
       } else if (
@@ -54,13 +58,16 @@ function prodFiles(): string[] {
       }
     }
   };
-  walk(join(here, "tests"));
+  walk(join(here, dir));
 
   return out.sort();
 }
 
-const PROD = prodFiles();
+const PROD = prodFiles("tests");
 const TESTS = ["tests/**/*.test.ts"];
+/** The ports through the 2.0 codemod (v2/tests), which the v2 projects run. */
+const V2_PROD = prodFiles("v2/tests");
+const V2_TESTS = ["v2/tests/**/*.test.ts"];
 /** Runs in every engine project: proves the project tests what it claims. */
 const SELF = ["self/**/*.test.ts"];
 
@@ -106,50 +113,37 @@ function localAlias(): Alias {
 }
 
 /**
- * The v2 shim's entries (lib/v2-features.ts V2_WRAPPED): `@directive-run/core`
- * → lib/v2-root.ts, which re-exports core-next's root (`#directive-v2-root`)
- * with `createSystem` given every feature the engine provides; the same for
- * `/testing` and `createTestSystem`. Temporary (RFC Q7): delete before the beta
- * tag; replaced by codemod output in v2/tests.
+ * `@directive-run/core[/sub]` → core-next's source (lib/core-entries.ts
+ * v2Entries), and each of core-next's feature entries (`/history`, `/batch`,
+ * …, v2FeatureEntries) → its own source file. Straight to the engine: no
+ * module in between.
  */
-function v2Root(entries: ReturnType<typeof v2Entries>): Alias {
-  return V2_WRAPPED.flatMap((w) => {
-    const e = entries.find((x) => x.subpath === w.subpath);
-    // An entry core-next has not built stays on its stub, unwrapped.
-    return !e || e.file.endsWith("/unbuilt.ts")
-      ? []
-      : [
-          { find: exact(w.alias), replacement: e.file },
-          { find: exact(w.specifier), replacement: join(here, w.module) },
-        ];
-  });
-}
-
-/** `@directive-run/core[/sub]` → core-next's source (lib/core-entries.ts v2Entries). */
 function v2Alias(): Alias {
-  const entries = v2Entries();
-
   return [
     // As for local: the mock and core-next's own import must agree on the id.
     {
       find: exact("#is-development"),
       replacement: join(nextRoot, "src/dev-true.ts"),
     },
-    // First: the first matching alias wins, and the shim's entries replace
-    // the plain mappings below for the specifiers they wrap.
-    ...v2Root(entries),
-    ...entries
+    ...[...v2FeatureEntries(), ...v2Entries()]
       .filter((e) => e.subpath !== ".")
+      .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
+    ...v2Entries()
+      .filter((e) => e.subpath === ".")
       .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
   ];
 }
 
 /**
  * `@directive-run/core[/sub]` → core-next's built dist for `condition`
- * (lib/core-entries.ts v2DistEntries), the same build v1Alias picks of 1.35.
+ * (lib/core-entries.ts v2DistEntries and v2FeatureEntries), the same build
+ * v1Alias picks of 1.35.
  */
 function v2DistAlias(condition: "development" | "production"): Alias {
-  const entries = v2DistEntries(undefined, condition);
+  const entries = [
+    ...v2FeatureEntries(undefined, { condition }),
+    ...v2DistEntries(undefined, condition),
+  ];
 
   return [
     // Nothing in dist imports it (the build writes the check out), but a
@@ -158,11 +152,11 @@ function v2DistAlias(condition: "development" | "production"): Alias {
       find: exact("#is-development"),
       replacement: join(nextRoot, "src/dev-true.ts"),
     },
-    // First: the first matching alias wins, and the shim's entries replace
-    // the plain mappings below for the specifiers they wrap.
-    ...v2Root(entries),
     ...entries
       .filter((e) => e.subpath !== ".")
+      .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
+    ...entries
+      .filter((e) => e.subpath === ".")
       .map((e) => ({ find: exact(e.specifier), replacement: e.file })),
   ];
 }
@@ -228,20 +222,35 @@ export default defineConfig({
         PROD,
         [],
       ),
-      // core-next. Same tests and the same setup file, which on v2 skips
-      // every test above layers.rules.json `current` and every file in the
-      // `internals` category (layers.json) until WHITE-BOX.md triage moves it
-      // out. As for local, `:prod` relies on each file's own mock.
-      project("conformance:v2", "v2", "development", v2Alias(), TESTS, PROD),
-      project("conformance:v2:prod", "v2", "production", v2Alias(), PROD, []),
+      // core-next. The ports through the codemod (v2/tests) and the same
+      // setup file, which on v2 skips every test above layers.rules.json
+      // `current` and every file in the `internals` category (layers.json)
+      // until WHITE-BOX.md triage moves it out. As for local, `:prod` relies
+      // on each file's own mock.
+      project(
+        "conformance:v2",
+        "v2",
+        "development",
+        v2Alias(),
+        V2_TESTS,
+        V2_PROD,
+      ),
+      project(
+        "conformance:v2:prod",
+        "v2",
+        "production",
+        v2Alias(),
+        V2_PROD,
+        [],
+      ),
       // core-next's built dist, under the same gate.
       project(
         "conformance:v2:dist",
         "v2",
         "development",
         v2DistAlias("development"),
-        TESTS,
-        PROD,
+        V2_TESTS,
+        V2_PROD,
         { DIRECTIVE_V2_TARGET: "dist" },
       ),
       project(
@@ -249,7 +258,7 @@ export default defineConfig({
         "v2",
         "production",
         v2DistAlias("production"),
-        PROD,
+        V2_PROD,
         [],
         { DIRECTIVE_V2_TARGET: "dist", NODE_ENV: "production" },
       ),
