@@ -10,7 +10,11 @@
 import type {
   CreateSystemOptionsNamed,
   CreateSystemOptionsSingle,
+  CrossModuleDeps,
   HistoryOption,
+  ModuleConfig,
+  ModuleConfigWithDeps,
+  ModuleDef,
   ModuleSchema,
   ModulesMap,
   NamespacedSystem,
@@ -32,6 +36,35 @@ type Every =
   | "trace"
   | "distributable"
   | "dynamic";
+
+/**
+ * 1.35's `sources:` takes each entry as a bare definition; core-next wants
+ * `source(def)`. `defs.ts` wraps at run time, so the test pass accepts either.
+ */
+type LooseSources<C> = Omit<C, "sources"> & {
+  sources?: Record<string, unknown>;
+};
+
+export declare function createModule<
+  const M extends ModuleSchema,
+  const Deps extends CrossModuleDeps,
+>(
+  id: string,
+  config: LooseSources<ModuleConfigWithDeps<M, Deps>>,
+): ModuleDef<M>;
+export declare function createModule<const M extends ModuleSchema>(
+  id: string,
+  config: LooseSources<ModuleConfig<M>>,
+): ModuleDef<M>;
+export declare function createModuleFactory<const M extends ModuleSchema>(
+  config: LooseSources<ModuleConfig<M>>,
+): (name: string) => ModuleDef<M>;
+export declare function createModuleFactory<
+  const M extends ModuleSchema,
+  const Deps extends CrossModuleDeps,
+>(
+  config: LooseSources<ModuleConfigWithDeps<M, Deps>>,
+): (name: string) => ModuleDef<M>;
 
 /** 1.35's `history:` and `trace:` shapes, which `index.ts` translates (B6-3, B6-4). */
 type History135 = {

@@ -27,6 +27,8 @@ const SLOTS = {
 } as const satisfies Record<FeatureName, true>;
 /** Off by default in 1.35: the shim translates them, it does not add them. */
 const TRANSLATED = new Set(["history", "trace"]);
+/** Added by the shim but with no system member, so not in `FeatureMembers` (B6-7). */
+const MEMBERLESS = ["predicates"];
 
 const shim = (file: string): string =>
   readFileSync(
@@ -53,9 +55,10 @@ describe("Q7 shim: every feature slot", () => {
       .filter(Boolean);
 
     expect(added.sort()).toEqual(
-      Object.keys(SLOTS)
-        .filter((slot) => !TRANSLATED.has(slot))
-        .sort(),
+      [
+        ...Object.keys(SLOTS).filter((slot) => !TRANSLATED.has(slot)),
+        ...MEMBERLESS,
+      ].sort(),
     );
   });
 });
