@@ -591,6 +591,53 @@ describe("the v2/tests check (codemod output, option A)", () => {
     expect(text).toMatch(/clock\.test\.ts: test missing or renamed: /);
   });
 
+  // A test's options argument and its `.each` table are part of its key:
+  // `it(name, { skip: true }, fn)` registers a skipped test under the same
+  // name with the same assertions. (One `it` per case: the census counts
+  // test calls as written, so no loop.)
+  async function expectOptionCaught(option: string): Promise<void> {
+    const text = await mutantFailures(
+      String.raw`out.replace(/\n([ \t]*)it\(("[^"\n]*"),/, "\n$1it($2, ${option},")`,
+    );
+    expect(text).not.toMatch(/fresh gen:v2/);
+    expect(text).toContain(
+      `clock.test.ts: test not in tests/core/clock.test.ts: realClock > now() reports a real wall-clock value ⟦describe > it with ${option}⟧`,
+    );
+    expect(text).toMatch(/clock\.test\.ts: test missing or renamed: /);
+  }
+
+  it("rejects a codemod mutant that gives each file's first it() { skip: true }", async () => {
+    await expectOptionCaught("{ skip: true }");
+  });
+
+  it("rejects a codemod mutant that gives each file's first it() { todo: true }", async () => {
+    await expectOptionCaught("{ todo: true }");
+  });
+
+  it("rejects a codemod mutant that gives each file's first describe() { skip: true }", async () => {
+    const text = await mutantFailures(
+      String.raw`out.replace(/\n([ \t]*)describe\(("[^"\n]*"),/, "\n$1describe($2, { skip: true },")`,
+    );
+    expect(text).not.toMatch(/fresh gen:v2/);
+    expect(text).toContain(
+      "clock.test.ts: test not in tests/core/clock.test.ts: realClock > now() reports a real wall-clock value ⟦describe with { skip: true } > it⟧",
+    );
+    expect(text).toMatch(/clock\.test\.ts: test missing or renamed: /);
+  });
+
+  it("rejects a codemod mutant that trims an it.each table", async () => {
+    const text = await mutantFailures(
+      String.raw`out.replace(/\.each\((\w+)\)/, ".each($1.slice(0, 1))")`,
+    );
+    expect(text).not.toMatch(/fresh gen:v2/);
+    expect(text).toMatch(
+      /l3-engine-oracle-boundaries\.test\.ts: test not in tests\/core\/l3-engine-oracle-boundaries\.test\.ts: .*⟦[^⟧]*it\.each\(sections\.slice\(0, 1\)\)⟧/,
+    );
+    expect(text).toMatch(
+      /l3-engine-oracle-boundaries\.test\.ts: test missing or renamed: .*⟦[^⟧]*it\.each\(sections\)⟧/,
+    );
+  });
+
   it("rejects a TODO total below the ceiling: the ceiling only tightens", async () => {
     const baseline = "packages/conformance/oracle-baseline.json";
     const text = await v2Tampered({

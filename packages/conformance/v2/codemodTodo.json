@@ -1,6 +1,6 @@
 {
   "$comment": "Derived by `pnpm --filter @directive-run/conformance gen:v2` from the TODO(directive-2) lines the codemod added to each v2/tests file. Never edit by hand; check-expects fails if it differs from a fresh generation, and the census fails if `total` differs from oracle-baseline.json `codemodTodo`, a ceiling only oracle:update moves (up only in a PR labelled oracle-change; down whenever the total falls).",
-  "total": 798,
+  "total": 793,
   "files": {
     "v2/tests/adapters/l13-gate-worker-pins-oracle.test.ts": {
       "count": 1,
@@ -687,7 +687,7 @@
       ]
     },
     "v2/tests/core/mutants-derivations.test.ts": {
-      "count": 85,
+      "count": 80,
       "reasons": [
         "the system passed in as `system` uses meta; every createSystem whose system reaches here needs `meta: meta()` from \"@directive-run/core/meta\"",
         "the system passed in as `system` uses derive.register; every createSystem whose system reaches here needs `dynamic: dynamic()` from \"@directive-run/core/dynamic\"",
@@ -700,11 +700,9 @@
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
@@ -713,17 +711,14 @@
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
         "the definition passed to derive.assign() cannot be checked; if it uses derivation data `compute`, the system needs `predicates: predicates()` from \"@directive-run/core/predicates\"",
         "added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it",
         "added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",

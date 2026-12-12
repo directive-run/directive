@@ -605,18 +605,22 @@ class Migration {
       for (const rule of MEMBER_RULES) {
         if (rule.member !== name) continue;
         let receiver: Expression = inner;
+        // F9 through a cast container, as scanDynamicRegister reads it:
+        // `(system.derive as any).register(…)`, `as unknown as X`,
+        // `satisfies X`, `(…)` and `system.derive!.register(…)`.
+        const container = rule.under ? this.strip(inner) : inner;
         if (rule.under) {
           if (
-            !tm.Node.isPropertyAccessExpression(inner) ||
-            !rule.under.includes(inner.getName())
+            !tm.Node.isPropertyAccessExpression(container) ||
+            !rule.under.includes(container.getName())
           )
             continue;
-          receiver = inner.getExpression();
+          receiver = container.getExpression();
         }
         const cls = this.classify(receiver);
         if (cls === "none") continue;
         const label = rule.under
-          ? `${(inner as TsMorph.PropertyAccessExpression).getName()}.${name}`
+          ? `${(container as TsMorph.PropertyAccessExpression).getName()}.${name}`
           : name;
         const workers = cls === "untraced" ? this.workerScope(pa) : undefined;
         if (workers) {
