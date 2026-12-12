@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
+import { batch } from "../batch.js";
 import { createSystem } from "./with-features.js";
 
 type Any = any;
@@ -339,7 +340,7 @@ describe("the parts' hooks", () => {
     );
     system.resolvers.register("b", {
       requirement: "WORK",
-      batch: { enabled: true, windowMs: 50 },
+      batch: batch({ enabled: true, windowMs: 50 }),
       resolveBatch: async (reqs: Any[]) => {
         calls.push(reqs.map((r) => r.k));
       },

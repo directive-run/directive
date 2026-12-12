@@ -15,7 +15,6 @@ import type {
   NamespacedSystem,
   SingleModuleSystem,
 } from "../types/index.js";
-import { withBatch } from "./batch.js";
 import {
   type ErrorSource,
   type SystemPart,
@@ -23,16 +22,22 @@ import {
   createSystemCore,
 } from "./core.js";
 import { withDefaults } from "./defaults.js";
-import { withDynamic } from "./dynamic.js";
 import { withEffects } from "./effects.js";
 import { type ErrorBoundaryConfig, withErrorBoundary } from "./errors.js";
-import { featureValues, slotPart, slotsPart } from "./feature.js";
+import { withEvict } from "./evict.js";
+import {
+  batchDefs,
+  featureValues,
+  predicateDefs,
+  slotPart,
+  slotsPart,
+  sourceDefs,
+} from "./feature.js";
+import { withModules } from "./modules.js";
 import { createNamespacedSystem } from "./namespaced.js";
 import { withPlugins } from "./plugins.js";
-import { withPredicates } from "./predicate.js";
 import { withReconcile } from "./reconcile.js";
 import { withRestore } from "./restore.js";
-import { withSources } from "./sources.js";
 import type { ModuleSchema, System, SystemOptions } from "./types.js";
 import { withValidation } from "./validate.js";
 
@@ -80,32 +85,46 @@ export function createSystem<
   const values = featureValues(options as Record<string, unknown>);
   const slot = (name: string) => slotPart(values, name, slots);
   const parts: SystemPart[] = [
-    // L11: first, so the parts after it read its hooks at registration.
-    withPredicates,
+    // B6-7: `predicates: predicates()` from "@directive-run/core/predicates"
+    // (F13); first, so the parts after it read its hooks at registration.
+    slot("predicates"),
+    // Without it, a data form throws featureMissing("predicates") here,
+    // before any definition registers.
+    (rt) => predicateDefs(rt, rt.module as never),
     // B6-2: `meta: meta()` from "@directive-run/core/meta" (F7); it freezes
     // the definitions' meta, so without it they are not frozen.
     slot("meta"),
     withEffects,
-    // L7a: a resolver's `batch:` option needs no import (A1); before the
-    // resolvers, which take its window from the context.
-    withBatch,
+    // B6-5: a resolver's `batch: batch({…})` from "@directive-run/core/batch"
+    // installs the batching part, and an unwrapped enabled one throws (F12);
+    // before the resolvers, which take its window from the context.
+    (rt) => batchDefs(rt, rt.module.resolvers as never),
     // L2: constraints -> requirements -> resolvers.
     withReconcile,
     // B6-1: `inspect: inspect()` from "@directive-run/core/inspect" (F5).
     slot("inspect"),
     // B6-2: `observe: observe()` from "@directive-run/core/observe" (F6).
     slot("observe"),
-    // L5: in the alpha a module's `sources:` key needs no import (A1).
-    withSources,
+    // B6-6: a module's `sources: { k: source(def) }` from
+    // "@directive-run/core/source" installs the sources part here, and an
+    // unwrapped entry throws (F11).
+    (rt) => sourceDefs(rt, rt.module.sources as never, rt.module.id),
+    // L5: system.evict() is on every 1.35 system, with or without sources.
+    withEvict,
     // L6: restore() is on every 1.35 system, with no import (B6).
     withRestore,
     // L6c: `.default()` fills facts still undefined after initialize ((al)).
     withDefaults,
     // B6-3: `history: history()` from "@directive-run/core/history" (F1).
     slot("history"),
-    // L10a: register, assign, unregister and call on the four kinds; every
-    // 1.35 system has them.
-    withDynamic,
+    // B6-8: `dynamic: dynamic()` from "@directive-run/core/dynamic" (F9):
+    // register, assign, unregister, call, isDynamic and listDynamic on the
+    // four kinds (L10a).
+    slot("dynamic"),
+    // L10b: registerModule, unregisterModule and relink, on every system;
+    // the six members above, which throw featureMissing("dynamic") without
+    // the slot (modules.ts).
+    withModules,
     // B6-1: `distributable: distributable()` from
     // "@directive-run/core/distributable" (F10).
     slot("distributable"),

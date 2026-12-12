@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
 import { Flags } from "../graph.js";
+import { source } from "../source.js";
 import { createSystem } from "./with-features.js";
 
 type Any = any;
@@ -100,7 +101,7 @@ const extra = (hooks: Record<string, unknown> = {}, more = {}) =>
       },
     },
     effects: { see: { run: () => undefined } },
-    sources: { feed: { attach: () => () => undefined } },
+    sources: { feed: source({ attach: () => () => undefined }) },
     constraints: {
       go: { when: (facts: Any) => facts.c > 100, require: { type: "GO" } },
     },
@@ -317,7 +318,7 @@ describe("unregisterModule (dynamic.ts modules, M5 to M7)", () => {
     const detach = vi.fn();
     const attach = vi.fn(() => detach);
     const system = started();
-    system.registerModule(extra({}, { sources: { feed: { attach } } }));
+    system.registerModule(extra({}, { sources: { feed: source({ attach }) } }));
     await system.settle();
     expect(attach).toHaveBeenCalledTimes(1);
     expect(detach).not.toHaveBeenCalled();

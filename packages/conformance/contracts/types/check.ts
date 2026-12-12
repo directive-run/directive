@@ -8,7 +8,8 @@
  * `./features.js` is generated per engine by that test (contracts/lib/types.ts
  * `featuresFixture`): `{}` for the workspace engine; on core-next, every
  * opt-in feature (lib/v2-features.ts V2_FEATURES), as a migrated 1.35 app
- * passes them. Temporary (RFC Q7), like the shim.
+ * passes them. Temporary (RFC Q7), like the shim. It also exports F12Batch,
+ * the one allowed lifecycle-hook System difference (RFC B5 row F12, see (b)).
  */
 
 import {
@@ -28,7 +29,7 @@ import {
   t as tV1,
 } from "directive-v1";
 import type { SystemLike as SystemLikeV1 } from "directive-v1/adapter-utils";
-import { features } from "./features.js";
+import { type F12Batch, features } from "./features.js";
 import type { OBSERVATION_KINDS_1_35, PLUGIN_HOOKS_1_35 } from "./frozen.js";
 
 /** Strict equality: optionality, readonly and `any` all count. */
@@ -84,9 +85,22 @@ export type HookSignatures = Assert<
   Equal<{ [K in PayloadHook]: Plugin[K] }, { [K in PayloadHook]: PluginV1[K] }>
 >;
 type Hooked<P> = { [K in FrozenHook]: P[K & keyof P] };
+// RFC B5 row F12 (approved 2026-12-05): on core-next a resolver definition's
+// `batch:` is BatchOption, not 1.35's BatchConfig, so the System a lifecycle
+// hook receives differs in `system.resolvers`' `def.batch`. features.ts's
+// F12Batch sets that one member back to 1.35's type on core-next (identity on
+// the workspace engine); any other difference in the System still fails here.
+type F12Hook<F> = F extends (system: infer S) => infer R
+  ? (system: F12Batch<S>) => R
+  : F;
+type HookedF12<P> = {
+  [K in FrozenHook]: K extends SystemHook
+    ? F12Hook<P[K & keyof P]>
+    : P[K & keyof P];
+};
 export type LifecycleHooks = Assert<
-  Hooked<Plugin> extends Hooked<PluginV1>
-    ? Hooked<PluginV1> extends Hooked<Plugin>
+  HookedF12<Plugin> extends Hooked<PluginV1>
+    ? Hooked<PluginV1> extends HookedF12<Plugin>
       ? true
       : false
     : false

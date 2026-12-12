@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { batch } from "../batch.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -71,7 +72,7 @@ const run = async (setup: Setup) => {
     resolvers: {
       rb: {
         requirement: "FETCH",
-        batch: { enabled: true, windowMs: 1, maxSize: 1 },
+        batch: batch({ enabled: true, windowMs: 1, maxSize: 1 }),
         ...(attempts > 1
           ? { retry: { attempts, backoff: "none", initialDelay: 2 } }
           : {}),

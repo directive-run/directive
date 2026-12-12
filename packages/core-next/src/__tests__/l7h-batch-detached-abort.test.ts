@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { batch } from "../batch.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -69,7 +70,7 @@ describe("a batch run detached by a re-raise, then retracted", () => {
         fetch: {
           requirement: "FETCH",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 10, maxSize: 5 },
+          batch: batch({ enabled: true, windowMs: 10, maxSize: 5 }),
           retry: { attempts: 2, backoff: "none", initialDelay: 1 },
           resolveBatch: async (_reqs: any[], ctx: any) => {
             const n = ++calls;
@@ -152,7 +153,7 @@ describe("a batch run detached by a re-raise, then retracted", () => {
         fetch: {
           requirement: "FETCH",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 10, maxSize: 5 },
+          batch: batch({ enabled: true, windowMs: 10, maxSize: 5 }),
           retry: { attempts: 2, backoff: "none", initialDelay: 1 },
           resolveBatch: async (_reqs: any[], ctx: any) => {
             const n = ++calls;
@@ -223,7 +224,7 @@ describe("a batch run detached by a re-raise, then retracted", () => {
         fetch: {
           requirement: "FETCH",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 10, maxSize: 5 },
+          batch: batch({ enabled: true, windowMs: 10, maxSize: 5 }),
           resolveBatch: async (_reqs: any[], ctx: any) => {
             const n = ++calls;
             log.push(`call ${n}`);
@@ -294,7 +295,7 @@ describe("a let-go batch run (RFC-0003)", () => {
         fetch: {
           requirement: "FETCH",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 10, maxSize: 5 },
+          batch: batch({ enabled: true, windowMs: 10, maxSize: 5 }),
           resolveBatch: async (reqs: any[], ctx: any) => {
             log.push(`call ${reqs.map((r) => r.id).join(",")}`);
             ctx.signal.addEventListener("abort", () => log.push("aborted"));
@@ -348,7 +349,7 @@ describe("a let-go batch run (RFC-0003)", () => {
         fetch: {
           requirement: "FETCH",
           key: (r: any) => r.id,
-          batch: { enabled: true, windowMs: 10, maxSize: 5 },
+          batch: batch({ enabled: true, windowMs: 10, maxSize: 5 }),
           resolveBatch: async (_reqs: any[], ctx: any) => {
             log.push("call");
             ctx.signal.addEventListener("abort", () => log.push("aborted"));

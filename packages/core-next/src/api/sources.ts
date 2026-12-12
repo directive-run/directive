@@ -14,12 +14,16 @@
  * made does not call `gate_`. Not here: runtime registration and
  * its timer clearing (L10).
  *
- * In the alpha a 1.35 config declares sources with no import, so
- * `createSystem` carries this part (A1, owner-approved 2026-11-01); the
- * system core and the `floor` fixture do not. The core calls it at four
- * seams: `start_` after the modules' onStart hooks, `gate_` after the
- * effects phase, `stop_` before the effect cleanups, and `stopAsync_` where
- * 1.35's stopAsync awaits its cleanupAllAsync.
+ * Since B6-6 (F11) a module's `sources: { k: source(def) }` from
+ * `@directive-run/core/source` brings this part: `createSystem`, and
+ * `registerModule` on a system built without it, installs it at the first
+ * wrapped definition (feature.ts `sourceDefs`), and an unwrapped one throws
+ * featureMissing("source"). A system with no sources carries none of it; its
+ * `system.evict()` (evict.ts) is on every system and calls `evict_` here when
+ * the part is installed. The core calls it at four seams: `start_` after the
+ * modules' onStart hooks, `gate_` after the effects phase, `stop_` before
+ * the effect cleanups, and `stopAsync_` where 1.35's stopAsync awaits its
+ * cleanupAllAsync.
  *
  * Durations run on the kernel clock. The evict deadline is an epoch time and
  * is compared with Date.now(), never with the clock's now() (RFC L5, C list).
@@ -28,8 +32,10 @@
  */
 
 import isDevelopment from "#is-development";
+import type { SourceDef, SourceGateFacts } from "../types/sources.js";
 import type { SystemPart } from "./core.js";
 import { BLOCKED_PROPS } from "./facts.js";
+import { FEATURE, type Feature } from "./feature.js";
 import { type CheckedReadView, createCheckedReadView } from "./readonly.js";
 
 type Fn = (...args: any[]) => any;
@@ -102,6 +108,8 @@ export interface SourcesFeature {
   gate_(): void;
   stop_(): void;
   stopAsync_(): Promise<void>;
+  /** 1.35's evictAll: each attached source's onEvict (evict.ts). */
+  evict_(): Promise<void>;
   /** L10b: a module's sources, registered and unregistered. */
   add_(entries: [string, unknown][]): void;
   remove_(ids: string[]): void;
@@ -152,7 +160,7 @@ const who = (rec: Who) =>
   `[Directive] Module "${rec.module_}" → Source "${rec.id_}"`;
 
 export const withSources: SystemPart = (context) => {
-  const { kernel, module, system, facts, fire_, untick_, down_ } = context;
+  const { kernel, module, system, facts, fire_ } = context;
   const { clock, hooks } = kernel;
   // The namespaced form hands the core `ns::id` sources (namespaced.ts); the
   // owner is the namespace, as 1.35's prefixSources makes it.
@@ -175,8 +183,13 @@ export const withSources: SystemPart = (context) => {
 
     return c;
   };
-  let phase: "idle" | "attached" | "stopped" = "idle";
-  let evicting = false;
+  // Installed by a registerModule after start()'s sources seam (B6-6), the
+  // part is attached already. Inside an onStart hook the system is running
+  // but the seam is still ahead: idle, so start_ attaches every source then,
+  // after all the onStart hooks, as 1.35 does.
+  let phase: "idle" | "attached" | "stopped" = context.seam_
+    ? "attached"
+    : "idle";
   /** Sources already warned about a cross-module publish, per system. */
   const warned = new Set<string>();
 
@@ -702,6 +715,7 @@ export const withSources: SystemPart = (context) => {
         };
       }),
     count_: () => attached.filter((rec) => !rec.detached_).length,
+    evict_: evictAll,
     start_() {
       // 1.35's attachAll: a fresh list, fresh counters and fresh gate state
       // each start. The ungated sources attach first; then every gate is
@@ -802,58 +816,41 @@ export const withSources: SystemPart = (context) => {
       end();
     },
   });
-
-  // 1.35's engine.start: refused, with a warning, while an eviction runs.
-  const start = system.start as () => void;
-  system.start = () => {
-    if (evicting) {
-      if (isDevelopment && !system.isRunning) {
-        console.warn(
-          "[Directive] system.start() called during evict() — ignored. Re-create the system after destroyAsync() resolves.",
-        );
-      }
-
-      return;
-    }
-    start();
-  };
-
-  /**
-   * 1.35's evict (RFC 0009, B1 at L5): every attached source's onEvict, then
-   * the engine's destroyAsync. `deadline` is epoch milliseconds: one already
-   * past starts the work and returns at once; otherwise the work races the
-   * time left, which alone goes to a kernel-clock timer.
-   */
-  system.evict = async (deadline?: number): Promise<void> => {
-    // The system wrapper ends the tick first, even when evict is refused.
-    untick_();
-    if (evicting || context.gone_) {
-      return;
-    }
-    evicting = true;
-    const build = () =>
-      (async () => {
-        await evictAll();
-        await down_();
-      })().finally(() => {
-        evicting = false;
-      });
-    if (deadline !== undefined && deadline - Date.now() <= 0) {
-      build().catch(() => {});
-
-      return;
-    }
-    const work = build();
-    if (deadline === undefined) {
-      await work;
-
-      return;
-    }
-    const remaining = deadline - Date.now();
-    work.catch(() => {});
-    await Promise.race([
-      work,
-      new Promise<void>((resolve) => clock.setTimeout(resolve, remaining)),
-    ]);
-  };
 };
+
+/** A module's source definition from source(): the def and the sources part. */
+export interface SourceFeature<F = SourceGateFacts>
+  extends Feature<"source">,
+    SourceDef<F> {
+  /**
+   * Type only, no runtime key: a plain definition lacks it, so the type
+   * error at a module's `sources:` entry names the import (as BatchFeature's
+   * does for a resolver's `batch:`).
+   */
+  readonly 'Directive: wrap in source() from "@directive-run/core/source"': true;
+}
+
+/**
+ * The `source` feature (F11): a module's `sources: { feed: source({ attach
+ * }) }` attaches, gates and publishes as 1.35's plain definition did. The
+ * result is the definition itself, tagged with two non-enumerable keys, so a
+ * class instance's prototype `attach` and state an `attach` keeps on `this`
+ * work as in 1.35, and the caller's `def.tick()` reaches what attach stored.
+ * A frozen (non-extensible) definition is wrapped in an object whose
+ * prototype it is. source(source(d)) is source(d).
+ *
+ * `F` (the gate's facts) is `any` by default: inside `createModule`,
+ * TypeScript does not carry the module's facts into a nested generic call,
+ * so a typed default would reject 1.35's `key: (f) => f.room`. Typed where
+ * the context is known (`const s: SourcesOption<Facts> = { … }`) or given
+ * (`source<Facts>(…)`).
+ */
+export const source = <F = any, D extends SourceDef<F> = SourceDef<F>>(
+  def: D,
+): NoInfer<D> & SourceFeature<F> =>
+  (def as Partial<Feature>)[FEATURE] === "source"
+    ? (def as never)
+    : ((Object.isExtensible(def) ? Object.defineProperties : Object.create)(
+        def,
+        { [FEATURE]: { value: "source" }, install: { value: withSources } },
+      ) as never);

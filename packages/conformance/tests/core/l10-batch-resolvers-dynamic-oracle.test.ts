@@ -21,6 +21,30 @@ afterEach(() => {
 });
 
 const advance = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+/**
+ * A resolver's `batch:` for `config`, made the same way on both engines: read
+ * back from a module createModule builds. 1.35 keeps the config as given;
+ * 2.0 takes batch() from "@directive-run/core/batch" instead (RFC B5 row F12),
+ * which its temporary test bridge (RFC Q7) puts on a module's enabled
+ * `batch:`. A resolver registered on its own (system.resolvers.register)
+ * passes through no module, so it takes its value from one.
+ */
+function batchValue(config: { enabled: true; windowMs: number }): unknown {
+  const mod = createModule("batch-value", {
+    schema: {
+      facts: {},
+      derivations: {},
+      events: {},
+      requirements: { FETCH: { id: t.string() } },
+    },
+    resolvers: {
+      fetch: { requirement: "FETCH", batch: config, resolveBatch() {} },
+    },
+  } as never) as unknown as { resolvers: { fetch: { batch: unknown } } };
+
+  return mod.resolvers.fetch.batch;
+}
 const sorted = (xs: string[]) => [...xs].sort();
 
 function gate() {
@@ -103,7 +127,7 @@ describe("unregistering a batched resolver", () => {
     system.resolvers.register("fetch", {
       requirement: "FETCH",
       key: (req: { id: string }) => req.id,
-      batch: { enabled: true, windowMs: 100 },
+      batch: batchValue({ enabled: true, windowMs: 100 }),
       resolveBatch,
     });
 
@@ -137,7 +161,7 @@ describe("unregistering a batched resolver", () => {
     system.resolvers.register("fetch", {
       requirement: "FETCH",
       key: (req: { id: string }) => req.id,
-      batch: { enabled: true, windowMs: 100 },
+      batch: batchValue({ enabled: true, windowMs: 100 }),
       resolveBatch: second.fn,
     });
     system.facts.want = [];
@@ -197,12 +221,12 @@ describe("unregistering a batched resolver", () => {
     const kept = batchHandler();
     system.resolvers.register("one", {
       requirement: "ONE",
-      batch: { enabled: true, windowMs: 100 },
+      batch: batchValue({ enabled: true, windowMs: 100 }),
       resolveBatch: kept.fn,
     });
     system.resolvers.register("two", {
       requirement: "TWO",
-      batch: { enabled: true, windowMs: 100 },
+      batch: batchValue({ enabled: true, windowMs: 100 }),
       resolveBatch: async () => {},
     });
     system.facts.go = true;

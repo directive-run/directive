@@ -20,6 +20,7 @@ const load = async (development: boolean) => {
   const { createModule } = await import("../api/core.js");
   const { t } = await import("../api/schema-builders.js");
   const { createSystem } = await import("../api/system.js");
+  const { dynamic } = await import("../api/dynamic.js");
   const bare = () =>
     createModule("a", {
       schema: { facts: { count: t.number() }, requirements: { R: {} } },
@@ -29,8 +30,13 @@ const load = async (development: boolean) => {
     } as Any);
 
   return {
-    flat: () => createSystem({ module: bare() } as Any) as Any,
-    namespaced: () => createSystem({ modules: { a: bare() } } as Any) as Any,
+    flat: () =>
+      createSystem({ module: bare(), dynamic: dynamic() } as Any) as Any,
+    namespaced: () =>
+      createSystem({
+        modules: { a: bare() },
+        dynamic: dynamic(),
+      } as Any) as Any,
   };
 };
 

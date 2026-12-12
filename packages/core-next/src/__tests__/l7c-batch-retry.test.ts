@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
+import { batch } from "../batch.js";
 import { createSystem } from "./with-features.js";
 
 beforeEach(() => {
@@ -78,7 +79,7 @@ function build(opts: {
       fetch: {
         requirement: "FETCH",
         key: (r: any) => r.id,
-        batch: { enabled: true, windowMs: 5 },
+        batch: batch({ enabled: true, windowMs: 5 }),
         resolveBatch: async (reqs: Array<{ id: string }>, ctx: any) => {
           calls.push(reqs.map((r) => r.id));
           const n = calls.length;

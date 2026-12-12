@@ -12,6 +12,7 @@
  *   unknown constraint id prints nothing in production, where 1.35 warns.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { batch } from "../batch.js";
 
 type Any = any;
 const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -46,7 +47,7 @@ describe("row (as) through /testing", () => {
         resolvers: {
           load: {
             requirement: "LOAD",
-            batch: { enabled: true, windowMs: 10 },
+            batch: batch({ enabled: true, windowMs: 10 }),
             resolveBatch: async (_reqs: unknown, context: Any) => {
               await wait(60);
               context.facts.done = true;

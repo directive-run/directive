@@ -12,7 +12,7 @@ import type { Plugin, Snapshot } from "./plugins.js";
 import type { ClauseResult, FactPredicate, KeySelector } from "./predicate.js";
 import type { RequirementWithId } from "./requirements.js";
 import type { ResolverStatus } from "./resolvers.js";
-import type { BatchConfig, RetryPolicy } from "./resolvers.js";
+import type { BatchOption, RetryPolicy } from "./resolvers.js";
 import type { LeafClause } from "./rules-diff.js";
 import type {
   InferDerivations,
@@ -766,7 +766,8 @@ export interface DynamicResolverDef<M extends ModuleSchema = ModuleSchema> {
     | KeySelector<{ type: string; [key: string]: unknown }>;
   retry?: RetryPolicy;
   timeout?: number;
-  batch?: BatchConfig;
+  /** batch() from "@directive-run/core/batch" */
+  batch?: BatchOption;
   resolve?: (
     req: { type: string; [key: string]: unknown },
     context: {

@@ -46,8 +46,9 @@ export type {
   SchemaKindNode,
 } from "./api/schema-introspection.js";
 // Predicate runtime and tools (L11): plain root exports, as in 1.35, so an app
-// bundles a tool only if it imports it. `createSystem` wires the evaluator
-// itself (withPredicates); these names are for calling it directly.
+// bundles a tool only if it imports it. A system runs data forms only with
+// `predicates()` from "@directive-run/core/predicates" (B6-7, F13); these
+// names are for calling the evaluator directly.
 export {
   applyPatch,
   evaluateKeySelector,
@@ -134,6 +135,8 @@ export type {
 export type {
   AnySystem,
   BatchConfig,
+  BatchOff,
+  BatchOption,
   ClauseResult,
   CreateSystemOptionsNamed,
   CreateSystemOptionsSingle,
@@ -201,6 +204,7 @@ export type {
   SourceReportError,
   SourceUnsubscribe,
   SourcesDef,
+  SourcesOption,
   System,
   SystemConfig,
   SystemDerived,
@@ -281,7 +285,11 @@ export type { SignalClock } from "./api/clock.js";
 export { FEATURE, hasFeature } from "./api/feature.js";
 export type { Feature } from "./api/feature.js";
 export type {
+  DynamicMember,
+  DynamicSlot,
   FeatureMembers,
   FeatureName,
   Missing,
+  MissingMethod,
+  NotConfigured,
 } from "./types/features.js";

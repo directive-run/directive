@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { computeInspectState } from "../adapter-utils.js";
+import { dynamic } from "../api/dynamic.js";
 import { FEATURE_MISSING } from "../api/missing.js";
 import { t } from "../api/schema-builders.js";
 import { createModule, createSystem } from "../api/system.js";
@@ -380,7 +381,10 @@ describe("B6-2: observe and meta (F6, F7)", () => {
     });
 
     const bare = build();
-    const off = createSystem({ module: bare.mod }) as any;
+    const off = createSystem({
+      dynamic: dynamic(),
+      module: bare.mod,
+    }) as any;
     expect(bare.mod.constraints!.c!.meta).toBe(bare.label);
     expect(Object.isFrozen(bare.label)).toBe(false);
     const offLate = later();
@@ -389,7 +393,11 @@ describe("B6-2: observe and meta (F6, F7)", () => {
     off.destroy();
 
     const full = build();
-    const on = createSystem({ module: full.mod, meta: meta() }) as any;
+    const on = createSystem({
+      dynamic: dynamic(),
+      module: full.mod,
+      meta: meta(),
+    }) as any;
     expect(Object.isFrozen(full.mod.constraints!.c!.meta)).toBe(true);
     expect(on.meta.constraint("c")).toMatchObject({ label: "c" });
     const onLate = later();

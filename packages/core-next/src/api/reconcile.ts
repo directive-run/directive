@@ -247,7 +247,9 @@ const build = (context: SystemContext) => {
     // each draw (as 1.35 does).
     random: rng ?? (() => Math.random()),
     emit: emitRun,
-    batch_: context.batch_,
+    // Read at the first batched requirement: a resolver registered later
+    // installs batch() then (B6-5).
+    batch_: (host) => context.batch_?.(host),
     onComplete(run, req) {
       emitRun("resolver.complete", () => ({
         resolver: run.resolver_,
@@ -865,7 +867,7 @@ const build = (context: SystemContext) => {
 
     return lines.join("\n");
   };
-  // L10: the hooks withDynamic's registry calls, after it writes the maps.
+  // L10: the hooks dynamic()'s registry calls, after it writes the maps.
   const keyOf = (def: ResolverDef | undefined) => {
     if (def?.key && typeof def.requirement === "string") {
       keys[def.requirement] = keyFn(def.key);

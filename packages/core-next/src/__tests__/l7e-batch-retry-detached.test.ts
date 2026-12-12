@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { batch } from "../batch.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -56,7 +57,7 @@ function setup(firstWait: number) {
       fetch: {
         requirement: "FETCH",
         key: (r: any) => r.id,
-        batch: { enabled: true, windowMs: 0, maxSize: 1 },
+        batch: batch({ enabled: true, windowMs: 0, maxSize: 1 }),
         resolveBatch: async (_reqs: any[], ctx: any) => {
           const n = starts.push([starts.length + 1, Date.now()]);
           await new Promise((r) => setTimeout(r, n === 1 ? firstWait : 20));

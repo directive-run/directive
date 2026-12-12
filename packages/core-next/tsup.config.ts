@@ -93,6 +93,10 @@ const entry = {
   meta: "src/meta.ts",
   history: "src/history.ts",
   trace: "src/trace.ts",
+  batch: "src/batch.ts",
+  source: "src/source.ts",
+  predicates: "src/predicates.ts",
+  dynamic: "src/dynamic.ts",
 };
 
 // The entry that shares no state with the engine, built on its own so the

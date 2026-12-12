@@ -10,14 +10,24 @@
  *
  * B6-4: trace likewise (off by default in 1.35): `trace: true` or a config
  * becomes `trace(config)` (F4).
+ *
+ * B6-7: `predicates()` is passed too, so the data forms run as in 1.35 (F13);
+ * the error without it is tested in b6-predicates.test.ts.
+ *
+ * B6-8: `dynamic()` likewise, so register, assign, unregister, call,
+ * isDynamic and listDynamic run as in 1.35 (F9); the error without it is
+ * tested in b6-dynamic.test.ts.
  */
 import isDevelopment from "#is-development";
 import { distributable } from "../api/distributable.js";
+import { dynamic } from "../api/dynamic.js";
 import { FEATURE } from "../api/feature.js";
 import { history } from "../api/history.js";
 import { inspect } from "../api/inspect.js";
 import { meta } from "../api/meta.js";
 import { observe } from "../api/observe.js";
+import { predicates } from "../api/predicate.js";
+import { source } from "../api/sources.js";
 import { createSystem as base } from "../api/system.js";
 import { trace } from "../api/trace.js";
 import type {
@@ -71,8 +81,18 @@ export function createSystem(options: any): any {
     inspect: inspect(),
     observe: observe(),
     distributable: distributable(),
+    predicates: predicates(),
+    dynamic: dynamic(),
     ...options,
     history: historyOf(options),
     trace: traceOf(options),
   });
 }
+
+/** B6-6: each entry of a 1.35 `sources:` map wrapped in source() (F11). */
+export const sourced = (
+  sources: Record<string, unknown>,
+): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(sources).map(([key, def]) => [key, source(def as never)]),
+  );

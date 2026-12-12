@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { createModule } from "../api/core.js";
+import { dynamic } from "../api/dynamic.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
 
@@ -15,6 +16,7 @@ const started = (
   plugin: Record<string, unknown> = {},
 ) => {
   const system = createSystem({
+    dynamic: dynamic(),
     module: createModule("m", {
       schema: {
         facts: { n: t.number(), other: t.number() },
@@ -191,6 +193,7 @@ describe("a removed derivation is released (core.ts define, the `keep` edge)", (
     setFlagsFromString("--expose-gc");
     const gc = runInNewContext("gc") as () => void;
     const system = createSystem({
+      dynamic: dynamic(),
       module: createModule("host", {
         schema: { facts: { n: t.number() }, derivations: {} },
         init: (facts: Any) => {

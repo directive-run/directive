@@ -203,7 +203,11 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
             users.push(rel);
           }
           for (const w of V2_WRAPPED) {
-            if (text.includes(`from "${w.alias}"`)) {
+            // Several exports of one entry share its alias: count a file once.
+            if (
+              text.includes(`from "${w.alias}"`) &&
+              !aliasUsers.get(w.alias)?.includes(rel)
+            ) {
               aliasUsers.set(w.alias, [
                 ...(aliasUsers.get(w.alias) ?? []),
                 rel,

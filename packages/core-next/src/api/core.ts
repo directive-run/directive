@@ -236,6 +236,13 @@ export interface SystemContext {
   fire_(type: string, event: SystemEvent): boolean;
   /** True once `destroy()` has marked the system destroyed. */
   readonly gone_: boolean;
+  /**
+   * True from start()'s sources seam, after the modules' onStart hooks,
+   * until the next stop: a sources part a registerModule installs then is
+   * attached at once; before it (inside an onStart hook) the seam attaches
+   * it (B6-6).
+   */
+  seam_?: boolean;
   /** Ends the `tickMs` timer (1.35's evict clears it first). */
   untick_(): void;
   /** 1.35's engine destroyAsync, which its evict awaits. */
@@ -292,10 +299,15 @@ export interface SystemContext {
   /**
    * L10: each kind's definition hooks, by 1.35's type name: the core's
    * derivation seam here, the parts' (effects, reconcile) as they are built.
-   * withDynamic's registry drives them, after it writes the module's map.
+   * dynamic()'s registry (dynamic.ts) and withModules drive them, after it writes the module's map.
    */
   kinds_: Record<string, DefHooks>;
-  /** dynamic.ts relink (1.35's updateDependencies): set by withDynamic. */
+  /**
+   * The dynamic-definition registry, built at the first call (B6-8): set by
+   * `dynamic()` from "@directive-run/core/dynamic", read by modules.ts.
+   */
+  dyn_?: () => Record<string, Record<string, unknown>>;
+  /** modules.ts relink (1.35's updateDependencies): set by withModules. */
   relink_?: (
     node: ReactiveNode,
     old: Set<string> | undefined,
@@ -311,7 +323,7 @@ export interface SystemContext {
   l2_?: () => void;
   /** L10: true while a pass runs (1.35's isReconciling). */
   readonly inPass_: boolean;
-  /** L10: called once where a pass ends (withDynamic's queue sets it). */
+  /** L10: called once where a pass ends (dynamic()'s queue sets it). */
   end_?: () => void;
   /** L10: tells meta.subscribe's listeners (set by withMeta). */
   metaChanged_?: () => void;
@@ -592,6 +604,13 @@ export function validateKeys(
     }
   }
 }
+
+/**
+ * Development: subscribe() and watch() name an unknown key. At module scope,
+ * so a production build, where nothing calls it, drops it.
+ */
+const warnUnknown = (method: string, id: string) =>
+  console.warn(`[Directive] ${method}: unknown key "${id}"`);
 
 export function createSystemCore<const M extends ModuleSchema>(
   options: SystemOptions<M>,
@@ -1012,7 +1031,7 @@ export function createSystemCore<const M extends ModuleSchema>(
       // and links the new one, so this derivation's readers' lists end with
       // it, and the next write's walk meets it last.
       // 1.35 moves a derivation whose dependencies changed to the end of
-      // what it reads, whatever changed them (dynamic.ts relink).
+      // what it reads, whatever changed them (modules.ts relink).
       context.relink_?.(d.node_, old, deps);
       if (wants("derivation.compute")) {
         emit("derivation.compute", {
@@ -1228,7 +1247,9 @@ export function createSystemCore<const M extends ModuleSchema>(
   // Each error reaches onError, then onErrorRecovery with its strategy:
   // skip, unless an error boundary part decides. Dev warns once per source
   // when nothing handles it.
-  const warned = new Set<string>();
+  // Development only, made at the first warning: a Set built here would
+  // ship in production, where nothing reads it.
+  let warned: Set<string> | undefined;
   function reportError(
     source: ErrorSource,
     sourceId: string,
@@ -1267,7 +1288,7 @@ export function createSystemCore<const M extends ModuleSchema>(
                 ? "onResolverError"
                 : null;
         const key = `${source}:${sourceId}`;
-        if (option && !warned.has(key)) {
+        if (option && !(warned ??= new Set()).has(key)) {
           warned.add(key);
           // As 1.35: the first 1000 sources are remembered, then the oldest goes.
           if (warned.size > 1000) {
@@ -1741,8 +1762,6 @@ export function createSystemCore<const M extends ModuleSchema>(
   // --- the system ----------------------------------------------------------
   const isSettled = () =>
     !scheduled && !reconciling && !features.reconcile?.busy_();
-  const warnUnknown = (method: string, id: string) =>
-    console.warn(`[Directive] ${method}: unknown key "${id}"`);
   /** A clock timer owned by this system; returns its canceller. */
   const after = (ms: number, fn: () => void) => {
     const id = clock.setTimeout(fn, ms, { owner: kernel.owner });
@@ -1765,7 +1784,7 @@ export function createSystemCore<const M extends ModuleSchema>(
     if (!running) {
       return false;
     }
-    running = false;
+    running = context.seam_ = false;
     resetChain();
     features.errors?.stop_();
     features.reconcile?.stop_();
@@ -1980,6 +1999,7 @@ export function createSystemCore<const M extends ModuleSchema>(
         hooks.onStart?.(system);
       }
       // Sources attach after onStart, before the start event (engine.ts:3361).
+      context.seam_ = true;
       features.sources?.start_();
       features.reconcile?.start_();
       emit("system.start", { system });

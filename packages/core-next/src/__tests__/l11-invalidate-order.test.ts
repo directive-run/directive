@@ -5,19 +5,22 @@
  * each source's reader list, so the next write meets it last. The L11
  * data-form fuzz met it through a predicate `compute`: `$all` stops at its
  * first false clause, so the facts after it drop out of the set. These
- * tests pin dynamic.ts relink, which withDynamic installs (no longer the
+ * tests pin modules.ts relink, which withModules installs (no longer the
  * first dynamic call): they fail when that install is removed.
  */
 import { describe, expect, it } from "vitest";
 import { createModule } from "../api/core.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+// B6-7: the data forms run with predicates() (F13).
+import { predicates } from "../predicates.js";
 
 type Any = any;
 
 const orderAfterShrink = (d1: unknown): string[] => {
   const order: string[] = [];
   const system = createSystem({
+    predicates: predicates(),
     module: createModule("m", {
       schema: {
         facts: { f0: t.number(), f1: t.number(), f2: t.number() },

@@ -22,7 +22,7 @@ import type {
   TypedEventsDef,
   TypedResolversDef,
 } from "./index.js";
-import type { SourcesDef } from "./sources.js";
+import type { SourcesOption } from "./sources.js";
 
 // ============================================================================
 // Module Configuration
@@ -60,7 +60,7 @@ export interface ModuleConfig<M extends ModuleSchema> {
    * any inbound external event the module needs to map into its own event
    * dispatch surface.
    */
-  sources?: SourcesDef<Readonly<InferFacts<M>>>;
+  sources?: SourcesOption<Readonly<InferFacts<M>>>;
   constraints?: TypedConstraintsDef<M>;
   resolvers?: TypedResolversDef<M>;
   hooks?: ModuleHooks<M>;
@@ -151,7 +151,7 @@ export interface ModuleConfigWithDeps<
    * events. A `key` / `active` gate reads facts like a constraint does:
    * `facts.self.*` for own facts, `facts.{dep}.*` for declared deps.
    */
-  sources?: SourcesDef<Readonly<CrossModuleFactsWithSelf<M, Deps>>>;
+  sources?: SourcesOption<Readonly<CrossModuleFactsWithSelf<M, Deps>>>;
   /** Constraints with cross-module facts access (`facts.self.*` + `facts.{dep}.*`) */
   constraints?: CrossModuleConstraintsDef<M, Deps>;
   /**

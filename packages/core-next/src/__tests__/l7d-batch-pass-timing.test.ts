@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createModule } from "../api/module.js";
 import { t } from "../api/schema-builders.js";
 import { createSystem } from "../api/system.js";
+import { batch } from "../batch.js";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -68,7 +69,7 @@ function build(resolvers: Record<string, unknown>, log: (s: string) => void) {
   return system;
 }
 
-const batch = { enabled: true, windowMs: 5, maxSize: 1 };
+const config = { enabled: true, windowMs: 5, maxSize: 1 };
 
 describe("a batch run's end asks for its pass at 1.35's depth", () => {
   it("a with-results batch's success and a single run's error in one tick share one pass", async () => {
@@ -78,7 +79,7 @@ describe("a batch run's end asks for its pass at 1.35's depth", () => {
         rb: {
           requirement: "AB",
           key: (r: any) => r.item,
-          batch: { ...batch, timeoutMs: 3 },
+          batch: batch({ ...config, timeoutMs: 3 }),
           resolveBatchWithResults: async (reqs: unknown[]) =>
             reqs.map(() => ({ success: true })),
         },
@@ -129,7 +130,7 @@ describe("a batch run's end asks for its pass at 1.35's depth", () => {
         rb: {
           requirement: "AB",
           key: (r: any) => r.item,
-          batch,
+          batch: batch(config),
           ...Object.fromEntries(
             Object.entries(handler).map(([name, fn]) => [
               name,
@@ -199,7 +200,7 @@ describe("a batch's failed items and a single run's error in one tick", () => {
         rb: {
           requirement: "AB",
           key: (r: any) => r.item,
-          batch,
+          batch: batch(config),
           resolveBatchWithResults: async (reqs: Array<{ item: string }>) =>
             reqs.map((r) => ({
               success: false,

@@ -18,7 +18,7 @@ import type {
   PatchSpec,
 } from "./predicate.js";
 import type {
-  BatchConfig,
+  BatchOption,
   BatchResolveResults,
   RetryPolicy,
 } from "./resolvers.js";
@@ -34,7 +34,7 @@ import type {
   ModuleSchema,
   RequirementsSchema,
 } from "./schema.js";
-import type { SourcesDef } from "./sources.js";
+import type { SourcesOption } from "./sources.js";
 import type { System } from "./system.js";
 
 // ============================================================================
@@ -525,8 +525,8 @@ export interface TypedResolverDef<
   retry?: RetryPolicy;
   /** Timeout for resolver execution (ms) */
   timeout?: number;
-  /** Batch configuration */
-  batch?: BatchConfig;
+  /** Batch configuration: batch() from "@directive-run/core/batch" */
+  batch?: BatchOption;
   /** Resolve function for single requirement */
   resolve?: (req: ExtractRequirement<M, T>, ctx: Ctx) => Promise<void>;
   /** Resolve batched requirements as a group (all-or-nothing). Receives the full array collected during the batch window. If this throws, all items in the batch are considered failed. */
@@ -596,7 +596,7 @@ export interface ModuleDef<M extends ModuleSchema = ModuleSchema> {
    * any inbound external event the module needs to map into its own event
    * dispatch surface.
    */
-  sources?: SourcesDef;
+  sources?: SourcesOption;
   constraints?: TypedConstraintsDef<M>;
   resolvers?: TypedResolversDef<M>;
   hooks?: ModuleHooks<M>;

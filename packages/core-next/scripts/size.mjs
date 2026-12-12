@@ -5,7 +5,8 @@
 // the building esbuild: no second copy can drift from it.
 // With a built dist/index.js present, it is also minified and measured, as a
 // check that the measured number is what ships.
-// Budgets: the graph module, the `minimal`, `two-module`, `floor` and `aperture` fixtures
+// Budgets: the graph module, the `minimal`, `minimal-app`, `minimal-all-features`,
+// `two-module`, `floor` and `aperture` fixtures
 // and the full entry each have a gzip budget in size-budgets.next.json at the
 // repo root. A measured size over its budget fails the run (any mode), naming
 // the fixture, its size, the budget and the overage. scripts/size-budgets-tighten.mjs
@@ -361,6 +362,21 @@ const engines = {
       worker: "../src/adapters/worker.ts",
       migration: "../src/migration.ts",
       internals: "../src/internals.ts",
+      // The beta's feature entries, for the minimal-all-features fixture (B4).
+      ...Object.fromEntries(
+        [
+          "batch",
+          "distributable",
+          "dynamic",
+          "history",
+          "inspect",
+          "meta",
+          "observe",
+          "predicates",
+          "source",
+          "trace",
+        ].map((name) => [name, `../src/${name}.ts`]),
+      ),
     },
   },
   "core 1.35": {
@@ -421,9 +437,12 @@ const inlineIsDevelopment = {
 // strings, so an under-derived list fails loudly.
 // All seven entries are in it: /testing's own text since L13a built it,
 // /worker since L13c, and /adapter-utils and /migration since L13b
-// (`assertSystem` throws in development only, AU3).
+// (`assertSystem` throws in development only, AU3). /source since B6-6: the
+// sources part, and its development text, is reachable only from it.
+// /predicates likewise since B6-7, for the data forms' development warnings.
+// /dynamic likewise since B6-8, for the registry's development warnings.
 const entryContents =
-  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts";';
+  'export * as a from "./index.ts"; export * as b from "./internals.ts"; export * as c from "./plugins/index.ts"; export * as d from "./utils/testing.ts"; export * as e from "./adapters/worker.ts"; export * as f from "./migration.ts"; export * as g from "./adapter-utils.ts"; export * as h from "./source.ts"; export * as i from "./predicates.ts"; export * as j from "./dynamic.ts";';
 const bundleEntry = async (nodeEnv) => {
   const result = await build({
     stdin: { contents: entryContents, resolveDir: src, loader: "ts" },
@@ -572,11 +591,40 @@ for (const [name, engine] of Object.entries(engines)) {
     checkBudget("minimal", "fixture minimal on core-next", m.gz);
   }
 }
+// The real minimal app (fixtures/minimal-app.ts, B4, release requirement R4):
+// a fact, a derivation, an event, a constraint, a resolver and an effect, on
+// the 2.0 feature-import API. It uses no feature, so the same file is its 1.35
+// twin; the 1.35 line is the baseline R4's "about 43% smaller" is read against.
+const minimalApp = readFileSync(join(fixtures, "minimal-app.ts"), "utf8");
+for (const [name, engine] of Object.entries(engines)) {
+  const m = await measure("minimal-app", minimalApp, fixtures, engine);
+  console.log(`fixture minimal-app on ${name}: ${m.text}`);
+  if (engine.mangleProps) {
+    checkBudget("minimal-app", "fixture minimal-app on core-next", m.gz);
+  }
+}
+// The same app with every feature import configured
+// (fixtures/minimal-all-features.ts, RFC feature-imports §4.2). core-next
+// only: 1.35 has no feature subpaths.
+const allFeatures = await measure(
+  "minimal-all-features",
+  readFileSync(join(fixtures, "minimal-all-features.ts"), "utf8"),
+  fixtures,
+  engines["core-next"],
+);
+console.log(`fixture minimal-all-features on core-next: ${allFeatures.text}`);
+checkBudget(
+  "minimal-all-features",
+  "fixture minimal-all-features on core-next",
+  allFeatures.gz,
+);
 // The beta wiring of the minimal fixture: reported, not budgeted (no entry in
 // size-budgets.next.json, and nothing here sets an exit code). `createSystem`
 // wires every part into every app; the beta turns the five below (inspect and
 // distributable are imports since B6-1, observe and meta since B6-2, history
-// since B6-3, the trace since B6-4) into imports,
+// since B6-3, the trace since B6-4, batch since B6-5, sources since B6-6,
+// the data forms since B6-7, the dynamic-definition registry since B6-8)
+// into imports,
 // so an app that does not use one does not pay for it. This builds the same
 // fixture against api/system.ts with those parts' imports and `parts` entries
 // removed, as a source edit at bundle time (the inlining of `#is-development`
@@ -584,13 +632,9 @@ for (const [name, engine] of Object.entries(engines)) {
 // validation stay: the fixture uses them. If system.ts no longer has that
 // shape the line is skipped with a warning rather than reported wrong.
 const BETA_OMITTED = [
-  "withBatch",
-  "withSources",
   "withRestore",
-  // L10a: register, assign, unregister and call (at the beta, as an import).
-  "withDynamic",
-  // L11a: the data forms (at the beta, `predicates()`); the seam stays.
-  "withPredicates",
+  // B6-8: withDynamic is gone; its registry is `dynamic()` and withModules
+  // (registerModule, unregisterModule, relink) stays on every system (F9).
 ];
 const betaWiringSource = (source) => {
   const names = BETA_OMITTED.join("|");
@@ -635,7 +679,7 @@ if (betaApplied) {
   );
 } else {
   const message =
-    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withBatch, withSources, withRestore, withDynamic and withPredicates as one import and one `parts` entry each; update BETA_OMITTED / betaWiringSource in scripts/size.mjs";
+    "fixture minimal, beta wiring skipped: api/system.ts no longer lists withRestore, withDynamic and withPredicates as one import and one `parts` entry each; update BETA_OMITTED / betaWiringSource in scripts/size.mjs";
   // Not a budget, but under --check (CI) a skipped line fails, so it cannot
   // vanish from the report unnoticed.
   if (process.argv.includes("--check")) {

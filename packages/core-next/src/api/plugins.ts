@@ -43,7 +43,7 @@ declare module "../kernel.js" {
 
 /**
  * Record kind → the 1.35 hook and the record fields passed as its arguments.
- * withDynamic adds its own kinds (dynamic.ts).
+ * dynamic() adds its own kinds (dynamic.ts).
  */
 export const HOOKS: Record<string, string[]> = {
   "system.start": ["onStart", "system"],

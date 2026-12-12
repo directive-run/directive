@@ -775,8 +775,8 @@ export function createNamespacedSystem(
     },
     modules_: [...flats.values()],
     owners_: owners,
-    // L10b: what withDynamic's namespaced registerModule and
-    // unregisterModule use (dynamic.ts nsModules).
+    // L10b: what withModules' namespaced registerModule and
+    // unregisterModule use (modules.ts namespaced).
     ns_: [flattenModule, modules, keep, namespaceKeys, flats],
     // A source gate of module `ns` reads `src` as the module's constraints
     // do: its own facts by bare name, or `self` and its dependencies. The

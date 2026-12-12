@@ -7,7 +7,7 @@
 
 import type { Facts } from "./facts.js";
 import type { Requirement, RequirementOutput } from "./requirements.js";
-import type { BatchConfig, ResolverContext, RetryPolicy } from "./resolvers.js";
+import type { BatchOption, ResolverContext, RetryPolicy } from "./resolvers.js";
 import type { Schema } from "./schema.js";
 
 // ============================================================================
@@ -114,8 +114,8 @@ export interface TypedResolver<
   retry?: RetryPolicy;
   /** Timeout for resolver execution (ms) */
   timeout?: number;
-  /** Batch configuration */
-  batch?: BatchConfig;
+  /** Batch configuration: batch() from "@directive-run/core/batch" */
+  batch?: BatchOption;
   /** Resolve function for single requirement */
   resolve?: (req: R, ctx: ResolverContext<S>) => Promise<void>;
   /** Resolve function for batched requirements */

@@ -21,15 +21,44 @@ export interface FeatureMembers {
   history: "history" | "onHistoryChange";
   trace: "trace";
   distributable: "getDistributableSnapshot" | "watchDistributableSnapshot";
+  /**
+   * B6-8 (F9): `system.constraints`, `resolvers`, `effects` and `derive`
+   * each carry these (see {@link DynamicSlot}), not `system` itself.
+   */
+  dynamic: DynamicMember;
 }
+
+/** The six dynamic-definition members of each kind's control (F9). */
+export type DynamicMember =
+  | "register"
+  | "assign"
+  | "unregister"
+  | "call"
+  | "isDynamic"
+  | "listDynamic";
 
 /** A feature slot's name. */
 export type FeatureName = keyof FeatureMembers;
 
-/** An unconfigured slot's member. */
-export type Missing<K extends string> = (() => never) & {
+/** The text an unconfigured slot's member carries: the import to add. */
+export interface NotConfigured<K extends string> {
   readonly "Directive: feature not configured": `pass ${K}() from "@directive-run/core/${K}" to createSystem`;
-};
+}
+
+/** An unconfigured slot's member. */
+export type Missing<K extends string> = (() => never) & NotConfigured<K>;
+
+/**
+ * An unconfigured slot's method (B6-8, the six dynamic members): its `this`
+ * is the text, which no object has, so every call, with arguments or
+ * without, is a compile error naming the import ("The 'this' context … is
+ * not assignable to … pass dynamic() from …"). Still assignable to the
+ * configured method.
+ */
+export type MissingMethod<K extends string> = ((
+  this: NotConfigured<K>,
+) => never) &
+  NotConfigured<K>;
 
 /**
  * `T` when slot `K` is in `F`, else `Missing<K>` (with `T` alongside for an
@@ -49,6 +78,18 @@ export type Slot<F extends string, K extends FeatureName, T> = K extends F
             ? Missing<K>
             : Missing<K> & T[P];
         };
+
+/**
+ * A kind's control (`system.constraints`, `resolvers`, `effects`, `derive`)
+ * on a system with slots `F`: `T` when `dynamic` is in `F`, else `T` with
+ * its six dynamic members typed `MissingMethod<"dynamic">` (F9), so it stays
+ * assignable to `T`.
+ */
+export type DynamicSlot<F extends string, T> = "dynamic" extends F
+  ? T
+  : Omit<T, DynamicMember> & {
+      readonly [P in DynamicMember]: MissingMethod<"dynamic">;
+    };
 
 /**
  * The slots an options object configures; `trace()` brings `inspect()` (Q6).
@@ -74,4 +115,16 @@ export interface FeatureOptions {
    * `getDistributableSnapshot` and `watchDistributableSnapshot`.
    */
   distributable?: Feature<"distributable">;
+  /**
+   * `predicates()` from "@directive-run/core/predicates": runs the data forms
+   * (a constraint's object `when`, an effect's object `on`, an event's
+   * `patch`, a derivation's object `compute`). Adds no system member.
+   */
+  predicates?: Feature<"predicates">;
+  /**
+   * `dynamic()` from "@directive-run/core/dynamic": adds `register`,
+   * `assign`, `unregister`, `call`, `isDynamic` and `listDynamic` to
+   * `system.constraints`, `resolvers`, `effects` and `derive`.
+   */
+  dynamic?: Feature<"dynamic">;
 }

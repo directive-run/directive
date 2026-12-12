@@ -2,6 +2,7 @@
  * Resolver Types - Type definitions for resolvers
  */
 
+import type { BatchFeature } from "../api/batch.js";
 import type { Facts, FactsSnapshot } from "./facts.js";
 import type { DefinitionMeta } from "./meta.js";
 import type { KeySelector } from "./predicate.js";
@@ -157,6 +158,19 @@ export interface BatchConfig {
   timeoutMs?: number;
 }
 
+/** A resolver's batching left off: 1.35's `{ enabled: false, … }`. */
+export interface BatchOff extends Partial<BatchConfig> {
+  enabled: false;
+}
+
+/**
+ * A resolver's `batch:` (B6-5, F12): `batch(config)` from
+ * "@directive-run/core/batch"; `{ enabled: false }` or undefined is off. A
+ * plain enabled config (1.35's `{ enabled: true, … }` or a `BatchConfig`
+ * value) is a type error, as it throws featureMissing("batch") at runtime.
+ */
+export type BatchOption = BatchFeature | BatchOff | undefined;
+
 /**
  * Result for a single item in a batch resolution.
  */
@@ -247,8 +261,8 @@ export interface ResolverDef<
   retry?: RetryPolicy;
   /** Timeout for resolver execution (ms) */
   timeout?: number;
-  /** Batch configuration. Works with resolve() (individual fallback), resolveBatch(), or resolveBatchWithResults(). */
-  batch?: BatchConfig;
+  /** Batch configuration: batch() from "@directive-run/core/batch". Works with resolve() (individual fallback), resolveBatch(), or resolveBatchWithResults(). */
+  batch?: BatchOption;
   /** Resolve function for single requirement */
   resolve?: (req: R, ctx: ResolverContext<S>) => Promise<void>;
   /**
@@ -321,8 +335,8 @@ type TypedResolverForType<
   retry?: RetryPolicy;
   /** Timeout for resolver execution (ms) */
   timeout?: number;
-  /** Batch configuration */
-  batch?: BatchConfig;
+  /** Batch configuration: batch() from "@directive-run/core/batch" */
+  batch?: BatchOption;
   /** Resolve function for single requirement */
   resolve?: (req: InferredReq<R, T>, ctx: ResolverContext<S>) => Promise<void>;
   /** Resolve function for batched requirements (all-or-nothing) */

@@ -1,5 +1,5 @@
 {
-  "$comment": "Every difference from the frozen 1.35 public API (contracts/api-surface.json) must be listed. Removals/changes: { entry, name, change: removed|changed, engine?, reason, approvedBy, date }. engine: \"next\" marks a removal for core-next only: the workspace check (contracts/api-surface.test.ts, packages/core) ignores the entry completely, so it excuses nothing there and is never stale there; the core-next gate (contracts/api-surface-next.test.ts) uses it to cover the missing name and fails it as stale while core-next still exports that name. An addition may carry engine \"next\" too: { kind: \"add\", export, engine: \"next\", reason, approvedBy, date } names a core-next-only export (the B6 feature exports, RFC B5 rows F15/F16, approved 2026-12-05). The workspace check ignores it completely; the core-next gate counts it only when signed (pending-gate does not count there), holds its reason, date and signature, fails it when 1.35 exports the name, and fails it as stale while core-next lacks the name. engine takes no other value, and only a removal or an addition may carry it. The 13 ./internals removals (2026-11-03, engine \"next\") are the owner's choices, signed by Claude for Jason, as contracts/STABILITY.md records. Additions: { kind: \"add\", export: \"<entry> <name>\", reason, approvedBy, status? }; approvedBy may be null only with status \"pending-gate\" (signed by Jason at the Phase 0 gate). An agent never fills in approvedBy, except on the owner's instruction quoted in the reason: the engine \"next\" additions of 2026-12-05 (RFC B5 rows F15/F16, rows F6/F7 for ./observe and ./meta, and rows F1-F3 for ./history) are signed by Claude for Jason on his choice \"Claude signs on my instruction (Recommended)\"; the two ./trace additions (rows F4 and F14) are signed by Claude for Jason on that choice and his \"Claude signs them (Recommended)\" (2026-12-06). goldenChanges (contracts/STABILITY.md \"Golden changes\"): one entry per named golden case and approved row: { case, direction: read-1.35|1.35-reads, engines, row, part, expected2, reason, approvedBy, date }. For that case, direction and engines only, the recorded 2.0 value expected2 replaces 1.35.0's; any other value fails, and unsigned, malformed, overlapping or stale entries fail. Owner decision 2026-11-02: \"Extend it; Claude signs (Recommended)\": Claude may sign read-1.35 entries for approved rows only, quoting the approval; rollback stays strict, so a 1.35-reads entry is signed by Jason himself.",
+  "$comment": "Every difference from the frozen 1.35 public API (contracts/api-surface.json) must be listed. Removals/changes: { entry, name, change: removed|changed, engine?, reason, approvedBy, date }. engine: \"next\" marks a removal for core-next only: the workspace check (contracts/api-surface.test.ts, packages/core) ignores the entry completely, so it excuses nothing there and is never stale there; the core-next gate (contracts/api-surface-next.test.ts) uses it to cover the missing name and fails it as stale while core-next still exports that name. An addition may carry engine \"next\" too: { kind: \"add\", export, engine: \"next\", reason, approvedBy, date } names a core-next-only export (the B6 feature exports, RFC B5 rows F15/F16, approved 2026-12-05). The workspace check ignores it completely; the core-next gate counts it only when signed (pending-gate does not count there), holds its reason, date and signature, fails it when 1.35 exports the name, and fails it as stale while core-next lacks the name. engine takes no other value, and only a removal or an addition may carry it. The 13 ./internals removals (2026-11-03, engine \"next\") are the owner's choices, signed by Claude for Jason, as contracts/STABILITY.md records. Additions: { kind: \"add\", export: \"<entry> <name>\", reason, approvedBy, status? }; approvedBy may be null only with status \"pending-gate\" (signed by Jason at the Phase 0 gate). An agent never fills in approvedBy, except on the owner's instruction quoted in the reason: the engine \"next\" additions of 2026-12-05 (RFC B5 rows F15/F16, rows F6/F7 for ./observe and ./meta, and rows F1-F3 for ./history) are signed by Claude for Jason on his choice \"Claude signs on my instruction (Recommended)\"; the two ./trace additions (rows F4 and F14) are signed by Claude for Jason on that choice and his \"Claude signs them (Recommended)\" (2026-12-06); the 19 B6-5..B6-8 additions (./batch's batch, BatchFeature, BatchOff and BatchOption; ./source's source, SourceFeature and SourcesOption; ./predicates' predicates and PredicatesFeature; ./dynamic's dynamic and DynamicFeature; the root's BatchOff, BatchOption, DynamicMember, DynamicSlot, MissingMethod, NotConfigured and SourcesOption; ./worker's WorkerFeatures; rows F9, F11, F12 and F13) are signed by Claude for Jason on his choice \"Claude signs on my instruction (Recommended)\" (2026-12-05). goldenChanges (contracts/STABILITY.md \"Golden changes\"): one entry per named golden case and approved row: { case, direction: read-1.35|1.35-reads, engines, row, part, expected2, reason, approvedBy, date }. For that case, direction and engines only, the recorded 2.0 value expected2 replaces 1.35.0's; any other value fails, and unsigned, malformed, overlapping or stale entries fail. Owner decision 2026-11-02: \"Extend it; Claude signs (Recommended)\": Claude may sign read-1.35 entries for approved rows only, quoting the approval; rollback stays strict, so a 1.35-reads entry is signed by Jason himself.",
   "changes": [
     {
       "kind": "add",
@@ -234,6 +234,158 @@
       "export": "./trace TraceFeature",
       "engine": "next",
       "reason": "core-next only (B6-4, RFC B5 row F4): the type of a trace() value, a Feature<\"trace\">. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F4 and F14 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) and \"Claude signs them (Recommended)\" (2026-12-06) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./batch batch",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the new ./batch entry point's factory, batch(config), the feature a resolver's `batch:` takes to batch its requirements, as 1.35's `batch: { enabled: true, … }` did (enabled defaults to true, windowMs to 50, 1.35's default; batch(batch(x)) is batch(x)). A plain enabled config no longer batches: registering a resolver with one throws featureMissing(\"batch\"), naming the resolver; `enabled: false` or no key is off. A system with no batched resolver carries none of the batching code. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./batch BatchFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the type of a batch() value, a Feature<\"batch\"> that also carries the BatchConfig it was given. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./batch BatchOption",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the type of a resolver's `batch:`, `BatchFeature | BatchOff | undefined`, so a plain enabled 1.35 config is a type error naming the import; also exported from the root. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./batch BatchOff",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): a resolver's batching left off, 1.35's `{ enabled: false, … }`, the one plain config a resolver's `batch:` still takes; also exported from the root. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". BatchOption",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the root's export of ./batch's BatchOption, the type of a resolver's `batch:` (ResolverDef, DynamicResolverDef and the ./internals resolver types use it in place of 1.35's BatchConfig). Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". BatchOff",
+      "engine": "next",
+      "reason": "core-next only (B6-5, RFC B5 row F12): the root's export of ./batch's BatchOff, a resolver's batching left off (`{ enabled: false, … }`). Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./source source",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the new ./source entry point's factory, source(def), which wraps one entry of a module's `sources:` (1.35's SourceDef, `{ attach, … }`, unchanged inside). A plain definition no longer runs: createSystem or registerModule throws featureMissing(\"source\"), naming the module and the key. A system with no sources carries none of the sources code. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./source SourceFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the type of a source() value, a Feature<\"source\"> that also carries the SourceDef it was given. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./source SourcesOption",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the type of a module's `sources:`, a record of SourceFeature values, so a plain 1.35 SourceDef entry is a type error naming the import; also exported from the root. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". SourcesOption",
+      "engine": "next",
+      "reason": "core-next only (B6-6, RFC B5 row F11): the root's export of ./source's SourcesOption, the type of a module's `sources:` (ModuleConfig, ModuleConfigWithDeps and ModuleDef use it in place of 1.35's SourcesDef). Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./predicates predicates",
+      "engine": "next",
+      "reason": "core-next only (B6-7, RFC B5 row F13): the new ./predicates entry point's factory, predicates(), the feature createSystem's `predicates:` (and handleWorkerMessages' `predicates`) takes to run the data forms (a constraint's object `when`, an effect's object `on`, a derivation's object `compute`, an event's `patch` or object handler). Without it a data form throws featureMissing(\"predicates\") when it registers, naming the definition and its module; function forms need nothing. It adds no system member. The predicate tools exported from the root are unchanged. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./predicates PredicatesFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-7, RFC B5 row F13): the type of a predicates() value, a Feature<\"predicates\">. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./dynamic dynamic",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): the new ./dynamic entry point's factory, dynamic(), the feature createSystem's `dynamic:` (and handleWorkerMessages' `dynamic`) takes for the six dynamic-definition members (register, assign, unregister, call, isDynamic, listDynamic) of system.constraints, resolvers, effects and derive, which 1.35 always had. Without it each throws featureMissing(\"dynamic\") on use and is not enumerable; registerModule and unregisterModule are unchanged. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./dynamic DynamicFeature",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): the type of a dynamic() value, a Feature<\"dynamic\">. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". DynamicMember",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): the union of the six dynamic-definition member names (\"register\" | \"assign\" | \"unregister\" | \"call\" | \"isDynamic\" | \"listDynamic\"), exported because the system types' inferred members reference it. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". DynamicSlot",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 row F9): DynamicSlot<F, T>, the type of a kind's control (system.constraints, resolvers, effects, derive) on a system with feature slots F: T when F includes \"dynamic\", else T with its six dynamic members typed MissingMethod<\"dynamic\">, so it stays assignable to T. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". MissingMethod",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 rows F9, F15/F16): the type of an unconfigured feature's method: its `this` is the NotConfigured text, so every call is a compile error naming the import to add; still assignable to the configured method. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": ". NotConfigured",
+      "engine": "next",
+      "reason": "core-next only (B6-8, RFC B5 rows F9, F15/F16): the text an unconfigured feature's member carries, naming the import to add (Missing<K> is now `(() => never) & NotConfigured<K>`, the same type as before). Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
+      "approvedBy": "Jason Comes",
+      "date": "2026-12-06"
+    },
+    {
+      "kind": "add",
+      "export": "./worker WorkerFeatures",
+      "engine": "next",
+      "reason": "core-next only (B6-7, B6-8, RFC B5 rows F13 and F9): the type of handleWorkerMessages' new optional parameter, `{ predicates?, dynamic? }`, the features the worker's system is built with, since a feature value cannot cross postMessage. handleWorkerMessages() with no argument behaves as before for a module with no data form and no dynamic registration. Signed 2026-12-06 on the owner's instruction: he approved RFC B5 rows F9, F11, F12 and F13 and Q11 (\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction (Recommended)\" (2026-12-05) for these additions.",
       "approvedBy": "Jason Comes",
       "date": "2026-12-06"
     }
