@@ -10,7 +10,7 @@
  * Only test files resolve to this module; library code (an adapter's own
  * `createSystem`) still gets plain core-next, so a library path that needs a
  * feature it never installs still fails (packages/query and packages/sources
- * get defs.ts's `createModule` only, library.ts). Never shipped.
+ * wrap their own `sources:` entries, RFC Q11). Never shipped.
  */
 
 import isDevelopment from "#is-development";

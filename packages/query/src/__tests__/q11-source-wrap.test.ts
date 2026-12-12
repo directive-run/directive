@@ -13,10 +13,14 @@ import {
 /**
  * RFC Q11 (A): the package wraps its own source definitions, so a module
  * built from a query registers on 2.0 without the caller importing
- * `@directive-run/core/source`. source() returns an already wrapped
- * definition unchanged, so `source(entry) === entry` is the public test
- * that an entry is wrapped.
+ * `@directive-run/core/source`. An entry is wrapped when it carries the
+ * feature marker, `Symbol.for("directive.feature")` set to "source". Read it
+ * before calling source(): source() marks a plain definition in place and
+ * returns the same object, so `source(entry) === entry` holds for a plain
+ * entry too and cannot tell them apart.
  */
+
+const FEATURE = Symbol.for("directive.feature");
 
 const key = (f) => (f.id ? { id: f.id as string } : null);
 
@@ -24,6 +28,7 @@ const isWrapped = (sources: Record<string, unknown>) => {
   const entries = Object.values(sources);
   expect(entries.length).toBeGreaterThan(0);
   for (const entry of entries) {
+    expect(Reflect.get(entry as object, FEATURE)).toBe("source");
     expect(source(entry as never)).toBe(entry);
   }
 };

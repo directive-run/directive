@@ -9,10 +9,14 @@ import { sourceFromSupabaseChannel } from "../supabase.js";
 
 /**
  * RFC Q11 (A): every `sourceFrom*` helper returns its definition already
- * wrapped in source(), keeping its own members. source() returns a wrapped
- * definition unchanged, so `source(def) === def` is the public test that a
- * definition is wrapped.
+ * wrapped in source(), keeping its own members. A definition is wrapped when
+ * it carries the feature marker, `Symbol.for("directive.feature")` set to
+ * "source". Read it before calling source(): source() marks a plain
+ * definition in place and returns the same object, so `source(def) === def`
+ * holds for a plain definition too and cannot tell them apart.
  */
+
+const FEATURE = Symbol.for("directive.feature");
 
 function makeFakeStorage() {
   let scheduled: number | null = null;
@@ -41,6 +45,7 @@ describe("sourceFrom* results are source-wrapped", () => {
       intervalMs: 1000,
       eventName: "TICK",
     });
+    expect(Reflect.get(def, FEATURE)).toBe("source");
     expect(source(def)).toBe(def);
   });
 
@@ -49,6 +54,7 @@ describe("sourceFrom* results are source-wrapped", () => {
       socket: fakeSocket as never,
       decode: () => null,
     });
+    expect(Reflect.get(def, FEATURE)).toBe("source");
     expect(source(def)).toBe(def);
   });
 
@@ -58,6 +64,7 @@ describe("sourceFrom* results are source-wrapped", () => {
       channel: "room",
       events: [],
     });
+    expect(Reflect.get(def, FEATURE)).toBe("source");
     expect(source(def)).toBe(def);
   });
 });
