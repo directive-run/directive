@@ -1,4 +1,5 @@
 <script lang="ts">
+import { history } from "@directive-run/core/history";
 import { useDirective } from "@directive-run/svelte";
 import { TestIds } from "../../../../shared/test-ids";
 import { testModule } from "../../../../shared/test-module";
@@ -12,7 +13,7 @@ const {
 } = useDirective(testModule, {
   facts: ["count", "name"],
   derived: ["doubled"],
-  history: { maxSnapshots: 50 },
+  history: history({ maxSnapshots: 50 }),
 });
 </script>
 

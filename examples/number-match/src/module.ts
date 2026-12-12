@@ -11,7 +11,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -367,6 +369,6 @@ const numberMatch = createModule("number-match", {
 export const system = createSystem({
   module: numberMatch,
   plugins: [devtoolsPlugin({ name: "number-match" })],
-  history: true,
-  trace: true,
+  history: history(),
+  trace: trace(),
 });

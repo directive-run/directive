@@ -67,10 +67,15 @@ curl http://localhost:3000/health
 Every request creates a fresh Directive system &ndash; no singletons, no shared mutable state:
 
 ```typescript
+import { createSystem } from "@directive-run/core";
+import { distributable } from "@directive-run/core/distributable";
+
 function createUserSystem(userId: string) {
   const system = createSystem({
     module: userProfile,
     plugins: [audit.createPlugin()],
+    // getDistributableSnapshot() needs this part in 2.0
+    distributable: distributable(),
   });
 
   system.start();

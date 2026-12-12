@@ -2,7 +2,7 @@ import path from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
 
-const coreDist = path.resolve(__dirname, "../../../packages/core/dist");
+const coreDist = path.resolve(__dirname, "../../../packages/core-next/dist");
 const svelteDist = path.resolve(__dirname, "../../../packages/svelte/dist");
 
 export default defineConfig({
