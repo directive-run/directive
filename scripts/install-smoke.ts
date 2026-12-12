@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const root = join(__dirname, "..");
 // Directories: the published @directive-run/core lives in packages/core-next.
@@ -28,6 +28,45 @@ const PACKAGES = ["core-next", "react"];
 
 function run(cmd: string, args: string[], cwd: string): string {
   return execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: "pipe" });
+}
+
+/**
+ * The version each package will publish at, by name. With pending changesets
+ * the package.json versions are still the last release's (core 1.36.0) while
+ * the peer ranges already name the next one (react needs core ^2.0.0), so the
+ * tarballs as packed are a pair that never ships, and npm refuses them. This
+ * asks changesets for its release plan: the versions `changeset version` will
+ * write. With no pending changesets the plan is empty and nothing changes.
+ * It runs in a child process so the plan's warnings stay out of this output.
+ */
+function plannedVersions(): Map<string, string> {
+  const script = `
+    const req = require("node:module").createRequire(require.resolve("@changesets/cli"));
+    const mod = req("@changesets/get-release-plan");
+    (mod.default ?? mod)(process.cwd()).then((plan) => {
+      process.stdout.write(JSON.stringify(plan.releases.map((r) => [r.name, r.newVersion])));
+    });
+  `;
+  return new Map(JSON.parse(run(process.execPath, ["-e", script], root)));
+}
+
+/** Rewrite the version inside a packed tarball; returns the new tarball. */
+function stampVersion(tarball: string, version: string, work: string): string {
+  const dir = mkdtempSync(join(work, "stamp-"));
+  run("tar", ["-xzf", tarball, "-C", dir], work);
+  const file = join(dir, "package", "package.json");
+  const pkg = JSON.parse(readFileSync(file, "utf8"));
+  const out = join(
+    work,
+    basename(tarball).replace(`-${pkg.version}.tgz`, `-${version}.tgz`),
+  );
+  pkg.version = version;
+  writeFileSync(file, `${JSON.stringify(pkg, null, 2)}\n`);
+  rmSync(tarball);
+  run("tar", ["-czf", out, "-C", dir, "package"], work);
+  rmSync(dir, { recursive: true, force: true });
+
+  return out;
 }
 
 type Condition = string | { [k: string]: Condition };
@@ -66,15 +105,24 @@ try {
   const tarballs: string[] = [];
   const names: string[] = [];
   const exportMaps: Record<string, Record<string, Condition>> = {};
+  const planned = plannedVersions();
   for (const dir of PACKAGES) {
     const pkgDir = join(root, "packages", dir);
     const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
     names.push(pkg.name);
     exportMaps[pkg.name] = pkg.exports;
+    const before = new Set(readdirSync(packDir));
     run("pnpm", ["pack", "--pack-destination", packDir], pkgDir);
-  }
-  for (const f of readdirSync(packDir)) {
-    tarballs.push(join(packDir, f));
+    const packed = readdirSync(packDir).filter((f) => !before.has(f));
+    if (packed.length !== 1) {
+      throw new Error(`pnpm pack of ${pkg.name} wrote ${packed.length} files`);
+    }
+    const next = planned.get(pkg.name);
+    tarballs.push(
+      next && next !== pkg.version
+        ? stampVersion(join(packDir, packed[0]), next, packDir)
+        : join(packDir, packed[0]),
+    );
   }
   console.log(`packed: ${readdirSync(packDir).join(", ")}`);
 
