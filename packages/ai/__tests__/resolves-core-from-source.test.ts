@@ -14,11 +14,6 @@
  * resolves into `dist`, a different module, and identity fails; so does a
  * resolution to the 1.35 source in `packages/core`, which has no `hasFeature`.
  *
- * The root check uses `hasFeature`, not `createSystem`: the temporary v2 test
- * bridge (`vitest.engine.ts`) hands test files its own `createSystem` and
- * `createModule`, which add every part, and re-exports the rest of the root
- * from the same source file.
- *
  * It sits beside `src/` rather than inside it because reaching into another
  * package by relative path is what this package's own `tsconfig` refuses, and
  * should. Placing it here keeps the specifier resolving the way a consumer's

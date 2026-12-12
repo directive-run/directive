@@ -4,6 +4,10 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -115,7 +119,7 @@ function createTestSystem() {
     },
   });
 
-  const system = createSystem({ module: mod });
+  const system = createSystem({ module: mod, inspect: inspect() });
   system.start();
 
   return system;
@@ -145,7 +149,7 @@ function createHistorySystem() {
 
   const system = createSystem({
     module: mod,
-    history: { maxSnapshots: 50 },
+    history: history({ maxSnapshots: 50 }),
   });
   system.start();
 
@@ -1225,6 +1229,9 @@ describe("AuditLedgerController — seq-window diff", () => {
     const system = createSystem({
       module: moduleDef,
       plugins: [ledger.plugin],
+      inspect: inspect(),
+      observe: observe(),
+      meta: meta(),
     });
     system.start();
 

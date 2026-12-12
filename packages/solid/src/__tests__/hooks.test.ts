@@ -5,6 +5,8 @@ import {
   t,
 } from "@directive-run/core";
 import type { SingleModuleSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 import { createRoot } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -69,7 +71,7 @@ function createTestSystem() {
     },
   });
 
-  const system = createSystem({ module: mod });
+  const system = createSystem({ module: mod, inspect: inspect() });
   system.start();
 
   return { system, mod };
@@ -1043,7 +1045,7 @@ describe("useHistory", () => {
 
     const system = createSystem({
       module: mod,
-      history: { maxSnapshots: 50 },
+      history: history({ maxSnapshots: 50 }),
     } as any) as SingleModuleSystem<typeof testSchema>;
     system.start();
 
@@ -1089,7 +1091,7 @@ describe("useHistory", () => {
 
     const system = createSystem({
       module: mod,
-      history: { maxSnapshots: 50 },
+      history: history({ maxSnapshots: 50 }),
     } as any) as SingleModuleSystem<typeof testSchema>;
     system.start();
 

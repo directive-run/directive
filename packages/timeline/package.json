@@ -71,11 +71,10 @@
     "dev": "tsup --watch",
     "test": "cd ../.. && vitest run packages/timeline/",
     "typecheck": "tsc --noEmit",
-    "typecheck:v2": "tsc --noEmit -p tsconfig.v2.json",
     "clean": "rm -rf dist"
   },
   "peerDependencies": {
-    "@directive-run/core": "^1.32.0",
+    "@directive-run/core": "^2.0.0",
     "vitest": ">=1.0.0"
   },
   "peerDependenciesMeta": {

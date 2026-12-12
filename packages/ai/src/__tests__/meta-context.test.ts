@@ -1,6 +1,9 @@
 import type { SystemInspection } from "@directive-run/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createAgentOrchestrator } from "../agent-orchestrator";
 import { formatSystemMeta, toAIContext } from "../meta-context";
+import { createTestMultiAgentOrchestrator } from "../testing";
+import type { AgentRunner } from "../types";
 
 // ============================================================================
 // Helpers
@@ -299,5 +302,45 @@ describe("toAIContext", () => {
     };
 
     expect(toAIContext(mockSystem)).toBe("");
+  });
+});
+
+// ============================================================================
+// Orchestrators with metaContext
+// ============================================================================
+
+// Each orchestrator builds its own system and installs inspect() only when
+// metaContext is on. These fail if it stops installing it: spyOn needs the
+// member, and the run must reach it.
+describe("orchestrators with metaContext", () => {
+  it("the single-agent orchestrator reads system.inspect() before a run", async () => {
+    const runner = vi.fn(async () => ({
+      output: "ok",
+      messages: [{ role: "assistant", content: "ok" }],
+      toolCalls: [],
+      totalTokens: 1,
+      tokenUsage: { inputTokens: 1, outputTokens: 0 },
+    })) as unknown as AgentRunner;
+    const orchestrator = createAgentOrchestrator({ runner, metaContext: true });
+    const inspect = vi.spyOn(orchestrator.system, "inspect");
+
+    await orchestrator.run({ name: "a", instructions: "go" }, "hi");
+
+    expect(inspect).toHaveBeenCalled();
+    orchestrator.destroy();
+  });
+
+  it("the multi-agent orchestrator reads system.inspect() before a run", async () => {
+    const orchestrator = createTestMultiAgentOrchestrator({
+      agents: { a: { agent: { name: "a" } } },
+      mockResponses: { a: { output: "out-a", totalTokens: 1 } },
+      metaContext: true,
+    } as never);
+    const inspect = vi.spyOn(orchestrator.system, "inspect");
+
+    await orchestrator.runAgent("a", "hi");
+
+    expect(inspect).toHaveBeenCalled();
+    orchestrator.destroy();
   });
 });

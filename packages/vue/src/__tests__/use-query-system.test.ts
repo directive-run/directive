@@ -58,11 +58,11 @@ describe("useQuerySystem (Vue)", () => {
   });
 });
 
-// Last, after the hooks above have loaded query: under DIRECTIVE_ENGINE=v2,
-// core, each subpath and the core query sees must all be core-next's
+// Last, after the hooks above have loaded query: core, each
+// subpath and the core query sees must all be core-next's
 // (test-utils/engine-identity.ts). The path is built at run time so the
 // package's typecheck (rootDir ./src) does not follow it.
-it("ran on the engine DIRECTIVE_ENGINE names", async () => {
+it("ran on core-next, the engine @directive-run/core resolves to", async () => {
   // __dirname, not import.meta.url: under happy-dom that is not a file URL.
   const { join } = await import("node:path");
   const helper = join(__dirname, "../../../../test-utils/engine-identity.ts");

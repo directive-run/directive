@@ -4,7 +4,7 @@
     "rootDir": "./src",
     "outDir": "./dist",
     "paths": {
-      "@directive-run/core": ["../../scripts/v2-test-features/types.d.ts"]
+      "@directive-run/core": ["./src/index.ts"]
     }
   },
   "include": ["src"]

@@ -11,6 +11,7 @@
 
 import { createModule, createSystem, t } from "@directive-run/core";
 import type { Plugin } from "@directive-run/core";
+import { meta as metaFeature } from "@directive-run/core/meta";
 import { describe, expect, it, vi } from "vitest";
 import { createFactPIIGuardrail } from "../fact-pii";
 
@@ -42,6 +43,7 @@ describe("plugin order does not decide what gets screened", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const system = createSystem({
+      meta: metaFeature(),
       module: moduleWithTaggedFact(),
       plugins: [slowFirstPlugin, createFactPIIGuardrail({ mode: "redact" })],
       initialFacts: { ssn: "123-45-6789" },
@@ -59,6 +61,7 @@ describe("plugin order does not decide what gets screened", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const system = createSystem({
+      meta: metaFeature(),
       module: moduleWithTaggedFact(),
       plugins: [slowFirstPlugin, createFactPIIGuardrail({ mode: "redact" })],
       initialFacts: { plain: "123-45-6789" },

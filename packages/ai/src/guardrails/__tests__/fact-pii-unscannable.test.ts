@@ -8,11 +8,13 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { meta as metaFeature } from "@directive-run/core/meta";
 import { describe, expect, it, vi } from "vitest";
 import { createFactPIIGuardrail } from "../fact-pii.js";
 
 function systemWithPayload() {
   return createSystem({
+    meta: metaFeature(),
     module: createModule("customer", {
       schema: {
         facts: {

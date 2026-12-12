@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
-import { engineAlias, engineTestFeatures } from "./vitest.engine.js";
+import { coreV1OwnTests, engineAlias } from "./vitest.engine.js";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const packagesDir = resolve(root, "packages");
@@ -177,13 +177,12 @@ function runtimeTarget(target: unknown): string | undefined {
  * The adapters load `@directive-run/query` lazily with a CommonJS `require`
  * (`useQuerySystem`). Under vitest that `require` is Node's own: it skips the
  * aliases above and loads query's built `dist/`, which loads core's `dist/`.
- * So those tests ran query's build against 1.35 even under
- * DIRECTIVE_ENGINE=v2 (L13 principal review, lens "switch"). Test-only: the
- * file's `require(...)` becomes a static namespace import, which the aliases
- * resolve to the package's source and, on v2, to core-next. Adapter source is
- * unchanged. A `require` this misses is caught by the engine-identity check
- * (test-utils/engine-identity.ts), which fails if query's or core's dist, or
- * core's source, is loaded on v2.
+ * So those tests ran query's build against the wrong engine (L13 principal
+ * review, lens "switch"). Test-only: the file's `require(...)` becomes a
+ * static namespace import, which the aliases resolve to the package's source
+ * and core to core-next. Adapter source is unchanged. A `require` this misses
+ * is caught by the engine-identity check (test-utils/engine-identity.ts),
+ * which fails if query's or core's dist, or core-v1's source, is loaded.
  */
 const WORKSPACE_REQUIRE =
   /\brequire\(\s*["'](@directive-run\/[\w./-]+)["']\s*\)/g;
@@ -225,9 +224,9 @@ function workspaceRequiresThroughVite() {
 }
 
 export default defineConfig({
-  // One plugins key: main's workspace-require rewrite, then the temporary v2 feature resolver.
-  plugins: [workspaceRequiresThroughVite(), ...engineTestFeatures()],
-  // engineAlias() points core at packages/core-next (v2, the default); it goes first so it wins.
+  // The workspace-require rewrite, then core-v1's own tests back onto 1.35.
+  plugins: [workspaceRequiresThroughVite(), coreV1OwnTests()],
+  // engineAlias() points core at packages/core-next; it goes first so it wins.
   resolve: { alias: [...engineAlias(), ...buildAlias()] },
   test: {
     globals: true,
