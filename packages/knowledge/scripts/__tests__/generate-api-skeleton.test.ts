@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { type ApiDocEntry, formatEntries } from "../generate-api-skeleton";
 
@@ -122,4 +126,37 @@ describe("formatEntries", () => {
       headings.indexOf("### Other"),
     );
   });
+});
+
+describe("with no api-reference.json on disk", () => {
+  const knowledge = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const script = join(knowledge, "scripts", "generate-api-skeleton.ts");
+  const skeleton = join(knowledge, "api-skeleton.md");
+  // A path that cannot exist, passed as the script's own argument, so the
+  // sibling docs checkout on a developer's machine is never consulted.
+  const missing = "no-such-dir/api-reference.json";
+
+  function generate(env: Record<string, string>) {
+    return spawnSync(process.execPath, ["--import", "tsx", script, missing], {
+      cwd: knowledge,
+      encoding: "utf-8",
+      env: { ...process.env, ...env },
+    });
+  }
+
+  it("keeps the committed api-skeleton.md and says so", () => {
+    const before = readFileSync(skeleton, "utf-8");
+    const r = generate({ REQUIRE_API_REFERENCE: "" });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout + r.stderr).toContain("kept the committed api-skeleton.md");
+    expect(readFileSync(skeleton, "utf-8")).toBe(before);
+  }, 30_000);
+
+  it("fails under REQUIRE_API_REFERENCE=1, as the release sets it", () => {
+    const before = readFileSync(skeleton, "utf-8");
+    const r = generate({ REQUIRE_API_REFERENCE: "1" });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain("REQUIRE_API_REFERENCE=1");
+    expect(readFileSync(skeleton, "utf-8")).toBe(before);
+  }, 30_000);
 });
