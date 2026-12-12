@@ -1,16 +1,45 @@
 {
-  "name": "@directive-run/core-next",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@directive-run/core",
+  "version": "1.36.0",
   "imports": {
     "#is-development": {
       "production": "./src/dev-false.ts",
       "default": "./src/dev-true.ts"
     }
   },
-  "description": "Directive 2.0 engine, built layer by layer. Unpublished.",
+  "description": "The constraint-driven runtime for TypeScript. Declare what must be true — the runtime makes it happen.",
   "license": "(MIT OR Apache-2.0)",
   "author": "Jason Comes",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/directive-run/directive.git",
+    "directory": "packages/core-next"
+  },
+  "homepage": "https://directive.run",
+  "bugs": {
+    "url": "https://github.com/directive-run/directive/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "directive",
+    "constraint-driven",
+    "state-management",
+    "constraints",
+    "reactive",
+    "runtime",
+    "typescript",
+    "ai-guardrails",
+    "zero-dependencies",
+    "auto-tracking",
+    "framework-agnostic",
+    "declarative"
+  ],
   "sideEffects": false,
   "type": "module",
   "main": "./dist/index.cjs",
@@ -327,11 +356,12 @@
   "files": ["dist"],
   "scripts": {
     "build": "rm -rf dist && tsup",
+    "dev": "tsup --watch",
     "test": "cd ../.. && vitest run packages/core-next/",
     "typecheck": "tsc --noEmit",
     "bench": "cd ../.. && vitest bench --run packages/core-next/",
     "bench:fair": "pnpm build && node bench/run.mjs",
-    "bench:system": "pnpm --filter @directive-run/core build && pnpm --filter @directive-run/core-next build && node bench/system/run.mjs",
+    "bench:system": "pnpm --filter @directive-run/core-v1 build && pnpm --filter @directive-run/core build && node bench/system/run.mjs",
     "size": "node scripts/size.mjs",
     "size:check": "node scripts/size.mjs --check",
     "size:tighten": "node scripts/size-budgets-tighten.mjs",

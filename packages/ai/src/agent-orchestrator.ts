@@ -12,7 +12,7 @@ import type {
   SingleModuleSystem,
   System,
 } from "@directive-run/core";
-import { createModule, t } from "@directive-run/core";
+import { createModule, hasFeature, t } from "@directive-run/core";
 import { createSystem } from "@directive-run/core";
 import {
   createCallbackPlugin,
@@ -20,6 +20,8 @@ import {
   requirementGuard,
   setBridgeFact,
 } from "@directive-run/core/adapter-utils";
+import { history as historyFeature } from "@directive-run/core/history";
+import { inspect as inspectFeature } from "@directive-run/core/inspect";
 import type { CircuitBreaker } from "@directive-run/core/plugins";
 import { tokensForBudget } from "./agent-utils.js";
 import type { AgentMemory } from "./memory.js";
@@ -852,14 +854,14 @@ export function createAgentOrchestrator<
     timeline = createDebugTimeline({
       getSnapshotId: () => {
         try {
-          return (system as any).history?.currentIndex ?? null;
+          return system.history?.currentIndex ?? null;
         } catch {
           return null;
         }
       },
       goToSnapshot: (snapshotId: number) => {
         try {
-          (system as any).history?.goTo?.(snapshotId);
+          system.history?.goTo(snapshotId);
         } catch {
           // System may not support goTo
         }
@@ -914,7 +916,7 @@ export function createAgentOrchestrator<
     allPlugins.push(
       createDebugTimelinePlugin(timeline, () => {
         try {
-          return (system as any).history?.currentIndex ?? null;
+          return system.history?.currentIndex ?? null;
         } catch {
           return null;
         }
@@ -922,11 +924,14 @@ export function createAgentOrchestrator<
     );
   }
 
-  // Create system
+  // Create system. The orchestrator installs only the parts its options use:
+  // history for `debug` (timeline snapshots, checkpoint/restore), inspect for
+  // `metaContext` (it reads `system.inspect()` before each run).
   system = createSystem({
     module: orchestratorModule,
     plugins: allPlugins,
-    history: debug ? true : undefined,
+    history: debug ? historyFeature() : undefined,
+    inspect: options.metaContext ? inspectFeature() : undefined,
   });
 
   system.start();
@@ -3087,7 +3092,7 @@ export function createAgentOrchestrator<
       if (agentState.status === "running") {
         throw new Error("[Directive] Cannot checkpoint while agent is running");
       }
-      if (!system.history?.export) {
+      if (!hasFeature(system, historyFeature)) {
         throw new Error(
           "[Directive] Checkpointing requires history. Set `debug: true` in orchestrator options.",
         );
@@ -3121,7 +3126,7 @@ export function createAgentOrchestrator<
           "[Directive] Cannot restore multi-agent checkpoint in single-agent orchestrator",
         );
       }
-      if (!system.history?.import) {
+      if (!hasFeature(system, historyFeature)) {
         throw new Error(
           "[Directive] Restoring a checkpoint requires history. Set `debug: true` in orchestrator options.",
         );

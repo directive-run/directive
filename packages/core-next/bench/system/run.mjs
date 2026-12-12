@@ -301,7 +301,7 @@ const pkgDirs = {
 for (const [engine, path] of Object.entries(dists)) {
   if (!existsSync(path)) {
     throw new Error(
-      `${engine} is not built (${path}). Run \`pnpm --filter @directive-run/core build\` and \`pnpm --filter @directive-run/core-next build\` first, or just \`pnpm bench:system\`.`,
+      `${engine} is not built (${path}). Run \`pnpm --filter @directive-run/core-v1 build\` and \`pnpm --filter @directive-run/core build\` first, or just \`pnpm bench:system\`.`,
     );
   }
 }

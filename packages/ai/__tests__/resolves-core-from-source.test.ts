@@ -9,9 +9,10 @@
  * the whole monorepo ran green.
  *
  * Identity is the test. With the alias in `vitest.config.ts` the specifier and
- * the source file are the same module. Without it the specifier resolves into
- * `dist`, and the mismatch is visible at a glance because the built output is
- * minified: the function arrives named `Je`.
+ * the 2.0 engine's source file (`packages/core-next/src`, published as
+ * `@directive-run/core`) are the same module. Without it the specifier
+ * resolves into `dist`, a different module, and identity fails; so does a
+ * resolution to the 1.35 source in `packages/core`, which has no `hasFeature`.
  *
  * It sits beside `src/` rather than inside it because reaching into another
  * package by relative path is what this package's own `tsconfig` refuses, and
@@ -20,14 +21,19 @@
  * test.
  */
 
-import { createSystem as viaSpecifier } from "@directive-run/core";
+import { hasFeature as viaSpecifier } from "@directive-run/core";
+import { history as historyViaSpecifier } from "@directive-run/core/history";
+import { inspect as inspectViaSpecifier } from "@directive-run/core/inspect";
 import { createAuditLedger as ledgerViaSpecifier } from "@directive-run/core/plugins";
 import { describe, expect, it } from "vitest";
-import { createSystem as viaSource } from "../../core/src/index.js";
-import { createAuditLedger as ledgerViaSource } from "../../core/src/plugins/index.js";
+import { history as historyViaSource } from "../../core-next/src/history.js";
+import { hasFeature as viaSource } from "../../core-next/src/index.js";
+import { inspect as inspectViaSource } from "../../core-next/src/inspect.js";
+import { createAuditLedger as ledgerViaSource } from "../../core-next/src/plugins/index.js";
 
 describe("cross-package resolution", () => {
   it("resolves a package root to source", () => {
+    expect(typeof viaSource).toBe("function");
     expect(viaSpecifier).toBe(viaSource);
   });
 
@@ -36,5 +42,13 @@ describe("cross-package resolution", () => {
     // mirror the source layout, so the mapping is read from each package's
     // build config rather than guessed at.
     expect(ledgerViaSpecifier).toBe(ledgerViaSource);
+  });
+
+  it("resolves the feature entries the orchestrators import to source", () => {
+    // ai imports history() and inspect() from their own entries; a stale
+    // build of either would make every debug and metaContext test read the
+    // wrong engine.
+    expect(historyViaSpecifier).toBe(historyViaSource);
+    expect(inspectViaSpecifier).toBe(inspectViaSource);
   });
 });

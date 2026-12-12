@@ -7,6 +7,8 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { observe } from "@directive-run/core/observe";
+import { source } from "@directive-run/core/source";
 import { describe, expect, it, vi } from "vitest";
 import { attachSourcesToOtel } from "../otel-sources.js";
 import { type OtelSpan, OtelStatusCode, type OtelTracer } from "../otel.js";
@@ -68,16 +70,16 @@ describe("attachSourcesToOtel", () => {
         },
       },
       sources: {
-        boot: {
+        boot: source({
           attach: (publish) => {
             publishTick = () => publish("TICK");
 
             return () => undefined;
           },
-        },
+        }),
       },
     });
-    const system = createSystem({ modules: { loop } });
+    const system = createSystem({ modules: { loop }, observe: observe() });
     const unsub = attachSourcesToOtel(system, {
       tracer,
       serviceName: "test",
@@ -119,10 +121,10 @@ describe("attachSourcesToOtel", () => {
         },
       },
       sources: {
-        s: { attach: () => () => undefined },
+        s: source({ attach: () => () => undefined }),
       },
     });
-    const system = createSystem({ module });
+    const system = createSystem({ module, observe: observe() });
     const unsub = attachSourcesToOtel(system, {
       tracer,
       serviceName: "test",
@@ -161,15 +163,15 @@ describe("attachSourcesToOtel", () => {
         },
       },
       sources: {
-        beat: {
+        beat: source({
           attach: (publish) => {
             captured.publish = publish;
             return () => undefined;
           },
-        },
+        }),
       },
     });
-    const system = createSystem({ module });
+    const system = createSystem({ module, observe: observe() });
     const unsub = attachSourcesToOtel(system, {
       tracer,
       serviceName: "test",
@@ -198,14 +200,14 @@ describe("attachSourcesToOtel", () => {
         f.v = 0;
       },
       sources: {
-        boom: {
+        boom: source({
           attach: () => {
             throw new Error("attach failed");
           },
-        },
+        }),
       },
     });
-    const system = createSystem({ module });
+    const system = createSystem({ module, observe: observe() });
     const unsub = attachSourcesToOtel(system, {
       tracer,
       serviceName: "test",
@@ -224,6 +226,64 @@ describe("attachSourcesToOtel", () => {
     system.destroy();
   });
 
+  it("refuses a system without the observe() part, naming the part and the caller", () => {
+    const { tracer } = makeFakeTracer();
+    // Not a system built by createSystem, so it has no observe slot, even with
+    // an `observe` method: what a 2.0 system built without observe() looks
+    // like to hasFeature. The next test builds a real one.
+    const withoutObserve = { observe: () => () => undefined };
+    let thrown: unknown;
+    try {
+      attachSourcesToOtel(withoutObserve, { tracer, serviceName: "test" });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({
+      code: "E_FEATURE_MISSING",
+      feature: "observe",
+      by: "attachSourcesToOtel",
+    });
+    expect((thrown as Error).message).toContain(
+      'observe: observe()` from "@directive-run/core/observe"',
+    );
+  });
+
+  it("refuses a real system built without observe(), before reading it", () => {
+    const { tracer, spans } = makeFakeTracer();
+    const module = createModule("m", {
+      schema: { facts: { v: t.number() }, events: { TICK: {} } },
+      init: (f) => {
+        f.v = 0;
+      },
+      events: {
+        TICK: (f) => {
+          f.v += 1;
+        },
+      },
+      sources: {
+        s: source({ attach: () => () => undefined }),
+      },
+    });
+    const system = createSystem({ module });
+    let thrown: unknown;
+    try {
+      attachSourcesToOtel(system, { tracer, serviceName: "test" });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({
+      code: "E_FEATURE_MISSING",
+      feature: "observe",
+      by: "attachSourcesToOtel",
+    });
+    expect((thrown as Error).message).toContain(
+      'observe: observe()` from "@directive-run/core/observe"',
+    );
+    system.start();
+    expect(spans).toEqual([]);
+    system.destroy();
+  });
+
   it("unsubscribe ends every active source span (no span leak)", () => {
     const { tracer, spans } = makeFakeTracer();
     const module = createModule("m", {
@@ -237,11 +297,11 @@ describe("attachSourcesToOtel", () => {
         },
       },
       sources: {
-        a: { attach: () => () => undefined },
-        b: { attach: () => () => undefined },
+        a: source({ attach: () => () => undefined }),
+        b: source({ attach: () => () => undefined }),
       },
     });
-    const system = createSystem({ module });
+    const system = createSystem({ module, observe: observe() });
     const unsub = attachSourcesToOtel(system, {
       tracer,
       serviceName: "test",

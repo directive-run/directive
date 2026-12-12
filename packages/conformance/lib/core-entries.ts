@@ -271,7 +271,7 @@ export function v2DistEntries(
     const file = resolve(nextRoot, dist);
     if (!existsSync(file)) {
       throw new Error(
-        `core-next has no ${dist} for ${entry.specifier}; run \`pnpm --filter @directive-run/core-next build\``,
+        `core-next has no ${dist} for ${entry.specifier}; run \`pnpm --filter @directive-run/core build\``,
       );
     }
 
@@ -325,7 +325,7 @@ export function v2FeatureEntries(
       }
       if (!existsSync(file)) {
         throw new Error(
-          `core-next exports ${subpath} but has no ${relative(nextRoot, file)}${dist ? "; run `pnpm --filter @directive-run/core-next build`" : ""}`,
+          `core-next exports ${subpath} but has no ${relative(nextRoot, file)}${dist ? "; run `pnpm --filter @directive-run/core build`" : ""}`,
         );
       }
 

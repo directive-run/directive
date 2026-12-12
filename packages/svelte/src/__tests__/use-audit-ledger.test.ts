@@ -5,6 +5,9 @@ import {
   memorySink,
   t,
 } from "@directive-run/core";
+import { inspect } from "@directive-run/core/inspect";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -84,7 +87,13 @@ function createLedgerSystem() {
       facts.n = 0;
     },
   });
-  const system = createSystem({ module: mod, plugins: [ledger.plugin] });
+  const system = createSystem({
+    module: mod,
+    plugins: [ledger.plugin],
+    inspect: inspect(),
+    observe: observe(),
+    meta: meta(),
+  });
   system.start();
 
   return { ledger, system };
@@ -206,7 +215,13 @@ describe("createAuditLedgerStore (svelte)", () => {
         facts.n = 0;
       },
     });
-    const sys = createSystem({ module: mod, plugins: [big.plugin] });
+    const sys = createSystem({
+      module: mod,
+      plugins: [big.plugin],
+      inspect: inspect(),
+      observe: observe(),
+      meta: meta(),
+    });
     sys.start();
     for (let i = 0; i < 1100; i++) sys.facts.n = i;
 

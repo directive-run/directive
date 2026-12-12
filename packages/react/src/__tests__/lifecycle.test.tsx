@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { createModule, t } from "@directive-run/core";
 import type { ModuleDef } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { trace } from "@directive-run/core/trace";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -11,30 +13,8 @@ import {
   useHydratedSystem,
 } from "../index";
 
-/**
- * B6-3: on core-next history is a feature import (F14), which the adapter
- * passes to createSystem as given; 1.35 takes the config. Test-only.
- */
-const historyEntry = "@directive-run/core/history";
-const debugHistory: unknown =
-  process.env.DIRECTIVE_ENGINE === "v2"
-    ? (
-        (await import(/* @vite-ignore */ historyEntry)) as {
-          history: (config: object) => unknown;
-        }
-      ).history({ maxSnapshots: 50 })
-    : { maxSnapshots: 50 };
-
-/** B6-4: likewise the trace (F4, F14); 1.35 takes the config. Test-only. */
-const traceEntry = "@directive-run/core/trace";
-const traceOption: unknown =
-  process.env.DIRECTIVE_ENGINE === "v2"
-    ? (
-        (await import(/* @vite-ignore */ traceEntry)) as {
-          trace: (config: object) => unknown;
-        }
-      ).trace({ maxRuns: 5 })
-    : { maxRuns: 5 };
+const debugHistory = history({ maxSnapshots: 50 });
+const traceOption = trace({ maxRuns: 5 });
 
 // ---------------------------------------------------------------------------
 // Shared test module

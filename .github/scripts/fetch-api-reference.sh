@@ -20,14 +20,14 @@
 # publish was immediately followed by a broken main.
 #
 # Major-aware. The reference must describe the same MAJOR line as the tree
-# being built, read from packages/core/package.json. A 1.x build must never
+# being built, read from packages/core-next/package.json. A 1.x build must never
 # receive a 2.x reference (or the reverse): the knowledge build would turn the
 # wrong API into api-skeleton.md and nothing downstream would notice. A release
 # counts as the same major when its tag ends in `@<major>.<minor>.<patch>[-pre]`
 # with the tree's major; tags that do not parse are skipped.
 #
 # Test hooks (used by scripts/__tests__/fetch-api-reference.test.sh):
-#   TREE_VERSION        override the version read from packages/core/package.json
+#   TREE_VERSION        override the version read from packages/core-next/package.json
 #   RELEASES_JSON_FILE  read the releases list from this file instead of GitHub
 #   SELECT_ONLY=1       print the chosen download URL and exit; download nothing
 set -euo pipefail
@@ -39,7 +39,7 @@ DEST="${DEST_DIR}/${ASSET}"
 
 # Resolve the tree's major before anything touches the network or disk.
 if [ -z "${TREE_VERSION:-}" ]; then
-  TREE_VERSION=$(python3 -c "import json; print(json.load(open('packages/core/package.json'))['version'])")
+  TREE_VERSION=$(python3 -c "import json; print(json.load(open('packages/core-next/package.json'))['version'])")
 fi
 TREE_MAJOR="${TREE_VERSION%%.*}"
 case "${TREE_MAJOR}" in

@@ -37,7 +37,8 @@
  * ```
  */
 
-import type { SourceDef, SourcePublish } from "@directive-run/core";
+import type { SourcePublish } from "@directive-run/core";
+import { type SourceFeature, source } from "@directive-run/core/source";
 
 // ============================================================================
 // Type stubs for the Supabase API surface we touch
@@ -213,11 +214,12 @@ export interface SupabaseChannelOptions {
  * Build a `SourceDef` that subscribes to a Supabase realtime channel
  * and publishes typed Directive events for each matching row change.
  *
- * @returns a `SourceDef` to drop into a module's `sources:` map.
+ * @returns a `SourceDef`, already wrapped in `source()` (RFC Q11), to drop
+ * into a module's `sources:` map.
  */
 export function sourceFromSupabaseChannel(
   options: SupabaseChannelOptions,
-): SourceDef {
+): SourceFeature {
   const {
     client,
     channel: channelName,
@@ -228,7 +230,9 @@ export function sourceFromSupabaseChannel(
     redactRow = (row) => row,
   } = options;
 
-  return {
+  // RFC Q11: the adapter wraps its own definition for 2.0's `sources:`
+  // (source() is a no-op if the caller wraps again).
+  return source({
     attach: (publish: SourcePublish) => {
       // Build the channel + register every binding. Each binding's
       // `map` runs on every matching row; the source publishes the
@@ -311,5 +315,5 @@ export function sourceFromSupabaseChannel(
       label: `Supabase realtime: ${channelName}`,
       tags: ["source", "supabase"],
     },
-  };
+  });
 }

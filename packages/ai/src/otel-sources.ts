@@ -59,6 +59,7 @@
  * 10 long-lived spans — well within typical OTel collector budgets.
  */
 
+import { hasFeature } from "@directive-run/core";
 import type { OtelSpan, OtelTracer } from "./otel.js";
 import { OtelStatusCode as StatusCodeValues } from "./otel.js";
 
@@ -113,6 +114,9 @@ interface ActiveSpan {
 /**
  * Subscribe to a system's source-lifecycle events and emit OTel spans
  * for each. Returns an unsubscribe to detach.
+ *
+ * The system must be built with `observe: observe()` (from
+ * `@directive-run/core/observe`); without it this throws `E_FEATURE_MISSING`.
  *
  * @returns a function that detaches the OTel wiring without affecting
  *   other observers.
@@ -233,6 +237,21 @@ export function attachSourcesToOtel(
     }
   }
 
+  // The spans come from `system.observe()`, which 2.0 installs only when the
+  // system is built with `observe: observe()`. Say so here, naming this
+  // function, rather than fail on the read with no hint of who needed it.
+  if (!hasFeature(system, "observe")) {
+    throw Object.assign(
+      new Error(
+        '[Directive] attachSourcesToOtel needs a system built with observe(): pass `observe: observe()` from "@directive-run/core/observe" to createSystem.',
+      ),
+      {
+        code: "E_FEATURE_MISSING",
+        feature: "observe",
+        by: "attachSourcesToOtel",
+      },
+    );
+  }
   const unobserve = (system as ObservableLike).observe(handle);
 
   return () => {

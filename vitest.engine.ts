@@ -1,17 +1,23 @@
 /**
- * Which core engine a downstream suite runs on.
+ * Where `@directive-run/core` resolves in a workspace test run.
  *
- * `DIRECTIVE_ENGINE=v2` points `@directive-run/core`'s seven entries, and the
- * `#is-development` flag, at core-next's source, exactly as the conformance
- * package's `v2` project does. Unset (or `v1`) returns no alias, so the
- * config that spreads it behaves as it did before. Shared by the root config
- * and by `cli` and `scaffold`, which have their own, so a run from a package
- * and a run from the root agree.
+ * `@directive-run/core` is the 2.0 engine (packages/core-next). This points
+ * its entries, its opt-in feature subpaths and the `#is-development` flag at
+ * core-next's source, exactly as the conformance package's `v2` project
+ * does, so a test sees the engine its package ships against, with no part
+ * added that the test did not import. The 1.35 source is the private
+ * `@directive-run/core-v1` (packages/core): only its own tests and the
+ * conformance oracle read it (coreV1OwnTests below). Shared by the root
+ * config and by `cli` and `scaffold`, which have their own, so a run from a
+ * package and a run from the root agree.
  */
 
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { v2Entries } from "./packages/conformance/lib/core-entries.js";
+import {
+  coreEntries,
+  v2Entries,
+} from "./packages/conformance/lib/core-entries.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 
@@ -21,15 +27,7 @@ function exact(specifier: string): RegExp {
   return new RegExp(`^${specifier.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 }
 
-export function engineAlias(
-  engine = process.env.DIRECTIVE_ENGINE,
-): EngineAlias {
-  if (!engine || engine === "v1") {
-    return [];
-  }
-  if (engine !== "v2") {
-    throw new Error(`DIRECTIVE_ENGINE must be "v1" or "v2", got "${engine}"`);
-  }
+export function engineAlias(): EngineAlias {
   const entries = v2Entries(root);
 
   return [
@@ -96,75 +94,45 @@ export function engineAlias(
   ];
 }
 
-/** A test file: one under `__tests__`, or named `*.test.*` / `*.spec.*`. */
-const TEST_FILE = /(?:[\\/]__tests__[\\/]|\.(?:test|spec)\.[cm]?[jt]sx?$)/;
+const coreV1Dir = join(root, "packages/core") + sep;
 
 /**
- * The library files whose module definitions the bridge wraps (owner,
- * 2026-12-06: "Bridge now, wrap at split (Recommended)"): packages/query and
- * packages/sources (source, or the built dist an adapter's test loads),
- * until they wrap them themselves at the package split.
- */
-const BRIDGED_LIBRARY =
-  /[\\/]packages[\\/](?:query|sources)[\\/](?:src|dist)[\\/]/;
-
-/**
- * Temporary (RFC Q7): delete before the beta tag; downstream tests move to
- * the codemod's output.
+ * core-v1's own tests load the 1.35 source they test.
  *
- * On v2, a test file's `@directive-run/core` and `/testing` resolve to
- * `scripts/v2-test-features/`, whose `createSystem` and
- * `createTestSystem` add every opt-in feature the caller did not pass, so the
- * unchanged 1.35 suites run. Library code keeps plain core-next: a library
- * path that needs a feature on a system it builds itself still fails. The
- * alias above has already turned the specifier into core-next's file when
- * this runs (Vite applies `resolve.alias` before plugins), so it matches
- * that file and the importer. The library files of packages/query and
- * packages/sources get `library.ts` for the root entry instead: core-next
- * with `createModule` wrapping their definitions (owner, 2026-12-06). Empty
- * on v1.
+ * packages/core is the private `@directive-run/core-v1`, and its one
+ * black-box test (src/core/__tests__/mutants-derivations.test.ts) imports
+ * `@directive-run/core` by name. With engineAlias() alone that name is
+ * core-next. For an importer under packages/core only, each core entry is
+ * swapped back to core-v1's own source file for the same specifier, and
+ * `#is-development` to core-v1's flag. Vite applies `resolve.alias` before
+ * plugins, so the specifier arrives here as core-next's file, and the swap
+ * is keyed on it. No other importer is touched.
  */
-export function engineTestFeatures(
-  engine = process.env.DIRECTIVE_ENGINE,
-): Array<{
+export function coreV1OwnTests(): {
   name: string;
   enforce: "pre";
   resolveId(source: string, importer?: string): string | undefined;
-}> {
-  if (engine !== "v2") {
-    return [];
+} {
+  const own = new Map(coreEntries(root).map((e) => [e.specifier, e.file]));
+  const swap = new Map<string, string>([
+    [
+      join(root, "packages/core-next/src/dev-true.ts"),
+      join(coreV1Dir, "src/dev-true.ts"),
+    ],
+  ]);
+  for (const entry of v2Entries(root)) {
+    const file = own.get(entry.specifier);
+    if (!file) {
+      throw new Error(`core-v1 has no source for ${entry.specifier}`);
+    }
+    swap.set(entry.file, file);
   }
-  const rootFile = v2Entries(root).find((e) => e.subpath === ".")?.file;
-  const swap = new Map(
-    v2Entries(root)
-      .filter((e) => e.subpath === "." || e.subpath === "./testing")
-      .map((e) => [
-        e.file,
-        join(
-          root,
-          e.subpath === "."
-            ? "scripts/v2-test-features/index.ts"
-            : "scripts/v2-test-features/testing.ts",
-        ),
-      ]),
-  );
 
-  return [
-    {
-      name: "directive:v2-test-features",
-      enforce: "pre",
-      resolveId(source, importer) {
-        if (!importer) {
-          return undefined;
-        }
-        if (TEST_FILE.test(importer)) {
-          return swap.get(source);
-        }
-
-        return BRIDGED_LIBRARY.test(importer) && source === rootFile
-          ? join(root, "scripts/v2-test-features/library.ts")
-          : undefined;
-      },
+  return {
+    name: "directive:core-v1-own-tests",
+    enforce: "pre",
+    resolveId(source, importer) {
+      return importer?.startsWith(coreV1Dir) ? swap.get(source) : undefined;
     },
-  ];
+  };
 }
