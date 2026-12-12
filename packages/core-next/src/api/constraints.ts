@@ -149,9 +149,11 @@ export function createConstraints(options: ConstraintsOptions): Constraints {
         `[Directive] constraint "${id}": $changed is effects-only — constraint when has no previous-facts snapshot. Move the change-detection to an effect, or use a boolean derivation as a synthetic previous value.`,
       );
     }
-    // L11 (E1): the data form becomes its function, the spec kept.
+    // L11 (E1): the data form becomes its function, the spec kept. It is
+    // compiled into the system's own copy (`defs` is the system's map): the
+    // caller's definition, which another system may share, stays as written.
     if (spec !== undefined && typeof spec !== "function" && options.pred) {
-      specs.set(id, options.pred.when_(id, defs[id] as never));
+      specs.set(id, options.pred.when_(id, (defs[id] = { ...defs[id]! })));
     }
   };
   const specs = new Map<string, [object, object]>();

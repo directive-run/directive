@@ -1415,7 +1415,11 @@ function prefix(spec: unknown, ns: string, deps: readonly string[]): unknown {
 
 /** What the parts call: wired by `withPredicates`, read at registration. */
 export interface Predicates {
-  /** E1, R1: a constraint's data-form `when`; returns [whenSpec, what evaluation reads]. */
+  /**
+   * E1, R1: a constraint's data-form `when`; returns [whenSpec, what
+   * evaluation reads]. Writes the compiled `when` (and clears `deps` and
+   * `async`) on `def`, which must be the system's own copy (constraints.ts).
+   */
   when_(id: string, def: Rec): [object, object];
   /** D1: an effect's `on`: its gate and the facts it names. */
   on_(id: string, def: Rec): [Fn, Set<string>];
