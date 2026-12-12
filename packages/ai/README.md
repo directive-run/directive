@@ -59,6 +59,22 @@ keeps the system running, so watch the console when you upgrade.
 When you pass `createFactPIIGuardrail()` in an orchestrator's `plugins`, the
 orchestrator installs `meta()` in the system it builds, so you do not pass it.
 
+The guardrail screens only facts tagged `pii` and the keys you list in
+`includeKeys`. The multi-agent orchestrator's own facts carry no tags, so
+there the guardrail screens nothing unless you list keys. An agent's output
+is kept under `<agent>::__agent`; list one key for each agent:
+
+```typescript
+createMultiAgentOrchestrator({
+  runner,
+  agents: { support: { agent: supportAgent } },
+  plugins: [createFactPIIGuardrail({ includeKeys: ["support::__agent"] })],
+});
+```
+
+When a guardrail starts with no tagged fact and no `includeKeys`, it logs one
+`[Directive] fact-pii: ... this guardrail screens nothing` warning.
+
 ## Quick Start
 
 ```typescript

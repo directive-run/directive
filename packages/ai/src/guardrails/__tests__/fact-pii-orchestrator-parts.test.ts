@@ -52,6 +52,10 @@ function spyConsole() {
       warn.mock.calls.filter((call) =>
         String(call[0]).includes("could not determine whether a fact"),
       ),
+    coversNothing: () =>
+      warn.mock.calls.filter((call) =>
+        String(call[0]).includes("this guardrail screens nothing"),
+      ),
     restore() {
       error.mockRestore();
       warn.mockRestore();
@@ -98,13 +102,15 @@ describe("an orchestrator given the PII guardrail", () => {
       facts.note = SSN;
       expect(facts.note).toBe(SSN);
       expect(logs.unanswerable()).toEqual([]);
+      // A tagged fact is covered, so there is no covers-nothing warning.
+      expect(logs.coversNothing()).toEqual([]);
     } finally {
       orchestrator.destroy();
       logs.restore();
     }
   });
 
-  it("multi-agent: installs meta(), logs no plugin error, leaves untagged facts alone", async () => {
+  it("multi-agent: installs meta(), logs no plugin error, leaves untagged facts alone and says it covers nothing", async () => {
     const logs = spyConsole();
     const onBlocked = vi.fn();
     const orchestrator = createMultiAgentOrchestrator({
@@ -117,6 +123,10 @@ describe("an orchestrator given the PII guardrail", () => {
     try {
       expect(logs.pluginErrors()).toEqual([]);
       expect(hasFeature(orchestrator.system, "meta")).toBe(true);
+      // No bridge fact carries a pii tag, so the default guardrail screens
+      // nothing. The caller cannot pass observe() to see the coverage event,
+      // so the guardrail says it on the console, once.
+      expect(logs.coversNothing()).toHaveLength(1);
 
       // The run writes the SSN-bearing output into untagged bridge facts.
       await orchestrator.runAgent("a", "go");
@@ -129,6 +139,45 @@ describe("an orchestrator given the PII guardrail", () => {
       expect(stored.join("\n")).toContain(SSN);
       expect(onBlocked).not.toHaveBeenCalled();
       expect(logs.unanswerable()).toEqual([]);
+      expect(logs.coversNothing()).toHaveLength(1);
+    } finally {
+      orchestrator.destroy();
+      logs.restore();
+    }
+  });
+
+  it("multi-agent: includeKeys on the agent's bridge fact redacts its output, with no covers-nothing warning", async () => {
+    const logs = spyConsole();
+    const onBlocked = vi.fn();
+    const orchestrator = createMultiAgentOrchestrator({
+      runner: runnerSaying(`the number is ${SSN}`),
+      agents: { a: { agent: { name: "a", instructions: "x" } } },
+      plugins: [
+        createFactPIIGuardrail({
+          mode: "redact",
+          onBlocked,
+          includeKeys: ["a::__agent"],
+        }),
+      ],
+    });
+    await ticks();
+
+    try {
+      await orchestrator.runAgent("a", "go");
+      const factsA = (
+        orchestrator.system.facts as unknown as Record<string, object>
+      ).a!;
+      const stored = Object.keys(factsA).map((key) =>
+        JSON.stringify((factsA as Record<string, unknown>)[key]),
+      );
+      expect(stored.join("\n")).not.toContain(SSN);
+      expect(onBlocked).toHaveBeenCalledWith(
+        "a::__agent",
+        expect.anything(),
+        "redact",
+      );
+      expect(logs.pluginErrors()).toEqual([]);
+      expect(logs.coversNothing()).toEqual([]);
     } finally {
       orchestrator.destroy();
       logs.restore();
