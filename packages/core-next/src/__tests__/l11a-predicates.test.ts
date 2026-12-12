@@ -45,7 +45,7 @@ const activeOf = (system: Any, id = "c") =>
   system.inspect().constraints.find((c: Any) => c.id === id)?.active;
 
 describe("a data-form when (E1, E2, I1)", () => {
-  it("fires, is a function afterwards, and its spec is the caller's, frozen", async () => {
+  it("fires, leaves the caller's definition as written, and its spec is the caller's, frozen", async () => {
     const spec = { phase: "red", n: { $gte: 1 }, tags: { $in: [1, 2] } };
     const def: Any = { when: spec, require: { type: "GO" }, async: false };
     const system: Any = createSystem({
@@ -57,7 +57,9 @@ describe("a data-form when (E1, E2, I1)", () => {
     system.facts.n = 3;
     await wait();
     expect(activeOf(system)).toBe(false); // tags is undefined
-    expect(typeof def.when).toBe("function");
+    // 1.35 wrote the compiled function onto `def`; 2.0 compiles into the
+    // system's own copy, so another system can share the module.
+    expect(def.when).toBe(spec);
     const ws = system.inspect().constraints[0].whenSpec;
     expect(ws).toBe(spec);
     expect(Object.isFrozen(spec)).toBe(true);
@@ -66,7 +68,7 @@ describe("a data-form when (E1, E2, I1)", () => {
     system.destroy();
   });
 
-  it("drops deps and async with 1.35's two warnings", async () => {
+  it("ignores deps and async with 1.35's two warnings", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const def: Any = {
       when: { n: 1 },
@@ -77,8 +79,9 @@ describe("a data-form when (E1, E2, I1)", () => {
     const system: Any = createSystem({
       module: light({ constraints: { c: def } }),
     });
-    expect(def.async).toBe(false);
-    expect(def.deps).toBeUndefined();
+    // Dropped in the system's own copy only (1.35 cleared them on `def`).
+    expect(def.async).toBe(true);
+    expect(def.deps).toEqual(["phase"]);
     const text = warn.mock.calls.map((c) => String(c[0])).join("\n");
     expect(text).toContain("data `when` is always sync");
     expect(text).toContain("cannot be combined with explicit `deps`");
