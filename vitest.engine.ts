@@ -100,6 +100,15 @@ export function engineAlias(
 const TEST_FILE = /(?:[\\/]__tests__[\\/]|\.(?:test|spec)\.[cm]?[jt]sx?$)/;
 
 /**
+ * The library files whose module definitions the bridge wraps (owner,
+ * 2026-12-06: "Bridge now, wrap at split (Recommended)"): packages/query and
+ * packages/sources (source, or the built dist an adapter's test loads),
+ * until they wrap them themselves at the package split.
+ */
+const BRIDGED_LIBRARY =
+  /[\\/]packages[\\/](?:query|sources)[\\/](?:src|dist)[\\/]/;
+
+/**
  * Temporary (RFC Q7): delete before the beta tag; downstream tests move to
  * the codemod's output.
  *
@@ -110,7 +119,10 @@ const TEST_FILE = /(?:[\\/]__tests__[\\/]|\.(?:test|spec)\.[cm]?[jt]sx?$)/;
  * path that needs a feature on a system it builds itself still fails. The
  * alias above has already turned the specifier into core-next's file when
  * this runs (Vite applies `resolve.alias` before plugins), so it matches
- * that file and the importer. Empty on v1.
+ * that file and the importer. The library files of packages/query and
+ * packages/sources get `library.ts` for the root entry instead: core-next
+ * with `createModule` wrapping their definitions (owner, 2026-12-06). Empty
+ * on v1.
  */
 export function engineTestFeatures(
   engine = process.env.DIRECTIVE_ENGINE,
@@ -122,6 +134,7 @@ export function engineTestFeatures(
   if (engine !== "v2") {
     return [];
   }
+  const rootFile = v2Entries(root).find((e) => e.subpath === ".")?.file;
   const swap = new Map(
     v2Entries(root)
       .filter((e) => e.subpath === "." || e.subpath === "./testing")
@@ -141,8 +154,15 @@ export function engineTestFeatures(
       name: "directive:v2-test-features",
       enforce: "pre",
       resolveId(source, importer) {
-        return importer && TEST_FILE.test(importer)
-          ? swap.get(source)
+        if (!importer) {
+          return undefined;
+        }
+        if (TEST_FILE.test(importer)) {
+          return swap.get(source);
+        }
+
+        return BRIDGED_LIBRARY.test(importer) && source === rootFile
+          ? join(root, "scripts/v2-test-features/library.ts")
           : undefined;
       },
     },
