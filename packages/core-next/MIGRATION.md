@@ -21,7 +21,7 @@ In 1.35 every app carries every part of the engine, used or not. In 2.0, ten opt
 
 1. Run the codemod on your source: `directive migrate 2 src`. See "The codemod".
 2. Search for `TODO(directive-2)` and settle each line. See "Reading the TODO lines".
-3. Run `tsc --noEmit`. It catches the old option and definition shapes, but not a forgotten import behind a member call (see the table below).
+3. Run `tsc --noEmit`. It catches the old option and definition shapes, and a call to a member of a feature you did not import (see the table below).
 4. Run your tests. A forgotten import throws `featureMissing`, and the development message names the import to add. Tests are the main safety net.
 5. Add `directive migrate 2 --check` to CI, so 1.35 forms do not creep back in.
 
@@ -29,7 +29,8 @@ In 1.35 every app carries every part of the engine, used or not. In 2.0, ten opt
 
 | You forgot | Caught by `tsc` | Caught at runtime |
 |---|---|---|
-| A feature whose member you call, such as `system.inspect()` | **No.** The call compiles and returns `never`. Hover the member: its type, `Missing<"inspect">`, names the import | Yes, on the read |
+| A feature whose member you call, such as `system.inspect()` | Yes, as TS2684, whose text names the import: `The 'this' context of type '…' is not assignable to method's 'this' of type '"pass inspect() from \"@directive-run/core/inspect\" to createSystem"'`. This holds for every call of `inspect`, `observe`, `onHistoryChange`, `getDistributableSnapshot`, `watchDistributableSnapshot`, each method of `system.history` and `system.meta`, the six `dynamic()` members, and a destructured `const { inspect } = system; inspect()`. Hover the member: its type, `Missing<"inspect">`, names the import too | Yes, on the read |
+| A feature member you read but do not call, such as `system.history.currentIndex`, `system.trace.length` or `const fn = system.inspect` | **No.** The read compiles, so that a system without the feature still fits a `SingleModuleSystem<S>` annotation | Yes, on the read |
 | `history:` or `trace:` given `true` or a boolean variable | Yes, but as a generic overload error (TS2769) | Yes, at `createSystem` (plain `Error`, no code) |
 | A null check such as `system.history === null` | **No.** The comparison still compiles | Yes, on the read |
 | An enabled `batch: { enabled: true, ... }` literal | Yes, as TS2769 | Yes, at `createSystem`, naming the resolver |
@@ -75,7 +76,7 @@ Every row the owner approved on 2026-12-05, plus the F20 widening approved the s
 | F12 | A resolver's enabled `batch: { enabled: true, ... }` becomes `batch({ ... })`. An unwrapped enabled config throws when the resolver is registered | Wraps literal `enabled: true` objects, also on `resolvers.register` and `assign`. Leaves `enabled: false` alone. TODO otherwise | Wrap configs held in variables |
 | F13 | A data form needs `predicates()`, or it throws at registration. This fixes a crash and two silent failures in 1.35 | Finds the modules that use data forms, then the `createSystem` calls that receive them. TODO when it cannot follow them | Add `predicates()` where a TODO says so. There is no compile-time check |
 | F14 | Adapter options such as `useDirective({ history: true })` take feature values, like F1 and F4 | Auto at adapter call sites. TODO for non-literals | As F1 |
-| F15 | System types gain a second type parameter for the features. `createSystem` infers it exactly: an unconfigured member is typed `Missing<"inspect">` (or the feature's own name), which names the import. Calling it still compiles and returns `never`; RFC §2.3 expected a compile error there, and this commit does not give one. A hand-written `SingleModuleSystem<S>` with no second parameter means "every member present" [Q4] | Nothing needed | Nothing |
+| F15 | System types gain a second type parameter for the features. `createSystem` infers it exactly: an unconfigured member is typed `Missing<"inspect">` (or the feature's own name), which names the import. Calling it is a compile error (TS2684) whose text names the import, as RFC §2.3 expected; reading it without a call still compiles. A hand-written `SingleModuleSystem<S>` with no second parameter means "every member present" [Q4] | Nothing needed | Nothing |
 | F16 | The `featureMissing` message names the import. The code `E_FEATURE_MISSING` is unchanged. Production keeps only the code and the feature name | Nothing | Assert the code in tests, not the wording |
 | F17 | `devtoolsPlugin()` shows the inspection panel only with `inspect()`. Without it, development logs "inspect not configured" once and the section is empty. It shows definition meta only with `meta()` | Adds `inspect()` | Add `meta()` if you want meta in devtools |
 | F18 | `clobberLoopPlugin()` requires `inspect()` and `meta()` | Adds both | Nothing, unless a TODO appears |
