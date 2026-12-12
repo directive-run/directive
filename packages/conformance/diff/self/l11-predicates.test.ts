@@ -278,6 +278,7 @@ describe("the drawn data forms run on 1.35 (L11-pre)", () => {
       core,
       plugins: {},
       entries: {},
+      features: {},
       handles: {},
       external: (data) => records.push(data),
     });

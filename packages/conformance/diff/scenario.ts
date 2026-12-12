@@ -56,6 +56,7 @@ import {
 } from "./compare.js";
 import "./coverage.js";
 import { type CoreApi, type EngineHandle, engines } from "./engines.js";
+import { type Features, featureOptions } from "./features.js";
 import {
   type Bound,
   type Excuse,
@@ -88,6 +89,13 @@ export interface BuildContext {
    * `./adapter-utils`, `./worker`, `./migration`, `./internals`).
    */
   entries: Record<string, Record<string, any>>;
+  /**
+   * The same instance's 2.0 feature factories (empty on v1 and local). The
+   * runner passes them to `createSystem` and a `create` hook's options
+   * itself (diff/features.ts featureOptions); a step that makes another
+   * system passes `featureOptions(options, ctx.features)` too.
+   */
+  features: Features;
   /** Per-run storage shared by build() and run steps (e.g. a source's publish). */
   handles: Record<string, any>;
   /** Report an outside-world effect into the trace (`external`). */
@@ -1386,16 +1394,18 @@ export async function runBudgeted(
       core,
       plugins: (await engine.loadPlugins()) ?? {},
       entries: await engine.loadEntries(),
+      features: await engine.loadFeatures(),
       handles: {},
       external: (data) => rec.external(data),
     };
     try {
       const config = def.build(ctx);
       const plugins = (config.plugins as unknown[] | undefined) ?? [];
-      const made = {
-        ...config,
-        plugins: [...plugins, rec.plugin],
-      };
+      // On core-next, the 2.0 features as option values (diff/features.ts).
+      const made = featureOptions(
+        { ...config, plugins: [...plugins, rec.plugin] },
+        ctx.features,
+      );
       system = def.create
         ? def.create(made, ctx)
         : core.createSystem(made as never);

@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Difference } from "../compare.js";
 import { engines } from "../engines.js";
+import { type Features, featureOptions } from "../features.js";
 import { type FuzzSpec, toScenario } from "../fuzz/model.js";
 import type { TraceEntry } from "../record.js";
 import { markAfterPausedThrow, runScenario } from "../scenario.js";
@@ -29,7 +30,8 @@ const SPECS = JSON.parse(
 ) as FuzzSpec[];
 
 /** The repro (directive-notes l13fix/fuzz1205-repro.mjs), on one engine. */
-async function repro(core: any): Promise<unknown[]> {
+/** On core-next, `features` are its factories (diff/features.ts). */
+async function repro(core: any, features: Features = {}): Promise<unknown[]> {
   const out: unknown[] = [];
   const { createModule, createSystem, t } = core;
   const mod = createModule("a", {
@@ -39,7 +41,9 @@ async function repro(core: any): Promise<unknown[]> {
       f.when = new Date(0);
     },
   });
-  const sys = createSystem({ module: mod, history: true });
+  const sys = createSystem(
+    featureOptions({ module: mod, history: true }, features),
+  );
   sys.start();
   await new Promise((r) => setTimeout(r, 0));
   const h = sys.history;
@@ -85,7 +89,7 @@ describe("row (ay): a navigation that throws while paused", () => {
     ]);
     const two = byName.get("v2");
     if (two !== undefined) {
-      expect(await repro(await two.load())).toEqual([
+      expect(await repro(await two.load(), await two.loadFeatures())).toEqual([
         ["goTo while paused", "threw", true],
         ["goTo while paused (after throw)", [1], 0, true],
         ["after write", [1], 0, true],

@@ -7,7 +7,7 @@ than one engine:
 | --- | --- |
 | `conformance:v1`, `conformance:v1:prod` | the published release pinned by the `directive-v1` npm alias (now `@directive-run/core@1.35.0`), development and production builds. The reference. |
 | `conformance:local`, `conformance:local:prod` | the workspace's `packages/core` source |
-| `conformance:v2`, `conformance:v2:prod` | core-next's source, up to `current` in `layers.rules.json` |
+| `conformance:v2`, `conformance:v2:prod` | core-next's source, running `v2/tests` (the ports through the 2.0 codemod, below), up to `current` in `layers.rules.json` |
 | `conformance:v2:dist`, `conformance:v2:dist:prod` | core-next's built `dist/` (what ships: mangled `_` members, the dev check folded at each use; `:prod` sets `NODE_ENV=production`), same gate |
 | `conformance:diff` | differential scenarios: both engines in one process, traces compared (`diff/`) |
 | `conformance:checks` | the tamper tests for `check-expects` |
@@ -34,14 +34,17 @@ pnpm --filter @directive-run/conformance pin:v1         # after moving the direc
   verbatim, no stray files. `scripts/__tests__/check.test.ts` tampers with a
   copy of the repo in each of those ways and proves the check fails.
 - `self/engine-identity.test.ts` runs in every engine project and proves the
-  project loads the engine it claims, for every entry point: each export is
-  the unmocked module at the expected file (no setup-file mock or wrapper),
+  project loads the engine it claims, for every entry point (on v2, each of
+  core-next's feature entries too: `/history`, `/batch`, …): each export is
+  the unmocked module at the expected file (no setup-file mock or wrapper,
+  no module in between),
   the built entry and declarations are where they should be, and on v1 the
   installed package is byte for byte the npm tarball the lockfile names.
 - `scripts/census.ts` (`lib/census.ts`) runs every project with a JSON
   reporter and proves the run was complete: the vitest config is exactly the
   expected one (projects, includes, setup file, aliases, nothing extra);
-  every port ran in every engine project; nothing was skipped except the
+  every port ran in every engine project (on v2 as its `v2/tests` file, never
+  the port itself); nothing was skipped except the
   `aheadOfV1.json` tests on v1; nothing is todo; every named test ran; v1
   and local ran the same tests; the self and tamper tests ran in full. It
   also verifies `harness.lock.json`.
@@ -105,7 +108,13 @@ the traces to agree.
   engine under test once, and prints each difference with context.
 - `diff/engines.ts`: the reference (`v1`, the published 1.35.0), `local`
   (workspace source) and `v2` (`packages/core-next/src/index.ts`, once it
-  exists — until then the census prints why it is not compared). v2 runs a
+  exists — until then the census prints why it is not compared). Each engine
+  is loaded by file, unwrapped. A scenario writes its system once, in 1.35's
+  form; on v2 the runner passes `createSystem` (or `createTestSystem`) the
+  2.0 features as option values (`diff/features.ts` `featureOptions`: every
+  built-in part, `history`/`trace` from 1.35's `true` or config, `batch()`
+  and `source()` on the module's definitions), as a migrated app does, and
+  so do the golden scripts (`contracts/lib/golden.ts`). v2 runs a
   scenario only at or below `current` in `layers.rules.json`; each scenario
   has its own layer there under `scenarios`, and each fuzz case is placed by
   the features it uses (`diff/fuzz/model.ts` `specLayer`).
@@ -706,8 +715,13 @@ systems) over `tests/**` and writes `v2/tests/**` at the same relative paths
 (the engine helper import re-pointed from `v2/`), plus `v2/codemodTodo.json`:
 per file, how many `// TODO(directive-2):` lines the codemod added and why,
 counted from the generated text. Both are generated and committed; never edit
-them by hand. (The v2 projects still run `tests/` through the bridge in
-`lib/v2-features.ts`; switching them to `v2/tests` is the next step.)
+them by hand. The v2 projects run `v2/tests`, with `@directive-run/core[/sub]`
+and each feature entry aliased straight to core-next's files: a feature a
+test uses is one it configures, and nothing between the suite and the engine
+adds the rest (engine identity). The census reads `v2/tests/x` as the port
+`tests/x` and fails a v2 project that runs the port itself; the ratchet
+counts only `v2/tests` results, so a missing v2 file or a renamed test fails
+its listed tests instead of dropping them.
 
 The guarantee does not trust the codemod:
 

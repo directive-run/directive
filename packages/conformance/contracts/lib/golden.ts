@@ -18,6 +18,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
+  type Features,
+  featureFiles,
+  featureOptions,
+  loadFeatures,
+} from "../../diff/features.js";
+import {
   type CoreEntry,
   coreEntries,
   v1Entries,
@@ -30,7 +36,6 @@ import {
   layerIndex,
   layerOfFeature,
 } from "../../lib/layers.js";
-import { applyV2Features } from "../../lib/v2-features.js";
 
 /**
  * The artifacts' exact bytes, as an engine hands them to storage. Not `.json`,
@@ -65,6 +70,12 @@ export interface Engine {
   /** Loaded by file, so typed loosely on purpose. */
   core: any;
   plugins: any;
+  /**
+   * core-next's feature factories (empty on v1 and local): every system a
+   * script makes passes them as option values (diff/features.ts
+   * featureOptions), as a migrated app does.
+   */
+  features: Features;
   /** The file each entry was loaded from. */
   files?: { core: string; plugins: string };
   /** Entries the engine has not built (core-next's `src/unbuilt.ts`). */
@@ -113,12 +124,12 @@ export async function loadEngine(
 
   return {
     name: build === "production" ? `${name}:prod` : name,
-    // Temporary (RFC Q7): delete before the beta tag. On v2 every
-    // createSystem gets every feature the engine provides (lib/v2-features.ts).
-    core: name.startsWith("v2")
-      ? await applyV2Features(core, ".", name === "v2" ? "src" : build)
-      : core,
+    core,
     plugins: await import(pathToFileURL(files.plugins).href),
+    // After the root, so the factories share its module instance.
+    features: name.startsWith("v2")
+      ? await loadFeatures(featureFiles(name === "v2" ? "src" : build))
+      : {},
     files,
     unbuilt: Object.entries(files)
       .filter(([, f]) => f.endsWith("/unbuilt.ts"))
@@ -281,18 +292,23 @@ export async function produce(engine: Engine): Promise<Goldens> {
   return withFixedClock(async () => {
     const storage = memoryStorage();
     const ledger = engine.core.createAuditLedger();
-    const system = engine.core.createSystem({
-      module: counterModule(engine),
-      history: { maxSnapshots: 50 },
-      plugins: [
-        engine.plugins.persistencePlugin({
-          storage,
-          key: "golden",
-          debounce: 0,
-        }),
-        ledger.plugin,
-      ],
-    });
+    const system = engine.core.createSystem(
+      featureOptions(
+        {
+          module: counterModule(engine),
+          history: { maxSnapshots: 50 },
+          plugins: [
+            engine.plugins.persistencePlugin({
+              storage,
+              key: "golden",
+              debounce: 0,
+            }),
+            ledger.plugin,
+          ],
+        },
+        engine.features,
+      ),
+    );
     system.start();
     await writeSome(system);
     await new Promise((r) => setTimeout(r, 5));
@@ -344,11 +360,16 @@ export async function producePart(
             }),
           ]
         : undefined;
-    const system = engine.core.createSystem({
-      module: counterModule(engine),
-      ...(part === "history" ? { history: { maxSnapshots: 50 } } : {}),
-      ...(plugins ? { plugins } : {}),
-    });
+    const system = engine.core.createSystem(
+      featureOptions(
+        {
+          module: counterModule(engine),
+          ...(part === "history" ? { history: { maxSnapshots: 50 } } : {}),
+          ...(plugins ? { plugins } : {}),
+        },
+        engine.features,
+      ),
+    );
     system.start();
     await writeSome(system);
     await new Promise((r) => setTimeout(r, 5));
@@ -396,7 +417,9 @@ export async function scriptFacts(
   engine: Engine,
 ): Promise<Record<string, unknown>> {
   return withFixedClock(async () => {
-    const system = engine.core.createSystem({ module: counterModule(engine) });
+    const system = engine.core.createSystem(
+      featureOptions({ module: counterModule(engine) }, engine.features),
+    );
     system.start();
     await writeSome(system);
     const out = {
@@ -448,16 +471,21 @@ export async function restoreRun(
     console.error = capture;
     console.warn = capture;
     try {
-      const system = engine.core.createSystem({
-        module: counterModule(engine, steps.init ? "keeps" : "none"),
-        plugins: [
-          engine.plugins.persistencePlugin({
-            storage,
-            key: "golden",
-            debounce: 0,
-          }),
-        ],
-      });
+      const system = engine.core.createSystem(
+        featureOptions(
+          {
+            module: counterModule(engine, steps.init ? "keeps" : "none"),
+            plugins: [
+              engine.plugins.persistencePlugin({
+                storage,
+                key: "golden",
+                debounce: 0,
+              }),
+            ],
+          },
+          engine.features,
+        ),
+      );
       system.start();
       await system.settle();
       const restored = JSON.parse(JSON.stringify(system.getSnapshot().facts));
@@ -550,10 +578,12 @@ export async function readPart(
   return withFixedClock(async () => {
     if (part === "history") {
       // History export: imported, the system is at the exported snapshot.
-      const history = reader.core.createSystem({
-        module: counterModule(reader),
-        history: { maxSnapshots: 50 },
-      });
+      const history = reader.core.createSystem(
+        featureOptions(
+          { module: counterModule(reader), history: { maxSnapshots: 50 } },
+          reader.features,
+        ),
+      );
       history.start();
       history.history.import(goldens["history-export.golden"]);
       await history.settle();
@@ -577,16 +607,21 @@ export async function readPart(
       const storage = memoryStorage({
         golden: goldens["persistence-saved.golden"] as string,
       });
-      const restored = reader.core.createSystem({
-        module: counterModule(reader),
-        plugins: [
-          reader.plugins.persistencePlugin({
-            storage,
-            key: "golden",
-            debounce: 0,
-          }),
-        ],
-      });
+      const restored = reader.core.createSystem(
+        featureOptions(
+          {
+            module: counterModule(reader),
+            plugins: [
+              reader.plugins.persistencePlugin({
+                storage,
+                key: "golden",
+                debounce: 0,
+              }),
+            ],
+          },
+          reader.features,
+        ),
+      );
       restored.start();
       await restored.settle();
       const out = {
@@ -654,10 +689,12 @@ export async function readPart(
     }
     const ledger = reader.core.createAuditLedger({ sink });
     const before = ledger.verify();
-    const system = reader.core.createSystem({
-      module: counterModule(reader),
-      plugins: [ledger.plugin],
-    });
+    const system = reader.core.createSystem(
+      featureOptions(
+        { module: counterModule(reader), plugins: [ledger.plugin] },
+        reader.features,
+      ),
+    );
     system.start();
     system.facts.count = 99;
     await system.settle();
@@ -1232,16 +1269,21 @@ export async function persistRun(
   console.error = capture;
   console.warn = capture;
   try {
-    const system = engine.core.createSystem({
-      module: envelopeModule(engine),
-      plugins: [
-        engine.plugins.persistencePlugin({
-          storage,
-          key: "app",
-          debounce: 0,
-        }),
-      ],
-    });
+    const system = engine.core.createSystem(
+      featureOptions(
+        {
+          module: envelopeModule(engine),
+          plugins: [
+            engine.plugins.persistencePlugin({
+              storage,
+              key: "app",
+              debounce: 0,
+            }),
+          ],
+        },
+        engine.features,
+      ),
+    );
     system.start();
     await system.settle();
     const restored = JSON.parse(JSON.stringify(system.getSnapshot().facts));

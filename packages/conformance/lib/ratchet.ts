@@ -49,9 +49,12 @@ export interface Ratchet {
 export type Passed = Record<string, Record<string, string[]>>;
 
 /**
- * The passing ported tests of one project's JSON report. The v2 projects run
- * v2/tests/x, the codemod's output for the port tests/x under the same test
- * names (check-expects): its results count as the port's.
+ * The passing ported tests of one v2 project's JSON report, by port. The v2
+ * projects run v2/tests/x, the codemod's output for the port tests/x under
+ * the same test names (check-expects): its results, and only those, count as
+ * the port's. A report that ran tests/x itself counts for nothing, so every
+ * listed test of that port fails checkRatchet; so does a test whose v2 file
+ * is missing or whose name changed. Nothing drops out of the list unnoticed.
  */
 export function passedIn(
   report: JsonReport,
@@ -63,10 +66,10 @@ export function passedIn(
     const ran = file.name.startsWith(prefix)
       ? file.name.slice(prefix.length)
       : file.name;
-    const rel = ran.startsWith("v2/tests/") ? ran.slice("v2/".length) : ran;
-    if (!rel.startsWith("tests/")) {
+    if (!ran.startsWith("v2/tests/")) {
       continue;
     }
+    const rel = ran.slice("v2/".length);
     for (const a of file.assertionResults) {
       if (a.status === "passed") {
         (out[rel] ??= []).push([...a.ancestorTitles, a.title].join(" > "));

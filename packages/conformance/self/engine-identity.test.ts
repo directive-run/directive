@@ -1,12 +1,13 @@
 /**
  * Each project tests the engine it says it tests.
  *
- * Runs in every engine project. For every published entry point, the module
- * the suite imports must be, export for export, the same objects as the
- * unmocked module (`vi.importActual`) at the file this project should
- * resolve, and no export may be a mock. A config that points core at a stub,
- * at the wrong build or at the other engine, or a setup file that mocks or
- * wraps core, fails here.
+ * Runs in every engine project. For every published entry point (on v2,
+ * core-next's feature entries too: `/history`, `/batch`, …), the module the
+ * suite imports must be, export for export, the same objects as the unmocked
+ * module (`vi.importActual`) at the file this project should resolve, and no
+ * export may be a mock or a wrapper. A config that points core at a stub, at
+ * the wrong build or at the other engine, or a setup file or alias module
+ * that mocks or wraps core, fails here.
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -18,13 +19,13 @@ import {
   engineDistTypes,
   enginePackageDir,
 } from "../helpers/engine.js";
-import { coreEntries, v2DistEntries, v2Entries } from "../lib/core-entries.js";
-import { checkV1Pin } from "../lib/v1-pin.js";
 import {
-  V2_SHIM_USERS,
-  V2_WRAPPED,
-  unwrapV2Features,
-} from "../lib/v2-features.js";
+  coreEntries,
+  v2DistEntries,
+  v2Entries,
+  v2FeatureEntries,
+} from "../lib/core-entries.js";
+import { checkV1Pin } from "../lib/v1-pin.js";
 
 const build = process.env.DIRECTIVE_BUILD as "development" | "production";
 const which = engine();
@@ -72,9 +73,24 @@ function expected(): Map<string, string> {
     for (const entry of dist ? v2DistEntries(undefined, build) : v2Entries()) {
       out.set(entry.specifier, entry.file);
     }
+    // Its feature entries, which v2/tests import their factories from.
+    for (const entry of featureEntries()) {
+      out.set(entry.specifier, entry.file);
+    }
   }
 
   return out;
+}
+
+/** core-next's feature entries for this project (none off v2). */
+function featureEntries() {
+  if (which !== "v2") {
+    return [];
+  }
+
+  return dist
+    ? v2FeatureEntries(undefined, { condition: build })
+    : v2FeatureEntries();
 }
 
 type Module = Record<string, unknown>;
@@ -124,9 +140,7 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
   const files = expected();
   it("covers every published entry point", () => {
     expect([...files.keys()].sort()).toEqual(
-      coreEntries()
-        .map((e) => e.specifier)
-        .sort(),
+      [...coreEntries(), ...featureEntries()].map((e) => e.specifier).sort(),
     );
   });
 
@@ -149,36 +163,21 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
       expect(Object.keys(viaSuite).sort()).toEqual(keys);
       expect(Object.keys(actual).sort()).toEqual(keys);
       for (const key of keys) {
-        // The only allowed wrappers (RFC Q7, temporary): on v2, the exports
-        // lib/v2-features.ts V2_WRAPPED names, made there around core-next's.
-        const shimmed =
-          which === "v2" &&
-          V2_WRAPPED.some((w) => w.specifier === specifier && w.name === key) &&
-          viaSuite[key] !== atFile[key];
-        if (shimmed) {
-          expect(unwrapV2Features(viaSuite[key]), key).toBe(atFile[key]);
-          expect(actual[key], key).toBe(viaSuite[key]);
-        } else {
-          expect(viaSuite[key], key).toBe(atFile[key]);
-          expect(actual[key], key).toBe(atFile[key]);
-        }
+        // No wrapper on any engine: the suite holds the engine's own object.
+        expect(viaSuite[key], key).toBe(atFile[key]);
+        expect(actual[key], key).toBe(atFile[key]);
         expect(vi.isMockFunction(viaSuite[key]), key).toBe(false);
       }
     });
   }
 
-  // Temporary (RFC Q7): delete with lib/v2-features.ts before the beta tag.
-  it("never wraps: every engine project imports the engine itself", async () => {
-    for (const w of V2_WRAPPED) {
-      const mod = (await import(/* @vite-ignore */ w.specifier)) as Module;
-      // The v2 projects run v2/tests, the codemod's output, straight on
-      // core-next (option A): a feature a test uses is one it configures.
-      expect(unwrapV2Features(mod[w.name]), w.specifier).toBeUndefined();
-    }
-    // Only the listed files import the shim, and only its alias module
-    // imports core-next's root under the shim's alias.
-    const users: string[] = [];
-    const aliasUsers = new Map<string, string[]>();
+  it("never wraps: no module stands between the suite and the engine", () => {
+    // The v2 projects run v2/tests, the codemod's output, straight on
+    // core-next (option A): a feature a test uses is one it configures. The
+    // per-entry tests above prove every export is the engine's own; this
+    // keeps the old shim from coming back beside them: no `#directive-v2-*`
+    // alias module and no file that names one.
+    const named: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
         const full = join(dir, name);
@@ -188,31 +187,18 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
         if (statSync(full).isDirectory()) {
           walk(full);
         } else if (/\.(ts|mts|js|mjs)$/.test(name)) {
-          const text = readFileSync(full, "utf8");
           const rel = relative(root, full).split(sep).join("/");
-          if (/from\s+["'][^"']*\/v2-features\.js["']/.test(text)) {
-            users.push(rel);
-          }
-          for (const w of V2_WRAPPED) {
-            // Several exports of one entry share its alias: count a file once.
-            if (
-              text.includes(`from "${w.alias}"`) &&
-              !aliasUsers.get(w.alias)?.includes(rel)
-            ) {
-              aliasUsers.set(w.alias, [
-                ...(aliasUsers.get(w.alias) ?? []),
-                rel,
-              ]);
-            }
+          if (
+            rel !== "self/engine-identity.test.ts" &&
+            readFileSync(full, "utf8").includes("#directive-v2-")
+          ) {
+            named.push(rel);
           }
         }
       }
     };
     walk(root);
-    expect(users.sort()).toEqual([...V2_SHIM_USERS].sort());
-    for (const w of V2_WRAPPED) {
-      expect(aliasUsers.get(w.alias), w.alias).toEqual([w.module]);
-    }
+    expect(named).toEqual([]);
   });
 
   it("is not the other engine", async () => {

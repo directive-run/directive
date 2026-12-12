@@ -50,6 +50,7 @@ import {
   type CoreEntry,
   coreEntries,
   v2Entries,
+  v2FeatureEntries,
 } from "../../lib/core-entries.js";
 import { FUZZ_DEFAULT_RUNS, maxRunaways, v2Cases } from "../../lib/fuzz.js";
 import {
@@ -104,10 +105,11 @@ function cleanReports(): Record<string, JsonReport> {
       };
     }),
   });
-  // On v2 the layer gate skips what core-next has not built yet.
+  // On v2 the layer gate skips what core-next has not built yet, and the
+  // project runs the port's codemod output, v2/tests/x.
   const portFile = (rel: string, project: string) =>
     file(
-      rel,
+      project.startsWith("conformance:v2") ? `v2/${rel}` : rel,
       Object.keys(layers[rel]?.tests ?? {}).map((k) => k.replace(/ #\d+$/, "")),
       (n) =>
         project.startsWith("conformance:v2") &&
@@ -122,6 +124,9 @@ function cleanReports(): Record<string, JsonReport> {
         {
           length:
             coreEntries().length +
+            (engine.startsWith("conformance:v2")
+              ? v2FeatureEntries().length
+              : 0) +
             (engine.startsWith("conformance:v1") ? 6 : 5),
         },
         (_, i) => `engine identity (${engine}) > case ${i}`,
@@ -192,6 +197,48 @@ describe("the census", () => {
     expect(census(repoRoot, reports).join("\n")).toMatch(
       /conformance:local: tests\/plugins\/logging\.test\.ts did not run/,
     );
+  });
+
+  it("fails a v2 project that runs a port instead of its codemod output", () => {
+    const reports = cleanReports();
+    const v2 = reports["conformance:v2"] as JsonReport;
+    const at = v2.testResults.findIndex((f) =>
+      f.name.endsWith("/v2/tests/core/blackbox-facts.test.ts"),
+    );
+    const ran = v2.testResults[at] as JsonReport["testResults"][number];
+    v2.testResults[at] = {
+      ...ran,
+      name: join(conformance, "tests/core/blackbox-facts.test.ts"),
+    };
+    const failures = census(repoRoot, reports).join("\n");
+    expect(failures).toMatch(
+      /conformance:v2: tests\/core\/blackbox-facts\.test\.ts ran, but the v2 projects run its codemod output/,
+    );
+    expect(failures).toMatch(
+      /conformance:v2: tests\/core\/blackbox-facts\.test\.ts did not run/,
+    );
+  });
+
+  it("fails when a v2 file is missing or a v2 test is renamed", () => {
+    const reports = cleanReports();
+    const dist = reports["conformance:v2:dist"] as JsonReport;
+    dist.testResults = dist.testResults.filter(
+      (f) => !f.name.endsWith("/v2/tests/core/blackbox-facts.test.ts"),
+    );
+    const v2 = reports["conformance:v2"] as JsonReport;
+    const renamed = v2.testResults
+      .find((f) => f.name.endsWith("/v2/tests/core/blackbox-facts.test.ts"))
+      ?.assertionResults.find((a) => a.status === "passed") as {
+      ancestorTitles: string[];
+      title: string;
+    };
+    const was = [...renamed.ancestorTitles, renamed.title].join(" > ");
+    renamed.title = `${renamed.title} (renamed)`;
+    const failures = census(repoRoot, reports).join("\n");
+    expect(failures).toMatch(
+      /conformance:v2:dist: tests\/core\/blackbox-facts\.test\.ts did not run/,
+    );
+    expect(failures).toContain(`"${was}" did not run`);
   });
 
   it("fails when v2 skips a test at or below its layer", () => {
@@ -905,6 +952,39 @@ describe("the vitest config", () => {
         ];
       }),
     ).toMatch(/conformance:local test options differ/);
+  });
+
+  it("rejects a v2 project that runs the ports or wraps the engine", () => {
+    const v2 = (c: Config) =>
+      c.test.projects.find(
+        (p) => p.test.name === "conformance:v2",
+      ) as Config["test"]["projects"][number];
+    expect(
+      tamper((c) => {
+        v2(c).test.include = [
+          "tests/**/*.test.ts",
+          ...(v2(c).test.include as string[]).slice(1),
+        ];
+      }),
+    ).toMatch(/conformance:v2 test options differ/);
+    // The old shim's shape: the root specifier to a module of the suite's.
+    expect(
+      tamper((c) => {
+        (v2(c).resolve as { alias: unknown[] }).alias.unshift({
+          find: /^@directive-run\/core$/,
+          replacement: join(conformance, "lib/wrapper.ts"),
+        });
+      }),
+    ).toMatch(/conformance:v2 aliases differ/);
+    // A feature entry dropped from the aliases.
+    expect(
+      tamper((c) => {
+        const alias = (v2(c).resolve as { alias: { find: RegExp }[] }).alias;
+        (v2(c).resolve as { alias: unknown[] }).alias = alias.filter(
+          (a) => a.find.source !== "^@directive-run\\/core\\/history$",
+        );
+      }),
+    ).toMatch(/conformance:v2 aliases differ/);
   });
 
   it("rejects core aliased to another engine", () => {
