@@ -7,7 +7,7 @@
 import { BLOCKED_PROPS } from "./facts.js";
 
 /**
- * Backoff strategy constants for retry policies (1.35's index.ts).
+ * Backoff strategy constants for a resolver's `retry` policy.
  *
  * @example
  * ```ts
@@ -23,7 +23,7 @@ export const Backoff = {
   Exponential: "exponential",
 } as const;
 
-/** 1.35's shallowEqual: same own keys, each value `===`. */
+/** True when `a` and `b` have the same own keys and each value is `===`. */
 export function shallowEqual<T extends Record<string, unknown>>(
   a: T,
   b: T,

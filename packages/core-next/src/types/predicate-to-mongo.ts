@@ -1,8 +1,7 @@
-/**
- * Copied from 1.35 (packages/core/src/core/predicate-to-mongo.ts): its type declarations only,
- * unchanged. Types, no runtime code.
- */
+// Copied from 1.35 (packages/core/src/core/predicate-to-mongo.ts): its type declarations only,
+// unchanged. Types, no runtime code.
 
+/** Options for {@link predicateToMongo}. */
 export interface PredicateToMongoOptions {
   /**
    * Allowlist of fact / field keys the predicate may reference. STRONGLY

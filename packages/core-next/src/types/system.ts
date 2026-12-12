@@ -118,8 +118,9 @@ export interface HistoryConfig {
 }
 
 /**
- * createSystem's `history:` (B6-3, F1): `history(config)` from
- * "@directive-run/core/history"; false, null or undefined is off.
+ * createSystem's `history:` option: `history(config)` from
+ * "@directive-run/core/history". `false`, `null` or no `history:` leaves it
+ * off.
  */
 export type HistoryOption = Feature<"history"> | false | null;
 
@@ -130,8 +131,8 @@ export interface TraceConfig {
 }
 
 /**
- * createSystem's `trace:` (B6-4, F4): `trace(config)` from
- * "@directive-run/core/trace"; false, null or undefined is off.
+ * createSystem's `trace:` option: `trace(config)` from
+ * "@directive-run/core/trace". `false`, `null` or no `trace:` leaves it off.
  */
 export type TraceOption = Feature<"trace"> | false | null;
 
