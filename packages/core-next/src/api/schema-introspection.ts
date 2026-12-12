@@ -339,8 +339,8 @@ const STRING_OPS: readonly PredicateOp[] = [
  * Return the set of `PredicateOp` strings that are valid against a
  * given {@link SchemaKindNode}.
  *
- * Mirrors the type-level matrix encoded in 1.35's `OperatorObject<V>`
- * (`types/predicate.ts`, L11), which core-next builds at L11.
+ * The same operators the `OperatorObject<V>` type allows for a value of
+ * that kind.
  *
  * - **Common to all kinds:** `$eq`, `$ne`, `$in`, `$nin`, `$exists`
  * - **Orderable (`number`/`string`/`bigint`/`date`):** + `$gt`, `$gte`,

@@ -18,7 +18,7 @@
   ```
 - `createRequirementStatusPlugin` — Create a plugin that tracks requirement status for reactive UI updates.
 - `createStatusHook` — Create a hook factory for requirement status.
-- `createSystem` — The public signatures are 1.35's two overloads, on 1.35's types (src/types/,
+- `createSystem` — Creates a system from one module or several. `{ module }` gives a
   ```ts
   export function createSystem<
   ```
@@ -75,7 +75,7 @@
   ```ts
   function flattenPredicate(spec: unknown, pathPrefix = "", out: LeafClause[] = []): LeafClause[]
   ```
-- `forType` — A resolver `requirement` predicate for one type (1.35's two overloads).
+- `forType` — Makes a resolver `requirement` predicate that matches requirements of one
   ```ts
   export function forType<R extends Requirement>(
   ```
@@ -196,7 +196,7 @@
   ```ts
   function resumeTimer(state: TimerFactState, nowMs: number): TimerFactState
   ```
-- `shallowEqual` — 1.35's shallowEqual: same own keys, each value `===`.
+- `shallowEqual` — True when `a` and `b` have the same own keys and each value is `===`.
   ```ts
   function shallowEqual(a: T, b: T): boolean
   ```
@@ -235,7 +235,7 @@
   function validatePredicate(spec: unknown, path = ""): void
   ```
 - `validatePredicateAgainstSchema` — Cross-check an LLM-emitted (or otherwise externally-sourced) predicate
-- `validateSnapshot` — Checks the shape and the expiry, and returns `data`; throws 1.35's messages.
+- `validateSnapshot` — Checks that `snapshot` is an object with `data` and a numeric `createdAt`,
   ```ts
   function validateSnapshot(snapshot: DistributableSnapshotLike<T>, now: number = Date.now()): T
   ```
@@ -247,7 +247,7 @@
 
 ### Classes
 
-- `RequirementSet` — 1.35's RequirementSet: requirements by id, the first added wins.
+- `RequirementSet` — A set of requirements keyed by id. When two share an id, the first one added is kept.
   ```ts
   class RequirementSet
   ```
@@ -262,7 +262,7 @@
   ```ts
   export interface BatchConfig {
   ```
-- `BatchOff` — A resolver's batching left off: 1.35's `{ enabled: false, … }`.
+- `BatchOff` — A resolver's batching turned off: `{ enabled: false }`.
   ```ts
   export interface BatchOff extends Partial<BatchConfig> {
   ```
@@ -270,7 +270,7 @@
   ```ts
   export interface ChainableSchemaType<T> extends ExtendedSchemaType<T> {
   ```
-- `ChainableStringType` — The chainable types the builders return.
+- `ChainableStringType` — The chainable types the schema builders (`t.string()`, `t.number()`, …) return.
   ```ts
   export interface ChainableStringType<T extends string>
   ```
@@ -430,15 +430,15 @@
   ```ts
   export interface PredicateBacktestReport {
   ```
-- `PredicateToMongoOptions` — Copied from 1.35 (packages/core/src/core/predicate-to-mongo.ts): its type declarations only,
+- `PredicateToMongoOptions` — Options for {@link predicateToMongo}.
   ```ts
   export interface PredicateToMongoOptions {
   ```
-- `PredicateToPostgrestOptions` — Copied from 1.35 (packages/core/src/core/predicate-to-pgrest.ts): its type declarations only,
+- `PredicateToPostgrestOptions` — Options for {@link predicateToPostgrest}.
   ```ts
   export interface PredicateToPostgrestOptions {
   ```
-- `PredicateToSqlOptions` — Copied from 1.35 (packages/core/src/core/predicate-to-sql.ts): its type declarations only,
+- `PredicateToSqlOptions` — Options for {@link predicateToSQL} and {@link predicateToWhere}.
   ```ts
   export interface PredicateToSqlOptions {
   ```
@@ -498,7 +498,7 @@
   ```ts
   export interface SnapshotDiffEntry {
   ```
-- `SourcePublish` — Type-wrapped as an interface (rather than a bare function type) so
+- `SourcePublish` — The `publish` function a source's `attach` receives:
   ```ts
   export interface SourcePublish {
   ```
@@ -533,7 +533,7 @@
 
 ### Types
 
-- `BatchOption` — A resolver's `batch:` (B6-5, F12): `batch(config)` from
+- `BatchOption` — A resolver's `batch:` option. Pass `batch(config)` from
   ```ts
   export type BatchOption = BatchFeature | BatchOff | undefined;
   ```
@@ -549,7 +549,7 @@
   ```ts
   export type ConstraintStatus = "added" | "removed" | "changed" | "unchanged";
   ```
-- `ContradictionType` — Copied from 1.35 (packages/core/src/core/doctor.ts): its type declarations only,
+- `ContradictionType` — How a candidate constraint conflicts with an existing one: `"direct"` (the
   ```ts
   export type ContradictionType = "direct" | "subset" | "overlap";
   ```
@@ -569,7 +569,7 @@
   ```ts
   export type DynamicDefinitionKind = Extract<
   ```
-- `DynamicMember` — The six dynamic-definition members of each kind's control (F9).
+- `DynamicMember` — The six methods on each kind's control (`system.constraints`, `resolvers`,
   ```ts
   export type DynamicMember =
   ```
@@ -589,7 +589,7 @@
   ```ts
   export type FeatureName = keyof FeatureMembers;
   ```
-- `HistoryOption` — createSystem's `history:` (B6-3, F1): `history(config)` from
+- `HistoryOption` — createSystem's `history:` option: `history(config)` from
   ```ts
   export type HistoryOption = Feature<"history"> | false | null;
   ```
@@ -625,11 +625,11 @@
   ```ts
   export type KeySelector<R> = readonly (keyof R & string)[];
   ```
-- `Missing` — An unconfigured slot's member (RFC §2.3). Its `this` is the import text,
+- `Missing` — The type of a system member whose optional part was not passed to
   ```ts
   export type Missing<K extends string> = (<R = never>(
   ```
-- `MissingMethod` — The six dynamic members' name for {@link Missing} (B6-8).
+- `MissingMethod` — {@link Missing}, under the name the six dynamic methods use.
   ```ts
   export type MissingMethod<K extends string> = Missing<K>;
   ```
@@ -701,11 +701,11 @@
   ```ts
   export type SourceDropReason =
   ```
-- `SourceGateFacts` — Read-only fact snapshot handed to a gated source's `key` / `active`
+- `SourceGateFacts` — Read-only facts handed to a gated source's `key` / `active` gate. A gate
   ```ts
   export type SourceGateFacts = Readonly<Record<string, unknown>>;
   ```
-- `SourceReportError` — Source-side runtime-error reporter. Optional second argument to
+- `SourceReportError` — Source-side runtime-error reporter, the optional second argument to
   ```ts
   export type SourceReportError = (error: Error) => void;
   ```
@@ -713,7 +713,7 @@
   ```ts
   export type SourcesDef<F = SourceGateFacts> = Record<string, SourceDef<F>>;
   ```
-- `SourcesOption` — A module's `sources:` (B6-6, F11): each entry is `source(def)` from
+- `SourcesOption` — A module's `sources:` option: wrap each entry in `source(def)` from
   ```ts
   export type SourcesOption<F = SourceGateFacts> = Record<
   ```
@@ -733,7 +733,7 @@
   ```ts
   export type SystemMode = "single" | "namespaced";
   ```
-- `TraceOption` — createSystem's `trace:` (B6-4, F4): `trace(config)` from
+- `TraceOption` — createSystem's `trace:` option: `trace(config)` from
   ```ts
   export type TraceOption = Feature<"trace"> | false | null;
   ```
@@ -744,7 +744,7 @@
 
 ### Constants
 
-- `Backoff` — Backoff strategy constants for retry policies (1.35's index.ts).
+- `Backoff` — Backoff strategy constants for a resolver's `retry` policy.
   ```ts
   export const Backoff = {
   ```
@@ -752,7 +752,7 @@
   ```ts
   export const FEATURE: unique symbol = Symbol.for("directive.feature") as never;
   ```
-- `generateRequirementId` — 1.35's public name for {@link requirementId}.
+- `generateRequirementId` — Another name for {@link requirementId}.
   ```ts
   export const generateRequirementId = requirementId;
   ```

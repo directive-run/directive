@@ -40,13 +40,16 @@ import type { Schema } from "./schema.js";
  */
 export type JitterStrategy = "none" | "full" | "equal" | { maxMs: number };
 
+// Core has no supersession concept today; if a future package wants to
+// surface supersession, it can widen the union additively without breaking
+// back-compat.
 /**
  * Why a resolver attempt was aborted, surfaced to {@link RetryPolicy.shouldRetry}
  * so the policy can distinguish "retry on race-loss" from "fail loud on bug."
  *
  * - `"clobbered"` — an `abortOn`-listed fact was written by something
  *   outside the resolver between the resolver's baseline read and its
- *   next write (RFC 0003 optimistic-concurrency check). The retry is
+ *   next write (an optimistic-concurrency check). The retry is
  *   typically safe — the resolver re-reads the current value and tries
  *   again with fresh context.
  * - `"timeout"` — the resolver's `timeout` ms elapsed. Retrying may
@@ -55,12 +58,8 @@ export type JitterStrategy = "none" | "full" | "equal" | { maxMs: number };
  * - `"cancelled"` — `system.stop()` was called, or external code aborted
  *   the resolver's `ctx.signal`. Retrying is almost always wrong — the
  *   cancellation was the caller's explicit intent.
- * - `"error"` — the resolver threw. Default for back-compat: any abort
- *   without a more specific reason maps here.
- *
- * Core has no supersession concept today; if a future package wants to
- * surface supersession, it can widen the union additively without
- * breaking back-compat.
+ * - `"error"` — the resolver threw. Any abort without a more specific
+ *   reason is reported as `"error"`.
  *
  * @public
  */
@@ -158,16 +157,17 @@ export interface BatchConfig {
   timeoutMs?: number;
 }
 
-/** A resolver's batching left off: 1.35's `{ enabled: false, … }`. */
+/** A resolver's batching turned off: `{ enabled: false }`. */
 export interface BatchOff extends Partial<BatchConfig> {
   enabled: false;
 }
 
 /**
- * A resolver's `batch:` (B6-5, F12): `batch(config)` from
- * "@directive-run/core/batch"; `{ enabled: false }` or undefined is off. A
- * plain enabled config (1.35's `{ enabled: true, … }` or a `BatchConfig`
- * value) is a type error, as it throws featureMissing("batch") at runtime.
+ * A resolver's `batch:` option. Pass `batch(config)` from
+ * "@directive-run/core/batch" to turn batching on. `{ enabled: false }` or no
+ * `batch:` leaves it off. A plain config such as `{ enabled: true, … }` is a
+ * type error, because without `batch()` it throws `E_FEATURE_MISSING` at
+ * runtime.
  */
 export type BatchOption = BatchFeature | BatchOff | undefined;
 
