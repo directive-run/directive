@@ -1004,6 +1004,133 @@ export function createFactPIIGuardrail(
     return { matched: false };
   }
 
+  /**
+   * The fact surface the hooks write back through, for both system shapes.
+   *
+   * A system built with `module:` has `system.facts.$store`, keyed by the
+   * names the hooks see. A system built with `modules: {...}` does not: once
+   * `createSystem` returns, `system.facts` holds one view per module and no
+   * `$store` of its own, while the hooks still see `ns::key`. The redact write
+   * used to test for `system.facts.$store` and skip when it was missing, so on
+   * every namespaced system the guardrail reported "redact" and left the raw
+   * value in the store, with no warning. Each module's view does carry
+   * `$store`, and it takes the module-qualified key.
+   */
+  const NS_SEPARATOR = "::";
+  type WritableStore = { set(key: string, value: unknown): void };
+  type FactsSurface = Record<string, unknown> & {
+    $store?: Partial<WritableStore>;
+  };
+
+  function factsSurface(): FactsSurface | undefined {
+    return (systemRef as unknown as { facts?: FactsSurface } | null)?.facts;
+  }
+
+  function isNamespaced(facts: FactsSurface): boolean {
+    return typeof facts.$store?.set !== "function";
+  }
+
+  /** The module view a namespaced key lives in, or undefined. */
+  function moduleView(
+    facts: FactsSurface,
+    key: string,
+  ): { view: FactsSurface; bare: string } | undefined {
+    const at = key.indexOf(NS_SEPARATOR);
+    if (at <= 0) {
+      return undefined;
+    }
+    const view = facts[key.slice(0, at)];
+    if (view === null || typeof view !== "object") {
+      return undefined;
+    }
+
+    return {
+      view: view as FactsSurface,
+      bare: key.slice(at + NS_SEPARATOR.length),
+    };
+  }
+
+  /** Every fact key, by the name the hooks see (`ns::key` when namespaced). */
+  function factKeys(facts: FactsSurface): string[] {
+    if (!isNamespaced(facts)) {
+      return Object.keys(facts);
+    }
+    const keys: string[] = [];
+    for (const ns of Object.keys(facts)) {
+      const view = facts[ns];
+      if (view === null || typeof view !== "object") {
+        continue;
+      }
+      for (const bare of Object.keys(view)) {
+        keys.push(ns + NS_SEPARATOR + bare);
+      }
+    }
+
+    return keys;
+  }
+
+  function readFact(facts: FactsSurface, key: string): unknown {
+    if (!isNamespaced(facts)) {
+      return facts[key];
+    }
+    const found = moduleView(facts, key);
+
+    return found ? found.view[found.bare] : undefined;
+  }
+
+  function storeFor(key: string): WritableStore | undefined {
+    const facts = factsSurface();
+    if (!facts) {
+      return undefined;
+    }
+    if (!isNamespaced(facts)) {
+      return facts.$store as WritableStore;
+    }
+    const store = moduleView(facts, key)?.view.$store;
+
+    return typeof store?.set === "function"
+      ? (store as WritableStore)
+      : undefined;
+  }
+
+  /**
+   * Write the redacted value back. A write that cannot land is logged, never
+   * skipped in silence: `onBlocked` has already said "redact", and a raw value
+   * left behind with no trace is the fail-open this guardrail exists to stop.
+   */
+  function writeRedacted(
+    key: string,
+    redacted: unknown,
+    phase: "onStart" | "onFactSet" | "onFactsBatch",
+  ): void {
+    const store = storeFor(key);
+    if (!store) {
+      console.warn("[Directive] guardrail redact write failed", {
+        plugin: "fact-pii-guardrail",
+        key,
+        phase,
+        error: new Error("no fact store to write the redacted value to"),
+      });
+
+      return;
+    }
+    try {
+      store.set(key, redacted);
+    } catch (error) {
+      // Store rejected (e.g. unknown key, mid-destroy). `onBlocked`
+      // already fired so the consumer knows redaction WAS detected,
+      // but the follow-up write didn't land — the raw value remains
+      // in store. Log structured so log scrapers can flag a guardrail
+      // that thinks it succeeded but didn't.
+      console.warn("[Directive] guardrail redact write failed", {
+        plugin: "fact-pii-guardrail",
+        key,
+        phase,
+        error,
+      });
+    }
+  }
+
   return {
     name: "fact-pii-guardrail",
 
@@ -1068,9 +1195,8 @@ export function createFactPIIGuardrail(
       }
       reportCoverage("start");
 
-      const facts = (systemRef as unknown as MetaCapableSystem | null)?.facts;
-      const store = facts?.$store;
-      if (!store?.set) {
+      const facts = factsSurface();
+      if (!facts) {
         return;
       }
 
@@ -1080,12 +1206,15 @@ export function createFactPIIGuardrail(
       // the coverage report and the subscription behind it, so one such value
       // silently ended the sweep AND left the guardrail with no coverage
       // channel for the life of the process.
-      for (const key of Object.keys(system.facts as object)) {
+      //
+      // Keys are the names the hooks see, so a namespaced system is swept by
+      // `ns::key` rather than by module name.
+      for (const key of factKeys(facts)) {
         try {
           if (!shouldScreen(key)) {
             continue;
           }
-          const value = (system.facts as Record<string, unknown>)[key];
+          const value = readFact(facts, key);
           const result = inspect(value);
           if (!result.matched || result.redacted === value) {
             continue;
@@ -1094,7 +1223,7 @@ export function createFactPIIGuardrail(
           if (mode === "alert") {
             continue;
           }
-          store.set(key, result.redacted);
+          writeRedacted(key, result.redacted, "onStart");
         } catch (error) {
           console.warn(
             "[Directive] fact-pii: could not sweep a fact at startup; it is left as written",
@@ -1160,24 +1289,7 @@ export function createFactPIIGuardrail(
       // reconcile / agent read. Subscribers that snapshot the raw value
       // during the same microtask see it; the LLM call after the next
       // settle does not.
-      const facts = (systemRef as unknown as MetaCapableSystem | null)?.facts;
-      if (facts?.$store?.set) {
-        try {
-          facts.$store.set(key, result.redacted);
-        } catch (error) {
-          // Store rejected (e.g. unknown key, mid-destroy). `onBlocked`
-          // already fired so the consumer knows redaction WAS detected,
-          // but the follow-up write didn't land — the raw value remains
-          // in store. Log structured so log scrapers can flag a guardrail
-          // that thinks it succeeded but didn't.
-          console.warn("[Directive] guardrail redact write failed", {
-            plugin: "fact-pii-guardrail",
-            key,
-            phase: "onFactSet",
-            error,
-          });
-        }
-      }
+      writeRedacted(key, result.redacted, "onFactSet");
     },
 
     onFactsBatch(changes) {
@@ -1227,23 +1339,7 @@ export function createFactPIIGuardrail(
         // Follow-up store write so the next read of `system.facts.<key>`
         // returns the redacted value too. Required because the batch
         // already committed the raw value at this point.
-        const facts = (systemRef as unknown as MetaCapableSystem | null)?.facts;
-        if (facts?.$store?.set) {
-          try {
-            facts.$store.set(change.key, result.redacted);
-          } catch (error) {
-            // Same posture as `onFactSet` redact-write failure: detected
-            // and onBlocked fired, follow-up write didn't land. Log so a
-            // misbehaving store (mid-destroy, unknown key) is visible to
-            // log scrapers rather than silently leaving raw PII in place.
-            console.warn("[Directive] guardrail redact write failed", {
-              plugin: "fact-pii-guardrail",
-              key: change.key,
-              phase: "onFactsBatch",
-              error,
-            });
-          }
-        }
+        writeRedacted(change.key, result.redacted, "onFactsBatch");
       }
     },
   };
