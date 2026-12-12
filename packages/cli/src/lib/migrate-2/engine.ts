@@ -2375,6 +2375,8 @@ class Migration {
       tm.Node.isParenthesizedExpression(cur) ||
       tm.Node.isAwaitExpression(cur) ||
       tm.Node.isAsExpression(cur) ||
+      // `<any>x`, the angle-bracket twin of `x as any` (.ts files only).
+      tm.Node.isTypeAssertion(cur) ||
       tm.Node.isNonNullExpression(cur) ||
       tm.Node.isSatisfiesExpression(cur)
     ) {

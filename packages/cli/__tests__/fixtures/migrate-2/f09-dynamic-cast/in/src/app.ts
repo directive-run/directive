@@ -23,3 +23,9 @@ export const parens = createSystem({ module: counter });
 
 export const nonNull = createSystem({ module: counter });
 nonNull.derive!.unregister("answer");
+
+export const angle = createSystem({ module: counter });
+(<any>angle.resolvers).register("r", { resolve: async () => {} });
+
+export const angleSys = createSystem({ module: counter });
+(<any>angleSys).derive.unregister("answer");

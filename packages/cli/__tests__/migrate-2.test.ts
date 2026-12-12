@@ -255,7 +255,12 @@ describe("directive migrate 2 — F9 through a cast container", () => {
     ["satisfies", (c) => `(${c} satisfies object)`],
     ["parenthesised", (c) => `(${c})`],
     ["non-null", (c) => `${c}!`],
+    ["angle-bracket", (c) => `(<any>${c})`],
+    ["angle-bracket unknown", (c) => `(<Record<string, any>>(<unknown>${c}))`],
   ];
+  // The cast wraps the container (`(<any>sys.derive).register`) or the
+  // system itself (`(<any>sys).derive.register`).
+  const TARGETS = ["container", "system"] as const;
   const CONTAINERS = ["derive", "constraints", "resolvers", "effects"];
   const METHODS = ["register", "assign", "unregister", "call"];
 
@@ -286,18 +291,22 @@ ${use}
       async () => {
         const cases: Array<{ path: string; cast: string; plain: string }> = [];
         for (const [label, wrap] of WRAPS)
-          for (const container of CONTAINERS)
-            for (const method of METHODS) {
-              const args =
-                method === "register" || method === "assign"
-                  ? `("k", { compute: () => 1 })`
-                  : `("k")`;
-              cases.push({
-                path: `/src/${label.replaceAll(" ", "-")}-${container}-${method}.ts`,
-                cast: `${wrap(`$S.${container}`)}.${method}${args}`,
-                plain: `$S.${container}.${method}${args}`,
-              });
-            }
+          for (const target of TARGETS)
+            for (const container of CONTAINERS)
+              for (const method of METHODS) {
+                const args =
+                  method === "register" || method === "assign"
+                    ? `("k", { compute: () => 1 })`
+                    : `("k")`;
+                cases.push({
+                  path: `/src/${label.replaceAll(" ", "-")}-${target}-${container}-${method}.ts`,
+                  cast:
+                    target === "container"
+                      ? `${wrap(`$S.${container}`)}.${method}${args}`
+                      : `${wrap("$S")}.${container}.${method}${args}`,
+                  plain: `$S.${container}.${method}${args}`,
+                });
+              }
         // File scope: an untraced use adds its feature to its own file only.
         const run = async (pick: "cast" | "plain") => {
           const files = Object.fromEntries(
