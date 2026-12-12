@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796871945257,
+  "lastUpdate": 1797046622420,
   "repoUrl": "https://github.com/directive-run/directive",
   "entries": {
     "@directive-run/core": [
@@ -42750,6 +42750,576 @@ window.BENCHMARK_DATA = {
             "value": 684979.88,
             "unit": "ns/op",
             "extra": "samples: 730, rme: ±7.07%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jasonwcomes@gmail.com",
+            "name": "Jason Comes",
+            "username": "jasoncomes"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "230bf41ccbf6540223d03a44d18f7a4745b26c63",
+          "message": "feat(core-next): dynamic as an import (B6-8) (#476)\n\n* feat(core-next): feature seam + inspect and distributable as imports (B6-0, B6-1)\n\nRFC B5 rows F5, F10, F15, F16, F17, F21 (inspect part), approved by the\nowner 2026-12-05: \"Approve all as recommended (Recommended)\".\n\n- api/feature.ts: FEATURE, Feature, hasFeature, requireFeature, getter\n  table; featureMissing text names the import.\n- /inspect and /distributable entries; createSystem installs them only\n  when passed.\n- devtools detects inspect; clobber-loop, settleWithFakeTimers,\n  createCoverageTracker, computeInspectState require it; createTestSystem\n  and the worker install it.\n- minimal 45,103 -> 44,365 B gzip; all-in budget 95,525 -> 96,041 B\n  (inside the A1 96,678 B cap, reason appended); DEV_STRINGS_MIN 182 -> 187.\n\nConformance v2 needs the temporary feature shim (RFC Q7) merged first.\n\n* fix(core-next): feature slots visible to plugins' onInit; test-system copy keeps feature getters; tighten minimal\n\n* test(react,sources): pass inspect() where the engine has it (B6-1)\n\n* test: v2 package suites get every feature through one temporary wrapper (RFC Q7)\n\n* feat(core-next): observe and meta as imports (B6-2)\n\n* fix(core-next): devtools detects meta; v2 aliases for /meta and /observe; test-system copy keeps meta getter\n\n* feat(core-next): history as an import (B6-3)\n\n* fix(core-next): createSystemWithStatus passes feature options; worker history test; history(null)\n\n* feat(core-next): trace as an import (B6-4)\n\n* fix(core-next): the feature slots record is not enumerable (hydration-scope parity)\n\n* fix(core-next): a configured trace() is whole at the first plugin's onInit (B6-4 review)\n\nWith trace() configured, the first plugin's onInit (synchronous, inside the\nplugins part) saw system.trace as null and inspect() without the trace\nfields, because the trace part runs after the plugins part (so\nonTraceComplete follows the hook that settled the run, L9b). 1.35 runs the\nplugins' onInit pass last (engine.ts:4884-4904) and gives [] and\ntraceEnabled true there.\n\n- plugins.ts: the plugins part no longer starts the onInit pass; it sets\n  context.plugInit_, which the core runs once every part has run, before the\n  module hooks' onInit, as 1.35. The part order is unchanged, so the trace's\n  listener still follows the plugins' and trace() still installs inspect()\n  at inspect's own place (Q6).\n- feature.ts / system.ts: the slot list and the empty slots' featureMissing\n  getters move into the last part (slotsPart), which is still before the\n  first onInit; slotListPart is gone. This also gives the first onInit\n  system.explain on a system with no constraints or resolvers (was\n  undefined; 1.35 has it).\n- Tests (b6-trace): first and second onInit see trace [] and inspect()'s\n  trace fields for trace() alone and trace() + inspect(), single and\n  namespaced, with history/observe/meta configured; the pass runs before the\n  module's onInit; system.trace without trace() still throws featureMissing\n  in the first onInit. They fail without the fix.\n- Size: measured minimal 39533 B, two-module 39624 B, aperture 44470 B,\n  full-entry 59451 B, all-in 93737 B. two-module and aperture tightened to\n  measured + 10 B; minimal, full-entry and all-in kept at their current\n  budgets (measured + 10 B would be over them), none raised.\n\n* test(core-next): pin the status accessors and trace's two shapes (B6-4 review)\n\nThe 1.35 oracle case \"the status properties > enumerable, configurable\naccessors\" also lists trace. RFC B5 row F4 (owner, \"Approve all as\nrecommended (Recommended)\", 2026-12-05) makes an unconfigured system.trace\nbehave like F2: a getter that throws featureMissing. A throwing getter must\nstay non-enumerable or a spread copy ({ ...system }, createTestSystem) would\ncall it and throw, so the ratchet drops that case on the records branch.\n\nThis pins what the case still covers on core-next, per form: isRunning,\nisSettled, isInitialized and isReady are enumerable, configurable accessors;\nan unconfigured trace is a non-enumerable, configurable getter that a spread\nskips and that throws featureMissing on read; a configured trace is an\nenumerable, configurable accessor, as in 1.35.\n\n* feat(core-next): batch as an import (B6-5)\n\nRFC B5 row F12: a resolver's `batch: batch({ ... })` from the new\n@directive-run/core/batch entry replaces 1.35's `batch: { enabled: true,\n... }`. The batching part (withBatch) leaves createSystem's default parts\nand comes with the wrapped value: the first enabled batch() installs it.\n\n- An enabled `batch:` that is not a batch() value throws\n  featureMissing(\"batch\") at createSystem, resolvers.register/assign and\n  registerModule (before anything registers), naming the resolver in\n  `by`; dev text says to wrap the value, production carries the code only.\n  `enabled: false`, undefined and no key never throw.\n- batch() defaults enabled to true and windowMs to 50 (1.35's default);\n  batch(batch(x)) is batch(x).\n- The resolvers read the batcher at the first batched requirement, so a\n  batch() resolver registered into a system that had none batches.\n- The l7* and other existing batch tests pass their configs through\n  batch(); b6-batch tests cover F12's throw and no-throw cases, dynamic\n  registration, idempotence and namespaced/createTestSystem pass-through.\n- Budgets lowered to measured + 10 B (minimal 38723, two-module 38811,\n  aperture 43653, all-in 93004, full-entry 58644).\n\n* fix(core-next): a resolver's enabled batch must be batch() at compile time (B6-5 review)\n\nThe v2 resolver types (ResolverDef, TypedResolverDef, TypedResolver,\nDynamicResolverDef and the per-type typed resolver) typed `batch` as 1.35's\nBatchConfig, so `batch: { enabled: true }` type-checked and only threw\nfeatureMissing(\"batch\") at runtime. They now take BatchOption:\nBatchFeature | BatchOff ({ enabled: false, ... }) | undefined, exported from\nthe main entry and @directive-run/core/batch. BatchConfig stays as 1.35's\nconfig type (batch()'s parameter, BatchFeature's base).\n\n- BatchFeature carries a type-only key, 'Directive: wrap in batch() from\n  \"@directive-run/core/batch\"', so the error at an unwrapped `{ enabled:\n  true }` names the import; batch() returns its object through a cast, no\n  runtime change.\n- b6-batch tests: @ts-expect-error at each resolver type and at a typed\n  createModule resolver (unused before this change, so typecheck failed).\n- Budgets lowered to measured + 10 B (minimal 38722, two-module 38810,\n  full-entry 58633 + 10 = 58643).\n\n* feat(core-next): sources as an import (B6-6)\n\nRFC B5 row F11. A module's `sources: { k: source(def) }` from the new\n@directive-run/core/source entry brings the sources part; createSystem no\nlonger wires it. An unwrapped entry throws featureMissing(\"source\") at\ncreateSystem and registerModule (single and namespaced), naming the module\nand key and the import in development, the code only in production. No\n`sources:` key, or an empty map, never throws.\n\n- source() is idempotent and keeps the definition's own members (tick()).\n- registerModule on a system built without sources installs the part and\n  attaches at once when running; inside onStart it attaches once.\n- system.evict() and its start refusal move to api/evict.ts and stay on\n  every system, as in 1.35 (with no sources it is destroyAsync with a\n  deadline); it calls the part's evict_ when installed.\n- Module types take SourcesOption (each entry a SourceFeature), so a plain\n  def is a type error naming the import. The gate's facts default to any\n  inside createModule (TypeScript does not carry the module's facts into a\n  nested generic call); typed under a known context or source<Facts>().\n- Existing l5*/l10*/p3f6 source tests pass their defs through source();\n  new b6-source tests cover the throw/no-throw cases, late registration,\n  idempotence and the types.\n- Budgets lowered to measured + 10 B; size.mjs beta wiring and the\n  dev-string check updated for the new entry.\n\nquery and sources packages are unchanged on purpose.\n\n* feat(core-next): predicates as an import (B6-7)\n\nRFC B5 row F13: the data forms (a constraint's data `when`, an effect's data\n`on`, an event's `{ patch }`, a derivation's `{ compute }` template or\npredicate) need `predicates: predicates()` from the new\n@directive-run/core/predicates entry. The predicate runtime (withPredicates,\nthe form compiler) leaves createSystem's default parts.\n\n- With predicates() every data form runs as in 1.35 (the l11* tests pass it).\n- Without it a data form throws featureMissing(\"predicates\") at registration:\n  createSystem, registerModule (single and namespaced, before anything\n  registers) and register/assign. Dev text names the import, the definition\n  and its module; production carries the code only. This replaces the\n  TypeError on form_! and the two silent failures (an effect's data `on`\n  auto-tracked, a constraint's data `when` skipped). Function forms never\n  need it.\n- The worker takes predicates() from handleWorkerMessages({ predicates }),\n  since a feature value cannot cross postMessage; createTestSystem and\n  createSystemWithStatus pass it through.\n- The L11 tools (compilers, describe, hash, rules-diff, doctor, predict,\n  replay, sweep) stay root exports, as the RFC lists only `predicates` for\n  the entry.\n- size.mjs: the dev-string check bundles /predicates, whose warnings are\n  reachable only from it; withPredicates leaves the beta-wiring list.\n- Budgets lowered to measured + 10 B (minimal 35408, two-module 35494,\n  aperture 40316, all-in 91943, full-entry 57566).\n\n* fix(core-next): source() keeps the caller's object; onStart registration attaches at 1.35's time (B6-6 review)\n\nsource() copied the definition with a spread, so a class instance lost its\nprototype attach and an attach that keeps state on `this` stored it on the\ncopy: the caller's own tick() did nothing. It now tags the definition in\nplace with two non-enumerable keys and returns it; a frozen definition\nbecomes the prototype of the tagged result.\n\nA module registered inside an onStart hook, on a system built with no\nsources, seeded the part from system.isRunning, which is already true\nthere: its ungated sources attached inside the hook and its gated ones only\nafter start() returned. The core now marks start()'s sources seam on the\ncontext (seam_, cleared at stop) and the part seeds from it, so start_\nattaches them after every onStart hook, before the plugins' onStart and\nbefore start() returns, as 1.35 and b6/batch do. The early return in\nstart_ goes.\n\nTests: one per finding in b6-source.test.ts (both fail before the fix).\nsize-budgets.next.json: all-in tightened to measured + 10 B.\n\n* feat(core-next): dynamic as an import (B6-8)\n\nRFC B5 row F9: register, assign, unregister, call, isDynamic and\nlistDynamic on system.constraints, resolvers, effects and derive need\n`dynamic: dynamic()` from the new @directive-run/core/dynamic entry. The\ndynamic-definition registry leaves createSystem's default parts.\n\n- With dynamic() the six behave as in 1.35 (the l10* tests pass it through\n  with-features.ts) and stay enumerable. batch() and predicates() checks\n  still fire at register/assign.\n- Without it each of the six throws featureMissing(\"dynamic\") on use (dev\n  text names the import, production the code only). They are not\n  enumerable, so a spread or Object.keys does not throw; the rest of each\n  member works.\n- Types: unconfigured, the six are MissingMethod<\"dynamic\"> (Missing's text\n  plus a `this` no object has), so every call, with or without arguments,\n  is a compile error naming the import; still assignable to the 1.35 types.\n- registerModule, unregisterModule, the store's registerKeys and relink\n  stay built in (api/modules.ts, withModules): row F9 lists only the six\n  names.\n- The worker takes dynamic() from handleWorkerMessages; createTestSystem\n  and createSystemWithStatus pass it through.\n- size.mjs: the dev-string check bundles /dynamic; withDynamic leaves the\n  beta-wiring list.\n- Budgets lowered to measured + 10 B (minimal 31849, two-module 31944,\n  aperture 36744, all-in 88290, full-entry 53943).\n\n* fix(test-shim): the v2 test shim gets the dynamic slot (B6-8 review)\n\nB6-8 added `dynamic` to FeatureMembers, but the temporary Q7 shim's\n`Every` and `withEveryFeature` did not get it, as B6-1 to B6-4 gave theirs.\nA test system typed `SingleModuleSystem<S, Every>` then no longer passed\nwhere core-next annotates `SingleModuleSystem<S>`, and `typecheck:v2` failed\nin svelte (29 errors), solid (19) and lit (38): adapters-v2 went red.\n\nq7-shim-slots.test.ts reads both shim files against a slot table the\ncompiler checks against FeatureMembers, so the next slot fails there first.\n\n* size: real buildable minimal app, measured against 1.35 (B4) (#477)\n\nRelease requirement R4 asks to validate \"about 43% smaller\" for the smallest\nusable app. The beta-wiring line was a simulation; this adds the real app.\n\n- scripts/fixtures/minimal-app.ts: a fact, a derivation, an event, a\n  constraint, a resolver and an effect; createSystem, start, one event, one\n  subscription. It uses no feature, so no break row applies and the same file\n  is its own 1.35 twin. size.mjs builds it on core-next and on 1.35.\n- scripts/fixtures/minimal-all-features.ts: the same app with all ten feature\n  imports configured (core-next only).\n- size.mjs aliases the ten feature subpaths for core-next and budgets both.\n- size-budgets.next.json: two new entries, measured + 10 B\n  (minimal-app 31990, minimal-all-features 46532).\n\nMeasured (esbuild, size.mjs method, gzip 9, three identical runs):\nminimal-app 31980 B on core-next vs 49463 B on 1.35, 35.3% smaller;\nminimal-all-features 46522 B. Both miss the RFC targets (28700 / 45476);\nthe reasons are in each entry's reason and in the PR.\n\n* size budgets: resolve the committed conflict markers; re-measure after the B6-6 review fix\n\n* perf(core-next): floor back under main's cap; dev-only helpers no longer ship\n\nThe B6-6 review fix's start-seam flag put the floor fixture at 11421 B,\n12 B over main's cap (11409 B), and its budget had been raised to 11431 B.\n\nTwo development-only items createSystemCore built on every system shipped\nin production, where nothing reads them (esbuild keeps unused locals\ninside a function):\n- warnUnknown (subscribe()/watch() unknown-key warning) moves to module\n  scope, so a production bundle drops it;\n- reportError's warned-once set is made at the first development warning.\n\nNo behaviour change: development builds warn exactly as before.\nFloor measured 11392 B (-29 B); every other fixture -23 to -33 B.\nsize-budgets.next.json: floor budget 11431 -> 11402 B (measured + 10 B),\nunder main's cap, which is not raised.\n\n* conformance: record batch, sources, predicates and dynamic as imports (RFC F9, F11–F13) (#482)\n\n* conformance: temporary v2 feature shim (RFC Q7)\n\nOn the v2 projects, the diff harness's v2 engine and the v2 golden\nengines, createSystem and createTestSystem get every feature core-next\nprovides (lib/v2-features.ts V2_FEATURES: inspect, distributable), as if\nthe app had imported them all. The ported 1.35 tests stay unchanged.\n\n- lib/v2-root.ts and lib/v2-testing.ts: the v2 alias targets; re-export\n  core-next's entry and wrap the one export.\n- A no-op until core-next exports FEATURE and ships the feature entries:\n  the engine's own createSystem passes through untouched.\n- engine-identity allows exactly these wrappers (V2_WRAPPED), checks a\n  wrapper is present exactly when the engine provides a feature, and that\n  only the listed files import the shim.\n\nTemporary (RFC Q7): delete before the beta tag; replaced by codemod\noutput in v2/tests.\n\n* conformance: temporary v2 feature shim (RFC Q7)\n\nOn the v2 projects, the diff harness's v2 engine and the v2 golden\nengines, createSystem and createTestSystem get every feature core-next\nprovides (lib/v2-features.ts V2_FEATURES: inspect, distributable), as if\nthe app had imported them all. The ported 1.35 tests stay unchanged.\n\n- lib/v2-root.ts and lib/v2-testing.ts: the v2 alias targets; re-export\n  core-next's entry and wrap the one export.\n- A no-op until core-next exports FEATURE and ships the feature entries:\n  the engine's own createSystem passes through untouched.\n- engine-identity allows exactly these wrappers (V2_WRAPPED), checks a\n  wrapper is present exactly when the engine provides a feature, and that\n  only the listed files import the shim.\n\nTemporary (RFC Q7): delete before the beta tag; replaced by codemod\noutput in v2/tests.\n\n* conformance: record the B6-0/B6-1 feature exports (RFC F15/F16)\n\n* conformance: census expectations for the v2 feature shim\n\n* conformance: the census may import the v2 feature shim\n\n* conformance: record FeatureMembers (RFC F15)\n\n* conformance: record observe and meta as imports (RFC F6/F7)\n\n* conformance: type contract fixtures pass every feature on core-next (RFC Q7)\n\n* conformance: record history as an import (RFC F1-F3; F2 pins per the owner)\n\n* conformance: record trace as an import (RFC F4, F14; unsigned)\n\nB6-4 makes trace an opt-in import (trace(config) from\n@directive-run/core/trace). This records it for the oracle:\n\n- lib/v2-features.ts: trace joins V2_FEATURES and V2_TRANSLATED, so\n  1.35's `trace: true` or a TraceConfig becomes trace(config) on v2,\n  as the engine's own test shim does. No zeroConfig rule (1.35 leaves\n  trace as given under zeroConfig).\n- contracts/api-changes.json: engine \"next\" additions for ./trace trace\n  and ./trace TraceFeature, left UNSIGNED (approvedBy null,\n  pending-gate): the owner signs them.\n- contracts/next-drift.json: . TraceOption (1.35 `boolean | TraceConfig`,\n  core-next `Feature<\"trace\"> | false | null`), and the trace member\n  (`Slot<F, \"trace\", TraceEntry[]>`) in the NamespacedSystem and\n  SingleModuleSystem entries.\n- contracts/api-surface*.test.ts: the engine \"next\" addition lists.\n- harness.lock.json: oracle:update.\n\nNot pushed: the ratchet still fails on \"Trace > returns null when trace\nis not enabled\" and \"the status properties > single/namespaced:\nenumerable, configurable accessors\" (v2 and v2:dist), and the core-next\nsurface gate fails until the two ./trace additions are signed.\n\n* conformance: record trace as an import (RFC F4, F14)\n\n- contracts/api-changes.json: the two ./trace additions (trace, TraceFeature),\n  signed on the owner's instruction in the ./history entries' format. Jason\n  approved RFC B5 rows F4 and F14 (\"Approve all as recommended\n  (Recommended)\", 2026-12-05) and chose \"Claude signs on my instruction\n  (Recommended)\" (2026-12-05) and \"Claude signs them (Recommended)\"\n  (2026-12-06).\n- Two packages/core originals edited engine-neutrally, as the history ones\n  were (Jason, 2026-12-06: \"Edit them like history (Recommended)\"):\n  trace.test.ts \"returns null when trace is not enabled\" is now \"is not\n  available when trace is not enabled\" (traceIsOn probe: null on 1.35, the\n  featureMissing throw on 2.0); l3-system-oracle keeps full assertions on the\n  four status accessors and checks only what both engines share for an\n  unconfigured trace (2.0 hides it from Object.keys and spread). Re-ported.\n- v2-passing.json: one removed entry for the renamed trace test, quoting F4\n  and the edit decision. layers.rules.json: allowAbove for member .trace (the\n  ported test now reads .trace, so it sits at L9).\n- harness.lock.json and oracle-baseline.json refreshed.\n\nChecks: check:expects 0, test:checks 0, ratchet 0 (on a quiet machine; the\nearlier failures were timing under load average 57-175), oracle:update 0,\noracle:guard 0, gitleaks 0.\n\n* conformance: record batch, sources, predicates and dynamic as imports (RFC F9, F11-F13; unsigned)\n\nB6-5..B6-8 make batch, source, predicates and dynamic opt-in imports.\nThis records them for the oracle:\n\n- lib/v2-features.ts: the four join V2_FEATURES. predicates and dynamic\n  are slots the shim fills; batch and source are V2_DEFINITIONS: the\n  shim wraps a module's enabled `batch:` in batch(config) and each\n  `sources:` entry in source(def), in createSystem's modules and in\n  createModule/createModuleFactory (now in V2_WRAPPED, so registerModule\n  gets them too). self/engine-identity.test.ts counts a file once per\n  shared alias; contracts/lib/types.ts leaves the definition features out\n  of featuresFixture and wraps the Aperture lab's `sources:` entries.\n- scripts/v2-test-features: the same for downstream tests (defs.ts), plus\n  predicates(). Owner, 2026-12-06, \"Bridge now, wrap at split\n  (Recommended)\": vitest.engine.ts routes packages/query and\n  packages/sources library files (src and dist) to library.ts, whose\n  createModule wraps their definitions; their createSystem stays\n  core-next's.\n- contracts/api-changes.json: 19 engine \"next\" additions (./batch,\n  ./source, ./predicates, ./dynamic, the root's BatchOff, BatchOption,\n  SourcesOption, DynamicMember, DynamicSlot, MissingMethod, NotConfigured,\n  ./worker WorkerFeatures), UNSIGNED (approvedBy null, pending-gate).\n- contracts/next-drift.json: DynamicResolverDef, ./internals\n  TypedResolver(Def) (F12), ModuleConfig, ModuleConfigWithDeps, ModuleDef\n  (F11), ./worker handleWorkerMessages (F13, F9); the FeatureOptions keys\n  and DynamicSlot controls in the system and options entries.\n- l10-batch-resolvers-dynamic-oracle: a resolver registered on its own\n  takes its batch value from a createModule module, the same on both\n  engines (F12; owner, 2026-12-06: \"use your recommendations if\n  necessary\"). Re-ported.\n- harness.lock.json: oracle:update.\n\nNot pushed. Still failing: the core-next surface gate until the 19\nadditions (and the two ./trace ones) are signed; the trace records'\nthree ratchet tests; contracts/types.test.ts LifecycleHooks (check.ts:88),\nwhere core-next's system types carry BatchOption (F12).\n\n* conformance: sign the B6-5..B6-8 surface additions\n\nThe 19 engine \"next\" additions for ./batch, ./source, ./predicates,\n./dynamic, the root's new types (BatchOff, BatchOption, SourcesOption,\nDynamicMember, DynamicSlot, MissingMethod, NotConfigured) and ./worker\nWorkerFeatures are signed by Claude for Jason, in the ./history and ./trace\nentries' format: he approved RFC B5 rows F9, F11, F12, F13 and Q11\n(\"Approve all as recommended (Recommended)\", 2026-12-05) and chose \"Claude\nsigns on my instruction (Recommended)\" (2026-12-05) for these additions.\n\nharness.lock.json and oracle-baseline.json refreshed. check:expects 0,\nconformance:checks 0, ratchet 0, census 0, oracle:update 0, oracle:guard 0.\n\n* fix(test-shim): q7 slot test knows predicates is memberless; shim types accept bare sources\n\nThe shim adds predicates() (no system member), so the slot test lists it\napart from FeatureMembers. The shim's types declare createModule and\ncreateModuleFactory with 1.35's bare `sources:` entries, which defs.ts\nwraps at run time (downstream-v2 typecheck).",
+          "timestamp": "2026-12-11T21:34:27-06:00",
+          "tree_id": "c43a29d0743eae894326dff327340cb74b38172c",
+          "url": "https://github.com/directive-run/directive/commit/230bf41ccbf6540223d03a44d18f7a4745b26c63"
+        },
+        "date": 1797046621267,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Directive",
+            "value": 138.17,
+            "unit": "ns/op",
+            "extra": "samples: 3618626, rme: ±0.11%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Zustand",
+            "value": 82.56,
+            "unit": "ns/op",
+            "extra": "samples: 6056234, rme: ±0.20%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Redux Toolkit",
+            "value": 79.87,
+            "unit": "ns/op",
+            "extra": "samples: 6260197, rme: ±0.13%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > MobX",
+            "value": 118.09,
+            "unit": "ns/op",
+            "extra": "samples: 4234150, rme: ±0.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Jotai",
+            "value": 203.11,
+            "unit": "ns/op",
+            "extra": "samples: 2461768, rme: ±1.33%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > Preact Signals",
+            "value": 79.8,
+            "unit": "ns/op",
+            "extra": "samples: 6265886, rme: ±0.10%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Read > XState",
+            "value": 84.7,
+            "unit": "ns/op",
+            "extra": "samples: 5902843, rme: ±0.17%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Directive",
+            "value": 453.11,
+            "unit": "ns/op",
+            "extra": "samples: 1103474, rme: ±1.21%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Zustand",
+            "value": 144.67,
+            "unit": "ns/op",
+            "extra": "samples: 3456148, rme: ±0.83%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Redux Toolkit",
+            "value": 1270.84,
+            "unit": "ns/op",
+            "extra": "samples: 393441, rme: ±0.76%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > MobX",
+            "value": 271.52,
+            "unit": "ns/op",
+            "extra": "samples: 1841480, rme: ±0.76%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Jotai",
+            "value": 1049.92,
+            "unit": "ns/op",
+            "extra": "samples: 476226, rme: ±1.01%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > Preact Signals",
+            "value": 83.77,
+            "unit": "ns/op",
+            "extra": "samples: 5968618, rme: ±0.11%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Single Write > XState",
+            "value": 2126.91,
+            "unit": "ns/op",
+            "extra": "samples: 235083, rme: ±0.89%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Directive",
+            "value": 288337.73,
+            "unit": "ns/op",
+            "extra": "samples: 1735, rme: ±0.68%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Zustand",
+            "value": 65463.72,
+            "unit": "ns/op",
+            "extra": "samples: 7638, rme: ±1.04%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Redux Toolkit",
+            "value": 1135478.02,
+            "unit": "ns/op",
+            "extra": "samples: 441, rme: ±1.08%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > MobX",
+            "value": 213586.94,
+            "unit": "ns/op",
+            "extra": "samples: 2341, rme: ±0.83%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Jotai",
+            "value": 1070480.35,
+            "unit": "ns/op",
+            "extra": "samples: 468, rme: ±1.44%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > Preact Signals",
+            "value": 21776.06,
+            "unit": "ns/op",
+            "extra": "samples: 22962, rme: ±1.83%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 1K Write+Read Cycles > XState",
+            "value": 2071363.14,
+            "unit": "ns/op",
+            "extra": "samples: 242, rme: ±1.33%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Directive",
+            "value": 1565.63,
+            "unit": "ns/op",
+            "extra": "samples: 319896, rme: ±2.68%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Zustand",
+            "value": 158.51,
+            "unit": "ns/op",
+            "extra": "samples: 3154399, rme: ±5.94%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Redux Toolkit",
+            "value": 1385.81,
+            "unit": "ns/op",
+            "extra": "samples: 360904, rme: ±2.68%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > MobX",
+            "value": 466.18,
+            "unit": "ns/op",
+            "extra": "samples: 1072558, rme: ±0.62%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Jotai",
+            "value": 2776.19,
+            "unit": "ns/op",
+            "extra": "samples: 180103, rme: ±4.72%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > Preact Signals",
+            "value": 111.87,
+            "unit": "ns/op",
+            "extra": "samples: 4469579, rme: ±0.18%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Derived Value (write + read computed) > XState",
+            "value": 2127.64,
+            "unit": "ns/op",
+            "extra": "samples: 235003, rme: ±0.86%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Directive",
+            "value": 10206.56,
+            "unit": "ns/op",
+            "extra": "samples: 48989, rme: ±0.55%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Zustand",
+            "value": 3296.12,
+            "unit": "ns/op",
+            "extra": "samples: 151694, rme: ±1.04%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Redux Toolkit",
+            "value": 56162.05,
+            "unit": "ns/op",
+            "extra": "samples: 8903, rme: ±1.03%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > MobX",
+            "value": 9113.05,
+            "unit": "ns/op",
+            "extra": "samples: 54867, rme: ±0.67%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Jotai",
+            "value": 42809.88,
+            "unit": "ns/op",
+            "extra": "samples: 11680, rme: ±1.36%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > Preact Signals",
+            "value": 1065.79,
+            "unit": "ns/op",
+            "extra": "samples: 469134, rme: ±2.03%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 50 Writes + 1 Read (batch efficiency) > XState",
+            "value": 103559.1,
+            "unit": "ns/op",
+            "extra": "samples: 4829, rme: ±1.82%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Directive",
+            "value": 113154.38,
+            "unit": "ns/op",
+            "extra": "samples: 4419, rme: ±19.19%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Zustand",
+            "value": 943.9,
+            "unit": "ns/op",
+            "extra": "samples: 529720, rme: ±0.75%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > MobX",
+            "value": 177507.06,
+            "unit": "ns/op",
+            "extra": "samples: 2819, rme: ±2.93%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Subscribe + Notify (create store, 10 subs, 1 write) > Preact Signals",
+            "value": 1183.53,
+            "unit": "ns/op",
+            "extra": "samples: 422464, rme: ±0.27%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Directive",
+            "value": 66621.54,
+            "unit": "ns/op",
+            "extra": "samples: 7550, rme: ±13.68%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Zustand",
+            "value": 80.08,
+            "unit": "ns/op",
+            "extra": "samples: 6243415, rme: ±0.18%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Redux Toolkit",
+            "value": 11647.75,
+            "unit": "ns/op",
+            "extra": "samples: 43119, rme: ±7.48%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > MobX",
+            "value": 3613.73,
+            "unit": "ns/op",
+            "extra": "samples: 138362, rme: ±1.32%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Jotai",
+            "value": 1560.24,
+            "unit": "ns/op",
+            "extra": "samples: 320464, rme: ±9.60%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > Preact Signals",
+            "value": 70,
+            "unit": "ns/op",
+            "extra": "samples: 7142611, rme: ±0.17%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Store Creation (cold start) > XState",
+            "value": 10710.64,
+            "unit": "ns/op",
+            "extra": "samples: 46683, rme: ±10.56%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Directive",
+            "value": 1287.42,
+            "unit": "ns/op",
+            "extra": "samples: 388375, rme: ±0.07%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Zustand",
+            "value": 548.11,
+            "unit": "ns/op",
+            "extra": "samples: 912218, rme: ±0.08%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > MobX",
+            "value": 826.45,
+            "unit": "ns/op",
+            "extra": "samples: 604994, rme: ±0.08%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Preact Signals",
+            "value": 96.81,
+            "unit": "ns/op",
+            "extra": "samples: 5165002, rme: ±0.09%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Read 10 Keys > Jotai",
+            "value": 1512.82,
+            "unit": "ns/op",
+            "extra": "samples: 330509, rme: ±0.65%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Directive",
+            "value": 1902652.11,
+            "unit": "ns/op",
+            "extra": "samples: 263, rme: ±1.21%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Zustand",
+            "value": 590235.96,
+            "unit": "ns/op",
+            "extra": "samples: 848, rme: ±0.85%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Redux Toolkit",
+            "value": 11048603.96,
+            "unit": "ns/op",
+            "extra": "samples: 46, rme: ±1.44%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > MobX",
+            "value": 1759371.66,
+            "unit": "ns/op",
+            "extra": "samples: 285, rme: ±0.78%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Jotai",
+            "value": 8573276.56,
+            "unit": "ns/op",
+            "extra": "samples: 59, rme: ±6.60%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > Preact Signals",
+            "value": 215176.89,
+            "unit": "ns/op",
+            "extra": "samples: 2325, rme: ±1.68%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 10K Writes (raw throughput) > XState",
+            "value": 19417182.88,
+            "unit": "ns/op",
+            "extra": "samples: 26, rme: ±1.06%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Directive",
+            "value": 28994.96,
+            "unit": "ns/op",
+            "extra": "samples: 17245, rme: ±0.84%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Zustand",
+            "value": 6491.44,
+            "unit": "ns/op",
+            "extra": "samples: 77025, rme: ±0.62%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Redux Toolkit",
+            "value": 101819.08,
+            "unit": "ns/op",
+            "extra": "samples: 4912, rme: ±0.66%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > MobX",
+            "value": 21474.05,
+            "unit": "ns/op",
+            "extra": "samples: 23284, rme: ±0.45%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Jotai",
+            "value": 106717.97,
+            "unit": "ns/op",
+            "extra": "samples: 4686, rme: ±1.60%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > Preact Signals",
+            "value": 2378.95,
+            "unit": "ns/op",
+            "extra": "samples: 210177, rme: ±0.85%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: Alternating Read/Write (100 each) > XState",
+            "value": 196001.84,
+            "unit": "ns/op",
+            "extra": "samples: 2551, rme: ±0.86%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Directive",
+            "value": 2956.23,
+            "unit": "ns/op",
+            "extra": "samples: 169135, rme: ±0.58%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > MobX",
+            "value": 945.75,
+            "unit": "ns/op",
+            "extra": "samples: 528680, rme: ±0.50%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Preact Signals",
+            "value": 173.63,
+            "unit": "ns/op",
+            "extra": "samples: 2879688, rme: ±0.25%"
+          },
+          {
+            "name": "comparison.bench.ts > Comparison: 3 Derived Values from 1 Source > Jotai",
+            "value": 6363.53,
+            "unit": "ns/op",
+            "extra": "samples: 78573, rme: ±6.46%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations > single fact set",
+            "value": 587.48,
+            "unit": "ns/op",
+            "extra": "samples: 851094, rme: ±0.81%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations > single fact read",
+            "value": 137.2,
+            "unit": "ns/op",
+            "extra": "samples: 3644412, rme: ±0.22%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations – Batch > 100 facts batched",
+            "value": 17683.61,
+            "unit": "ns/op",
+            "extra": "samples: 28275, rme: ±0.38%"
+          },
+          {
+            "name": "core.bench.ts > Fact Mutations – Batch > 100 fact reads via proxy",
+            "value": 13142.46,
+            "unit": "ns/op",
+            "extra": "samples: 38045, rme: ±0.46%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > simple derivation (read after invalidate)",
+            "value": 1574.06,
+            "unit": "ns/op",
+            "extra": "samples: 317651, rme: ±0.23%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > 10 chained derivations (read after invalidate)",
+            "value": 9338.07,
+            "unit": "ns/op",
+            "extra": "samples: 53545, rme: ±2.01%"
+          },
+          {
+            "name": "core.bench.ts > Derivations > 50 chained derivations (read after invalidate)",
+            "value": 36668.93,
+            "unit": "ns/op",
+            "extra": "samples: 13636, rme: ±0.71%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation > invalidate 20 derivations (1 fact change)",
+            "value": 2433.4,
+            "unit": "ns/op",
+            "extra": "samples: 205474, rme: ±1.20%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > chain of 20, unread",
+            "value": 654.59,
+            "unit": "ns/op",
+            "extra": "samples: 763842, rme: ±0.12%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > chain of 500, unread",
+            "value": 697.76,
+            "unit": "ns/op",
+            "extra": "samples: 716581, rme: ±0.22%"
+          },
+          {
+            "name": "core.bench.ts > Derivation Invalidation – graph nothing reads back > 500 nodes / ~15k edges, unread",
+            "value": 652.33,
+            "unit": "ns/op",
+            "extra": "samples: 766484, rme: ±0.11%"
+          },
+          {
+            "name": "core.bench.ts > Constraints > single constraint eval + reconcile",
+            "value": 131219.02,
+            "unit": "ns/op",
+            "extra": "samples: 3811, rme: ±13.23%"
+          },
+          {
+            "name": "core.bench.ts > Constraints > 10 constraints, 1 triggers",
+            "value": 144653.34,
+            "unit": "ns/op",
+            "extra": "samples: 3457, rme: ±8.48%"
+          },
+          {
+            "name": "core.bench.ts > Sync vs Async Resolvers > sync resolver (no Promise)",
+            "value": 120234.48,
+            "unit": "ns/op",
+            "extra": "samples: 4159, rme: ±10.36%"
+          },
+          {
+            "name": "core.bench.ts > Sync vs Async Resolvers > async resolver (returns Promise)",
+            "value": 94344.82,
+            "unit": "ns/op",
+            "extra": "samples: 5300, rme: ±10.12%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > no-op reconcile (nothing changed)",
+            "value": 66501.24,
+            "unit": "ns/op",
+            "extra": "samples: 7519, rme: ±11.99%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > minimal cycle (1 fact → 1 constraint → 1 resolver)",
+            "value": 104681.68,
+            "unit": "ns/op",
+            "extra": "samples: 4777, rme: ±10.38%"
+          },
+          {
+            "name": "core.bench.ts > Reconciliation > medium system (5 facts → 3 constraints → 3 resolvers → 5 derivations)",
+            "value": 170544.37,
+            "unit": "ns/op",
+            "extra": "samples: 2932, rme: ±8.55%"
+          },
+          {
+            "name": "core.bench.ts > Real-World: Traffic Light > full cycle: red → green → yellow → red",
+            "value": 159254.23,
+            "unit": "ns/op",
+            "extra": "samples: 3152, rme: ±7.90%"
+          },
+          {
+            "name": "core.bench.ts > Real-World: Auth Flow > login → token → profile chain",
+            "value": 126295.73,
+            "unit": "ns/op",
+            "extra": "samples: 3984, rme: ±9.04%"
+          },
+          {
+            "name": "frame-loop.bench.ts > Frame loop – crossModuleDeps reader > 60 frames, independent reader",
+            "value": 873099.78,
+            "unit": "ns/op",
+            "extra": "samples: 573, rme: ±8.31%"
+          },
+          {
+            "name": "frame-loop.bench.ts > Frame loop – crossModuleDeps reader > 60 frames, reader declares crossModuleDeps",
+            "value": 743207.49,
+            "unit": "ns/op",
+            "extra": "samples: 674, rme: ±7.67%"
           }
         ]
       }
