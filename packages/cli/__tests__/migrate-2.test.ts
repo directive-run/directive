@@ -243,3 +243,99 @@ describe("directive migrate 2 — command", () => {
     await expect(migrateCommand(["3", dir])).rejects.toThrow("__exit__1");
   });
 });
+
+describe("directive migrate 2 — F9 through a cast container", () => {
+  // `(system.derive as any).register("answer", { compute: 42 })` once got
+  // predicates() but not dynamic(), so the migrated call threw
+  // featureMissing("dynamic"). Every cast must migrate exactly as the
+  // uncast call does: the same output, the cast text aside.
+  const WRAPS: [string, (c: string) => string][] = [
+    ["as any", (c) => `(${c} as any)`],
+    ["as unknown as X", (c) => `(${c} as unknown as Record<string, any>)`],
+    ["satisfies", (c) => `(${c} satisfies object)`],
+    ["parenthesised", (c) => `(${c})`],
+    ["non-null", (c) => `${c}!`],
+    ["angle-bracket", (c) => `(<any>${c})`],
+    ["angle-bracket unknown", (c) => `(<Record<string, any>>(<unknown>${c}))`],
+  ];
+  // The cast wraps the container (`(<any>sys.derive).register`) or the
+  // system itself (`(<any>sys).derive.register`).
+  const TARGETS = ["container", "system"] as const;
+  const CONTAINERS = ["derive", "constraints", "resolvers", "effects"];
+  const METHODS = ["register", "assign", "unregister", "call"];
+
+  function file(call: string, traced: boolean): string {
+    const use = traced
+      ? `${call.replaceAll("$S", "system")};`
+      : `export function poke(sys: any) {\n  ${call.replaceAll("$S", "sys")};\n}`;
+    return `import { createModule, createSystem, t } from "@directive-run/core";
+
+const m = createModule("m", {
+  schema: { facts: { n: t.number() }, derivations: {} },
+  init: (f) => {
+    f.n = 1;
+  },
+});
+
+export const system = createSystem({ module: m });
+${use}
+`;
+  }
+
+  for (const traced of [true, false]) {
+    it(
+      `${traced ? "a traced" : "an untraced"} system: every cast form, container and method`,
+      {
+        timeout: 120_000,
+      },
+      async () => {
+        const cases: Array<{ path: string; cast: string; plain: string }> = [];
+        for (const [label, wrap] of WRAPS)
+          for (const target of TARGETS)
+            for (const container of CONTAINERS)
+              for (const method of METHODS) {
+                const args =
+                  method === "register" || method === "assign"
+                    ? `("k", { compute: () => 1 })`
+                    : `("k")`;
+                cases.push({
+                  path: `/src/${label.replaceAll(" ", "-")}-${target}-${container}-${method}.ts`,
+                  cast:
+                    target === "container"
+                      ? `${wrap(`$S.${container}`)}.${method}${args}`
+                      : `${wrap("$S")}.${container}.${method}${args}`,
+                  plain: `$S.${container}.${method}${args}`,
+                });
+              }
+        // File scope: an untraced use adds its feature to its own file only.
+        const run = async (pick: "cast" | "plain") => {
+          const files = Object.fromEntries(
+            cases.map((c) => [c.path, file(c[pick], traced)]),
+          );
+          const result = await migrate2({ root: "/", files, scope: "file" });
+          const after = Object.fromEntries(
+            result.changed.map((f) => [f.path, f.after]),
+          );
+          return (path: string) => after[path] ?? files[path]!;
+        };
+        const cast = await run("cast");
+        const plain = await run("plain");
+        const sys = traced ? "system" : "sys";
+        for (const c of cases) {
+          const expected = plain(c.path);
+          // The uncast form adds dynamic() (with a TODO when untraced).
+          expect(expected).toContain("dynamic: dynamic()");
+          if (!traced) {
+            expect(expected).toMatch(/TODO\(directive-2\): .*dynamic\(\)/);
+          }
+          expect(cast(c.path), c.path).toBe(
+            expected.replace(
+              c.plain.replaceAll("$S", sys),
+              c.cast.replaceAll("$S", sys),
+            ),
+          );
+        }
+      },
+    );
+  }
+});

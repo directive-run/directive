@@ -9,7 +9,9 @@
  *
  * `self/engine-identity.test.ts` runs it on the v2 projects;
  * `scripts/__tests__/v2-defaults.test.ts` proves it fails on a scratch copy
- * of core-next's dist that pre-fills one slot at load time.
+ * of core-next's dist that pre-fills one slot at load time (inspect), or
+ * wraps unwrapped sources itself (source), and that every feature entry
+ * core-next exports is a slot checked here (`uncoveredFeatures`).
  */
 
 /** The engine is loaded by alias (or from a scratch copy): untyped here. */
@@ -138,11 +140,25 @@ export function defaultFeatureProblems(core: Any): string[] {
     }
     system.destroy();
   }
-  for (const problem of [
-    build(core, "predicates", {
-      constraints: { c: { when: { n: 1 }, require: { type: "R" } } },
-    }),
-    build(core, "batch", {
+  for (const [slot, extra] of BUILD_CASES) {
+    const problem = build(core, slot, extra);
+    if (problem !== undefined) {
+      problems.push(problem);
+    }
+  }
+
+  return problems;
+}
+
+/** The definition-level slots: a module using one unwrapped must throw. */
+export const BUILD_CASES: readonly [slot: string, extra: object][] = [
+  [
+    "predicates",
+    { constraints: { c: { when: { n: 1 }, require: { type: "R" } } } },
+  ],
+  [
+    "batch",
+    {
       resolvers: {
         r: {
           requirement: "R",
@@ -150,13 +166,39 @@ export function defaultFeatureProblems(core: Any): string[] {
           resolveBatch: async () => {},
         },
       },
-    }),
-    build(core, "source", {
-      sources: { s: { subscribe: () => () => {} } },
-    }),
-  ]) {
-    if (problem !== undefined) {
-      problems.push(problem);
+    },
+  ],
+  ["source", { sources: { s: { subscribe: () => () => {} } } }],
+];
+
+/**
+ * Every feature entry core-next exports (`v2FeatureEntries`, by name) must
+ * be a slot here, checked through a member read or a build case, and every
+ * slot must be an entry, so an eleventh feature cannot go unchecked the way
+ * `source` once did. One line per gap; empty when there are none.
+ */
+export function uncoveredFeatures(
+  features: readonly string[],
+  slots: readonly string[] = BUILT_IN_SLOTS,
+  checked: readonly string[] = [
+    ...MEMBER_READS.map(([slot]) => slot),
+    ...BUILD_CASES.map(([slot]) => slot),
+  ],
+): string[] {
+  const problems: string[] = [];
+  for (const feature of features) {
+    if (!slots.includes(feature)) {
+      problems.push(
+        `${feature}: core-next exports ./${feature} but BUILT_IN_SLOTS has no "${feature}"`,
+      );
+    }
+    if (!checked.includes(feature)) {
+      problems.push(`${feature}: no member read or build case checks it`);
+    }
+  }
+  for (const slot of slots) {
+    if (!features.includes(slot)) {
+      problems.push(`${slot}: a slot, but core-next exports no ./${slot}`);
     }
   }
 

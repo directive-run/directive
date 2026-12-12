@@ -115,7 +115,6 @@ describe("derivations: object-form definitions", () => {
 
   it("registers object-form derivations at runtime with their meta", async () => {
     // TODO(directive-2): added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it
-    // TODO(directive-2): added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: counter(),
       predicates: predicates(),
@@ -161,7 +160,6 @@ describe("derivations: object-form definitions", () => {
 
   it("assign on a missing derivation throws", async () => {
     // TODO(directive-2): added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it
-    // TODO(directive-2): added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: counter(),
       meta: meta(),
@@ -283,7 +281,6 @@ describe("derivations: subscriptions", () => {
 describe("derivations: assign", () => {
   it("assigning over a derivation nobody has read yet just works", async () => {
     // TODO(directive-2): added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it
-    // TODO(directive-2): added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: counter(),
       meta: meta(),
@@ -382,7 +379,6 @@ describe("derivations: assign", () => {
       },
     });
     // TODO(directive-2): added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it
-    // TODO(directive-2): added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: mod,
       meta: meta(),
@@ -411,7 +407,6 @@ describe("derivations: assign", () => {
       derive: { sum: (facts) => facts.a + facts.b },
     });
     // TODO(directive-2): added meta() because meta is used in tests/core/mutants-derivations.test.ts and could not be traced to one system; remove if this system never uses it
-    // TODO(directive-2): added dynamic() because derive.register is used in tests/core/mutants-derivations.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: mod,
       meta: meta(),

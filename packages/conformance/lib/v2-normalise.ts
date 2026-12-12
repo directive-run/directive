@@ -433,39 +433,42 @@ function plain(text: string): string {
 
 /**
  * How a test or suite call is registered: its root and every modifier on
- * the way, `skipIf`/`runIf` with their condition. `it`, `it.skip`,
- * `it.skipIf(c)`, `test.concurrent.each(…)`, `describe.only`.
+ * the way with its arguments as written (`skipIf`/`runIf` conditions, the
+ * `.each` table), then any argument besides the title and the body (an
+ * options object, a timeout). `it`, `it.skip`, `it.skipIf(c)`,
+ * `test.concurrent.each([1, 2])`, `describe.only`, `it with { skip: true }`:
+ * a codemod that adds or edits options or an `.each` table changes the test.
  */
 function callShape(call: CallExpression): string {
   const parts: string[] = [];
+  const options = call
+    .getArguments()
+    .slice(1)
+    .filter((a) => !Node.isArrowFunction(a) && !Node.isFunctionExpression(a))
+    .map((a) => plain(a.getText()));
   let current: Node = call.getExpression();
   for (;;) {
     if (Node.isPropertyAccessExpression(current)) {
       parts.unshift(`.${current.getName()}`);
       current = current.getExpression();
     } else if (Node.isCallExpression(current)) {
-      const callee = current.getExpression();
-      const name = Node.isPropertyAccessExpression(callee)
-        ? callee.getName()
-        : "";
       parts.unshift(
-        name === "skipIf" || name === "runIf"
-          ? `(${plain(
-              current
-                .getArguments()
-                .map((a) => a.getText())
-                .join(", "),
-            )})`
-          : "(…)",
+        `(${plain(
+          current
+            .getArguments()
+            .map((a) => a.getText())
+            .join(", "),
+        )})`,
       );
-      current = callee;
+      current = current.getExpression();
     } else if (Node.isTaggedTemplateExpression(current)) {
-      parts.unshift("`…`");
+      parts.unshift(`\`${plain(current.getTemplate().getText())}\``);
       current = current.getTag();
     } else {
       parts.unshift(Node.isIdentifier(current) ? current.getText() : "?");
+      const shape = parts.join("");
 
-      return parts.join("");
+      return options.length > 0 ? `${shape} with ${options.join(", ")}` : shape;
     }
   }
 }

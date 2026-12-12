@@ -13,7 +13,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { defaultFeatureProblems } from "../../lib/v2-defaults.js";
+import { v2FeatureEntries } from "../../lib/core-entries.js";
+import {
+  BUILT_IN_SLOTS,
+  defaultFeatureProblems,
+  uncoveredFeatures,
+} from "../../lib/v2-defaults.js";
 
 const dist = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -56,5 +61,61 @@ describe("the no-default-features check (v2 self test)", () => {
     );
     expect(text).toMatch(/namespaced: system\.inspect \(inspect\) is present/);
     expect(text).not.toMatch(/history|trace|observe|meta|dynamic|batch/);
+  });
+});
+
+describe("the no-default-features check covers every feature entry", () => {
+  const features = v2FeatureEntries().map((e) => e.subpath.slice(2));
+
+  it("every feature entry core-next exports is a slot the check reads or builds", () => {
+    // Not vacuous: the entries are read from core-next's package.json.
+    expect(features).toContain("source");
+    expect(features.length).toBeGreaterThanOrEqual(10);
+    expect(uncoveredFeatures(features)).toEqual([]);
+  });
+
+  it("names an eleventh feature entry with no slot and no check", () => {
+    expect(uncoveredFeatures([...features, "eleventh"])).toEqual([
+      'eleventh: core-next exports ./eleventh but BUILT_IN_SLOTS has no "eleventh"',
+      "eleventh: no member read or build case checks it",
+    ]);
+  });
+
+  it("names a feature with no slot and no build case, as source once was", () => {
+    expect(
+      uncoveredFeatures(
+        features,
+        BUILT_IN_SLOTS.filter((s) => s !== "source"),
+        ["predicates", "batch"],
+      ),
+    ).toContain("source: no member read or build case checks it");
+  });
+
+  it("fails a copy whose createModule wraps unwrapped sources itself", async () => {
+    writeFileSync(
+      join(copy, "wrapped-sources.js"),
+      [
+        'import { createModule as built } from "./index.js";',
+        'import { source } from "./source.js";',
+        'export * from "./index.js";',
+        "export const createModule = (id, def) =>",
+        "  built(id, def.sources",
+        "    ? { ...def, sources: Object.fromEntries(",
+        "        Object.entries(def.sources).map(([k, v]) => [k, source(v)]),",
+        "      ) }",
+        "    : def);",
+        "",
+      ].join("\n"),
+    );
+    const core = await import(
+      pathToFileURL(join(copy, "wrapped-sources.js")).href
+    );
+    const text = defaultFeatureProblems(core).join("\n");
+    expect(text).toMatch(
+      /^source: a system using it unconfigured did not throw featureMissing/m,
+    );
+    expect(text).not.toMatch(
+      /history|trace|inspect|observe|meta|dynamic|batch|predicates/,
+    );
   });
 });
