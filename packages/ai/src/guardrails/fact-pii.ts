@@ -100,6 +100,7 @@
  * ```
  */
 
+import { hasFeature } from "@directive-run/core";
 import type { Plugin, System } from "@directive-run/core";
 
 // ============================================================================
@@ -506,6 +507,10 @@ function salvageForScan(
  * Screening is not decided by where this sits in the plugin list: facts that
  * arrive through `initialFacts` or hydration are swept once at start.
  *
+ * The system must be built with `meta: meta()` (from
+ * `@directive-run/core/meta`), which holds the tags. Without it `onInit`
+ * throws `E_FEATURE_MISSING`, and every write is screened rather than none.
+ *
  * @returns a `Plugin` instance ready to add to `SystemConfig.plugins`.
  */
 export function createFactPIIGuardrail(
@@ -553,6 +558,24 @@ export function createFactPIIGuardrail(
   let unsubscribeMeta: (() => void) | null = null;
 
   /**
+   * The system's meta part, or `undefined` when there is none to ask.
+   *
+   * In 2.0 a system built without `meta()` has a `meta` getter that throws.
+   * Every hook here used to read it unguarded, so each one threw, the engine
+   * logged and swallowed the error, and the write went through unredacted:
+   * the guardrail failed open. Asking `hasFeature` first turns "no meta part"
+   * into the "could not tell" answer, which screens. `onInit` has already
+   * thrown E_FEATURE_MISSING by then; this keeps the screen closed after it.
+   */
+  function tagLookup(): MetaCapableSystem["meta"] | undefined {
+    if (systemRef === null || !hasFeature(systemRef, "meta")) {
+      return undefined;
+    }
+
+    return (systemRef as unknown as MetaCapableSystem).meta;
+  }
+
+  /**
    * Should a write to this key be screened?
    *
    * There is no cache. There used to be: the pii-tagged key set was built once
@@ -578,8 +601,7 @@ export function createFactPIIGuardrail(
       return true;
     }
 
-    const meta = (systemRef as unknown as MetaCapableSystem | null)?.meta;
-    const answer = meta?.carriesTag?.("fact", key, "pii");
+    const answer = tagLookup()?.carriesTag?.("fact", key, "pii");
 
     if (answer === undefined) {
       if (!warnedUnanswerable.has(key)) {
@@ -618,7 +640,7 @@ export function createFactPIIGuardrail(
       return;
     }
 
-    const meta = (systemRef as unknown as MetaCapableSystem | null)?.meta;
+    const meta = tagLookup();
     const covered: string[] = [];
     let unanswerable = 0;
 
@@ -996,6 +1018,24 @@ export function createFactPIIGuardrail(
       // `onStart` is what actually covers those facts; this is only the
       // reference.
       systemRef ??= system;
+
+      // Tags are how this finds pii facts, and 2.0 keeps them in the meta part,
+      // which a system has only when built with `meta: meta()`. Say so here, at
+      // bind, rather than on the first write. The engine logs an `onInit` error
+      // and goes on, so the reference above is kept: without tags every write
+      // is screened (see `tagLookup`), and the guardrail fails closed.
+      if (!hasFeature(system, "meta")) {
+        throw Object.assign(
+          new Error(
+            '[Directive] createFactPIIGuardrail needs a system built with meta(): pass `meta: meta()` from "@directive-run/core/meta" to createSystem.',
+          ),
+          {
+            code: "E_FEATURE_MISSING",
+            feature: "meta",
+            by: "createFactPIIGuardrail",
+          },
+        );
+      }
     },
 
     /**
@@ -1020,7 +1060,7 @@ export function createFactPIIGuardrail(
       // report.
       unsubscribeMeta?.();
       unsubscribeMeta = null;
-      const meta = (systemRef as unknown as MetaCapableSystem | null)?.meta;
+      const meta = tagLookup();
       if (meta?.subscribe) {
         unsubscribeMeta = meta.subscribe(["pii"], () => {
           reportCoverage("tags-changed");
