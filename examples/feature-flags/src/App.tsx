@@ -1,5 +1,6 @@
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin, persistencePlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { useCallback, useEffect, useState } from "react";
 import { FlagPanel } from "./FlagPanel";
 import { Inspector } from "./Inspector";
@@ -10,7 +11,7 @@ import { featureFlagsModule } from "./module";
 // Create the system with persistence
 const system = createSystem({
   module: featureFlagsModule,
-  trace: true,
+  trace: trace(),
   plugins: [
     devtoolsPlugin({ name: "feature-flags" }),
     persistencePlugin({

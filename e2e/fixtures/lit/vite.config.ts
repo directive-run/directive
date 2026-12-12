@@ -1,7 +1,7 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 
-const coreDist = path.resolve(__dirname, "../../../packages/core/dist");
+const coreDist = path.resolve(__dirname, "../../../packages/core-next/dist");
 const litDist = path.resolve(__dirname, "../../../packages/lit/dist");
 
 export default defineConfig({

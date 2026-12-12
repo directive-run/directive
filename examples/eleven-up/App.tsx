@@ -6,6 +6,7 @@
 
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { useDerived, useFact } from "@directive-run/react";
 import { useCallback } from "react";
 import type React from "react";
@@ -247,7 +248,7 @@ function CardComponent({ card, selected, onSelect }: CardProps) {
 // Create the system
 const system = createSystem({
   module: elevenUpGame,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "eleven-up" })],
 });
 system.start();

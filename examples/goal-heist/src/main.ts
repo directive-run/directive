@@ -7,6 +7,7 @@
 
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import { AGENTS, AGENT_ORDER, getApiKey } from "./agents.js";
 import { advanceStep, heistModule } from "./goal-module.js";
@@ -18,7 +19,7 @@ import type { NodeStatus, StrategyId } from "./goal-module.js";
 
 const system = createSystem({
   module: heistModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "goal-heist" })],
 });
 system.start();

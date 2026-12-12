@@ -23,6 +23,10 @@ import {
   predicateToSQL,
   predict,
 } from "@directive-run/core";
+import { inspect as inspectFeature } from "@directive-run/core/inspect";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
+import { predicates } from "@directive-run/core/predicates";
 
 import { mockPredicateRunner } from "./mock-runner.js";
 import { checkoutModule } from "./module.js";
@@ -35,6 +39,10 @@ const ledger = createAuditLedger({ capturePII: false });
 const system = createSystem({
   module: checkoutModule,
   plugins: [ledger.plugin],
+  predicates: predicates(),
+  inspect: inspectFeature(),
+  observe: observe(),
+  meta: meta(),
 });
 system.start();
 

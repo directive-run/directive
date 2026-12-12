@@ -19,6 +19,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin, emitDevToolsEvent } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -158,7 +159,7 @@ const guardrailModule = createModule("guardrails", {
 
 export const system = createSystem({
   module: guardrailModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "ai-guardrails" })],
 });
 

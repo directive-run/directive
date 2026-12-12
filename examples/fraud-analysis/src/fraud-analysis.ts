@@ -16,7 +16,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { InMemoryCheckpointStore } from "./checkpoint.js";
 import { detectPII, redactPII } from "./pii.js";
 
@@ -642,8 +644,8 @@ export const fraudAnalysisModule = createModule("fraud", {
 export const system = createSystem({
   module: fraudAnalysisModule,
   plugins: [devtoolsPlugin({ name: "fraud-analysis", panel: true })],
-  history: { maxSnapshots: 50 },
-  trace: { maxRuns: 100 },
+  history: history({ maxSnapshots: 50 }),
+  trace: trace({ maxRuns: 100 }),
 });
 
 // ============================================================================

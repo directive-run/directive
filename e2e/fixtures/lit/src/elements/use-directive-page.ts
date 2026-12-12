@@ -1,3 +1,4 @@
+import { history } from "@directive-run/core/history";
 import { ModuleController } from "@directive-run/lit";
 import { LitElement, html } from "lit";
 import { customElement } from "lit/decorators.js";
@@ -7,7 +8,7 @@ import { testModule } from "../../../../shared/test-module";
 @customElement("use-directive-page")
 export class UseDirectivePage extends LitElement {
   private _module = new ModuleController(this, testModule, {
-    history: { maxSnapshots: 50 },
+    history: history({ maxSnapshots: 50 }),
   });
 
   render() {
