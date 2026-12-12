@@ -40,7 +40,12 @@ import {
   SyntaxKind,
   ts,
 } from "ts-morph";
-import { staticTests } from "./tests.js";
+import {
+  type StaticTest,
+  isDescribeCall,
+  isTestCall,
+  staticTests,
+} from "./tests.js";
 
 /** How 1.35 spelled what a 2.0 feature factory replaces. */
 type FeatureKind = "option" | "wrap" | "builtin";
@@ -416,14 +421,238 @@ export function assertionCalls(sf: SourceFile): CallExpression[] {
   return out;
 }
 
+/** Source text compared as written: whitespace and TODO(directive-2) comments aside. */
+function plain(text: string): string {
+  return normalise(
+    text.replace(
+      /\/\/\s*TODO\(directive-2\):[^\n]*|\/\*\s*TODO\(directive-2\):[\s\S]*?\*\//g,
+      "",
+    ),
+  );
+}
+
+/**
+ * How a test or suite call is registered: its root and every modifier on
+ * the way, `skipIf`/`runIf` with their condition. `it`, `it.skip`,
+ * `it.skipIf(c)`, `test.concurrent.each(…)`, `describe.only`.
+ */
+function callShape(call: CallExpression): string {
+  const parts: string[] = [];
+  let current: Node = call.getExpression();
+  for (;;) {
+    if (Node.isPropertyAccessExpression(current)) {
+      parts.unshift(`.${current.getName()}`);
+      current = current.getExpression();
+    } else if (Node.isCallExpression(current)) {
+      const callee = current.getExpression();
+      const name = Node.isPropertyAccessExpression(callee)
+        ? callee.getName()
+        : "";
+      parts.unshift(
+        name === "skipIf" || name === "runIf"
+          ? `(${plain(
+              current
+                .getArguments()
+                .map((a) => a.getText())
+                .join(", "),
+            )})`
+          : "(…)",
+      );
+      current = callee;
+    } else if (Node.isTaggedTemplateExpression(current)) {
+      parts.unshift("`…`");
+      current = current.getTag();
+    } else {
+      parts.unshift(Node.isIdentifier(current) ? current.getText() : "?");
+
+      return parts.join("");
+    }
+  }
+}
+
+/** The function arguments of every test and suite call: their bodies. */
+function blockBodies(sf: SourceFile): Set<Node> {
+  const out = new Set<Node>();
+  for (const call of sf.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+    if (isTestCall(call) || isDescribeCall(call)) {
+      for (const arg of call.getArguments()) {
+        if (Node.isArrowFunction(arg) || Node.isFunctionExpression(arg)) {
+          out.add(arg);
+        }
+      }
+    }
+  }
+
+  return out;
+}
+
+const SHORT_CIRCUIT = new Set<SyntaxKind>([
+  SyntaxKind.AmpersandAmpersandToken,
+  SyntaxKind.BarBarToken,
+  SyntaxKind.QuestionQuestionToken,
+  SyntaxKind.AmpersandAmpersandEqualsToken,
+  SyntaxKind.BarBarEqualsToken,
+  SyntaxKind.QuestionQuestionEqualsToken,
+]);
+
+/** A function's place: what calls it, or the name it is bound to. */
+function functionStep(fn: Node): string {
+  const parent = fn.getParent();
+  if (
+    Node.isFunctionDeclaration(fn) ||
+    Node.isMethodDeclaration(fn) ||
+    Node.isGetAccessorDeclaration(fn) ||
+    Node.isSetAccessorDeclaration(fn)
+  ) {
+    return `function ${fn.getName() ?? ""}`;
+  }
+  if (Node.isCallExpression(parent)) {
+    const at = parent.getArguments().indexOf(fn);
+    const callee = parent.getExpression();
+    const name = Node.isPropertyAccessExpression(callee)
+      ? `.${callee.getName()}`
+      : Node.isIdentifier(callee)
+        ? callee.getText()
+        : "(…)";
+
+    return at < 0 ? "function (called)" : `function arg ${at} of ${name}`;
+  }
+  if (Node.isPropertyAssignment(parent) || Node.isVariableDeclaration(parent)) {
+    return `function ${parent.getName()}`;
+  }
+
+  return "function";
+}
+
+/** One control-flow step: how `parent` decides whether `child` runs. */
+function flowStep(
+  parent: Node,
+  child: Node,
+  bodies: Set<Node>,
+): string | undefined {
+  if (Node.isIfStatement(parent)) {
+    const cond = plain(parent.getExpression().getText());
+    if (child === parent.getThenStatement()) {
+      return `if (${cond}) then`;
+    }
+
+    return child === parent.getElseStatement()
+      ? `if (${cond}) else`
+      : "if-condition";
+  }
+  if (Node.isConditionalExpression(parent)) {
+    const cond = plain(parent.getCondition().getText());
+    if (child === parent.getWhenTrue()) {
+      return `(${cond}) ? then`;
+    }
+
+    return child === parent.getWhenFalse() ? `(${cond}) ? else` : "?-condition";
+  }
+  if (
+    Node.isBinaryExpression(parent) &&
+    SHORT_CIRCUIT.has(parent.getOperatorToken().getKind())
+  ) {
+    const op = parent.getOperatorToken().getText();
+
+    return child === parent.getRight()
+      ? `(${plain(parent.getLeft().getText())}) ${op} right`
+      : `${op} left`;
+  }
+  if (
+    Node.isForStatement(parent) ||
+    Node.isForOfStatement(parent) ||
+    Node.isForInStatement(parent) ||
+    Node.isWhileStatement(parent) ||
+    Node.isDoStatement(parent)
+  ) {
+    const body = parent.getStatement();
+    const header = Node.isDoStatement(parent)
+      ? `do … while (${plain(parent.getExpression().getText())})`
+      : plain(
+          parent
+            .getText()
+            .slice(0, body.getStart() - parent.getStart())
+            .trim(),
+        );
+
+    return child === body ? `loop ${header}` : `loop-header ${header}`;
+  }
+  if (Node.isTryStatement(parent)) {
+    if (child === parent.getTryBlock()) {
+      return "try";
+    }
+
+    return child === parent.getFinallyBlock() ? "finally" : "catch";
+  }
+  if (Node.isCaseClause(parent)) {
+    return `case (${plain(parent.getExpression().getText())})`;
+  }
+  if (Node.isDefaultClause(parent)) {
+    return "default";
+  }
+  if (
+    (Node.isArrowFunction(parent) ||
+      Node.isFunctionExpression(parent) ||
+      Node.isFunctionDeclaration(parent) ||
+      Node.isMethodDeclaration(parent) ||
+      Node.isGetAccessorDeclaration(parent) ||
+      Node.isSetAccessorDeclaration(parent) ||
+      Node.isConstructorDeclaration(parent)) &&
+    !bodies.has(parent)
+  ) {
+    return functionStep(parent);
+  }
+
+  return undefined;
+}
+
+/**
+ * Where a node runs, from the file down: each branch, short circuit, loop,
+ * try/catch/finally, switch case and function between the file and the
+ * node, except a test's or suite's own body (its key and shape say that).
+ * Conditions and loop headers are kept as written.
+ */
+function flowOf(node: Node, bodies: Set<Node>): string {
+  const steps: string[] = [];
+  let child = node;
+  for (
+    let parent = node.getParent();
+    parent !== undefined;
+    child = parent, parent = parent.getParent()
+  ) {
+    const step = flowStep(parent, child, bodies);
+    if (step !== undefined) {
+      steps.unshift(step);
+    }
+  }
+
+  return steps.join(" / ");
+}
+
+/**
+ * A test as the check compares it: its name, how it and its suites are
+ * registered (`⟦describe > it.skip⟧`) and where its call runs (`{if (x)
+ * then}`), so a test the codemod skipped, focused or put behind a
+ * condition is a changed test.
+ */
+function testIdentity(test: StaticTest, bodies: Set<Node>): string {
+  const shape = [...test.describes, test.call].map(callShape).join(" > ");
+
+  return `${test.key} ⟦${shape}⟧ {${flowOf(test.call, bodies)}}`;
+}
+
 /**
  * Every assertion of a file, keyed by the test it sits in (`(file)` outside
- * any test), so an assertion moved to another test counts as changed.
+ * any test, with the test's shape and place as in `testNames`) and by its
+ * own place from the file down (`flowOf`), so an assertion moved to another
+ * test, put behind a condition, a loop, a catch or a function, or left in a
+ * test the codemod skipped counts as changed.
  */
 export function assertionsByTest(sf: SourceFile): string[] {
   const bindings = featureBindings(sf);
+  const bodies = blockBodies(sf);
   const tests = new Map<Node, string>(
-    staticTests(sf).map((t) => [t.call, t.key]),
+    staticTests(sf).map((t) => [t.call, testIdentity(t, bodies)]),
   );
   const owner = (call: CallExpression) =>
     call
@@ -432,13 +661,21 @@ export function assertionsByTest(sf: SourceFile): string[] {
       .find((k) => k !== undefined) ?? "(file)";
 
   return assertionCalls(sf)
-    .map((c) => `${owner(c)} :: ${assertionKey(c, bindings)}`)
+    .map(
+      (c) =>
+        `${owner(c)} :: {${flowOf(c, bodies)}} ${assertionKey(c, bindings)}`,
+    )
     .sort();
 }
 
-/** The test names of a file, as vitest reports them. */
+/**
+ * The tests of a file: the name vitest reports, plus how each is registered
+ * (modifiers on it and its suites) and where its call runs.
+ */
 export function testNames(sf: SourceFile): string[] {
+  const bodies = blockBodies(sf);
+
   return staticTests(sf)
-    .map((t) => t.key)
+    .map((t) => testIdentity(t, bodies))
     .sort();
 }

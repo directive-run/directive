@@ -1,5 +1,5 @@
 {
-  "codemodTodo": 808,
+  "codemodTodo": 798,
   "pins": [
     "tests/adapters/l13-gate-worker-pins-oracle.test.ts",
     "tests/adapters/l13-worker-pins-oracle.test.ts",
@@ -850,7 +850,7 @@
       "the status properties > \"%s: a configured trace is an enumerable, configurable accessor\"": "L9",
       "the status properties > single: meta is an enumerable, configurable value": "L9",
       "the status properties > namespaced: meta is an enumerable, configurable value": "L9",
-      "the status properties > \"%s: follow the lifecycle\"": "L9",
+      "the status properties > \"%s: follow the lifecycle\"": "L3",
       "the events view of a single-module system > names the module's events and nothing else": "L1",
       "the events view of a single-module system > knows no symbol and no prototype-chain name": "L1",
       "the events view of a single-module system > cannot be written, deleted, redefined or re-parented": "L1",
@@ -859,7 +859,7 @@
       "a system that is never started > \"%s: is not reported once initialized\"": "L1",
       "a system that is never started > \"%s: is not reported under NODE_ENV=test\"": "L1",
       "a system that is never started > \"%s: is reported where there is no process\"": "L1",
-      "a system that is never started, where process has no env > \"%s: is still reported\"": "L0",
+      "a system that is never started, where process has no env > \"%s: is still reported\"": "L1",
       "zeroConfig > skips an error from each kind of source, without the unhandled-error warning": "L3",
       "zeroConfig > without zeroConfig the same errors skip too, but development says so once per source": "L3",
       "zeroConfig > an errorBoundary given alongside wins over the zeroConfig defaults": "L3"

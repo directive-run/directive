@@ -8,13 +8,27 @@
  *   v2/codemodTodo.json, which is derived from the generated text (the
  *   `// TODO(directive-2):` lines each file gained), never hand-kept.
  *   `scripts/gen-v2-tests.ts` writes them.
- * - `checkV2` is the check-expects half for v2/tests. Its correctness
- *   argument does not trust the codemod: each committed v2/tests/x must have
- *   the same test names as tests/x and every assertion of tests/x, test by
- *   test, read through the harness's own normaliser (lib/v2-normalise.ts).
- *   Its imports are the port's (the engine helper re-pointed from v2/) plus
- *   2.0 feature factories only. Freshness is separate: the committed files
- *   equal a fresh generation, so a hand edit or a stale file fails too.
+ * - `checkV2` is the check-expects half for v2/tests. What it holds each
+ *   committed v2/tests/x to, against tests/x and never against the codemod:
+ *   - the same tests, each under the same name, registered the same way (`it`
+ *     or `test` and every modifier on it and its describes: `.skip`, `.only`,
+ *     `.todo`, `.fails`, `.each`, `.concurrent`, `skipIf`/`runIf` with their
+ *     condition) and in the same place (below);
+ *   - every assertion, test by test, in the same place: the same if/else
+ *     branch, conditional, `&&`/`||`/`??` operand, loop, try/catch/finally,
+ *     switch case and enclosing function (other than a test's or suite's own
+ *     body), conditions and loop headers as written. Each is read through the
+ *     harness's own normaliser (lib/v2-normalise.ts), which touches only the
+ *     subject of `expect(...)`; the matcher and expected value are verbatim;
+ *   - imports: the port's (the engine helper re-pointed from v2/) plus 2.0
+ *     feature factories only.
+ *   What it does not check: code outside assertions (setup, a system's
+ *   options outside an expect subject, helper bodies) and whether an
+ *   assertion is reached at run time (an early `return` or `throw` put before
+ *   it). Those are the codemod's to get right; a change to them shows only in
+ *   the gen:v2 diff of an oracle-change PR, or as a v2 failure. Freshness is
+ *   separate: the committed files equal a fresh generation, so a hand edit or
+ *   a stale file fails too.
  *
  * The codemod's source and the ts-morph it runs on are pinned by
  * harness.lock.json (lib/harness.ts), so a codemod edit needs oracle:update
@@ -172,7 +186,7 @@ export async function generateV2(repoRoot: string): Promise<V2Generation> {
   const files = new Map<string, string>();
   const todo: CodemodTodo = {
     $comment:
-      "Derived by `pnpm --filter @directive-run/conformance gen:v2` from the TODO(directive-2) lines the codemod added to each v2/tests file. Never edit by hand; check-expects fails if it differs from a fresh generation, and the census fails if `total` grows past oracle-baseline.json `codemodTodo`.",
+      "Derived by `pnpm --filter @directive-run/conformance gen:v2` from the TODO(directive-2) lines the codemod added to each v2/tests file. Never edit by hand; check-expects fails if it differs from a fresh generation, and the census fails if `total` differs from oracle-baseline.json `codemodTodo`, a ceiling only oracle:update moves (up only in a PR labelled oracle-change; down whenever the total falls).",
     total: 0,
     files: {},
   };
@@ -342,10 +356,10 @@ export function compareV2(
     assertionsByTest(after),
   );
   for (const m of asserts.missing) {
-    fail(`${out}: assertion missing or changed: ${m.slice(0, 200)}`);
+    fail(`${out}: assertion missing or changed: ${m.slice(0, 300)}`);
   }
   for (const e of asserts.extra) {
-    fail(`${out}: assertion not in ${port}: ${e.slice(0, 200)}`);
+    fail(`${out}: assertion not in ${port}: ${e.slice(0, 300)}`);
   }
 
   const helper = engineHelperFor(port);

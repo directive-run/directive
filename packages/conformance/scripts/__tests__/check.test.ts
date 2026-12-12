@@ -539,4 +539,70 @@ describe("the v2/tests check (codemod output, option A)", () => {
       writeV2(conformance, gen);
     }
   });
+
+  /**
+   * Regenerate v2/tests from a codemod whose output for each file passes
+   * through `mutate` (a JS expression on `out`), and check the result.
+   */
+  async function mutantFailures(mutate: string): Promise<string> {
+    const engine = join(copy, CODEMOD_ENTRY);
+    const before = readFileSync(engine, "utf8");
+    const conformance = join(copy, "packages/conformance");
+    try {
+      writeFileSync(
+        engine,
+        replaceOnce(
+          "const after = this.render(f, before);",
+          `const after = ((out) => ${mutate})(this.render(f, before));`,
+        )(before),
+      );
+      const mutant = await generateV2(copy);
+      writeV2(conformance, mutant);
+      const { failures } = await checkV2(copy, mutant);
+
+      return failures.join("\n");
+    } finally {
+      writeFileSync(engine, before);
+      writeV2(conformance, gen);
+    }
+  }
+
+  it("rejects a codemod mutant that puts each file's first assertion behind if (false)", async () => {
+    const text = await mutantFailures(
+      String.raw`out.replace(/\n([ \t]*)expect\(/, "\n$1if (false) expect(")`,
+    );
+    // Same assertion text, same test: only where it runs changed.
+    expect(text).not.toMatch(/fresh gen:v2/);
+    expect(text).toMatch(
+      /clock\.test\.ts: assertion not in tests\/core\/clock\.test\.ts: .*\{if \(false\) then\} expect\(/,
+    );
+    expect(text).toMatch(/clock\.test\.ts: assertion missing or changed: /);
+  });
+
+  it("rejects a codemod mutant that skips each file's first it()", async () => {
+    const text = await mutantFailures(
+      String.raw`out.replace(/\n([ \t]*)it\(/, "\n$1it.skip(")`,
+    );
+    // Same names and assertions: only the modifier changed.
+    expect(text).not.toMatch(/fresh gen:v2/);
+    expect(text).toMatch(
+      /clock\.test\.ts: test not in tests\/core\/clock\.test\.ts: .*⟦[^⟧]*it\.skip⟧/,
+    );
+    expect(text).toMatch(/clock\.test\.ts: test missing or renamed: /);
+  });
+
+  it("rejects a TODO total below the ceiling: the ceiling only tightens", async () => {
+    const baseline = "packages/conformance/oracle-baseline.json";
+    const text = await v2Tampered({
+      [baseline]: (before) => {
+        const json = JSON.parse(before);
+        json.codemodTodo += 1;
+
+        return `${JSON.stringify(json, null, 2)}\n`;
+      },
+    });
+    expect(text).toMatch(
+      /TODO\(directive-2\) lines in v2\/tests, down from .*run oracle:update/,
+    );
+  });
 });

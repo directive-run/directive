@@ -719,6 +719,14 @@ function reachable(test: StaticTest, sf: SourceFile): Node[] {
   if (fn) {
     nodes.push(fn);
   }
+  // An `it.each(table)` test runs its table: `table` is reached too.
+  const callee = test.call.getExpression();
+  if (
+    Node.isCallExpression(callee) ||
+    Node.isTaggedTemplateExpression(callee)
+  ) {
+    nodes.push(callee);
+  }
 
   const isBlockStatement = (s: Node) => {
     const call = Node.isExpressionStatement(s) ? s.getExpression() : undefined;
@@ -730,36 +738,21 @@ function reachable(test: StaticTest, sf: SourceFile): Node[] {
     );
   };
 
-  // Hooks and declarations of every enclosing describe.
-  for (const describe of test.describes) {
-    const body = describe.getArguments()[1];
-    if (
-      body &&
-      (Node.isArrowFunction(body) || Node.isFunctionExpression(body))
-    ) {
-      const block = body.getBody();
-      if (Node.isBlock(block)) {
-        for (const s of block.getStatements()) {
-          if (!isBlockStatement(s)) {
-            nodes.push(s);
-          }
-        }
-      }
-    }
-  }
-
-  // File-level hooks always run; file-level declarations run when reached.
+  // Declarations run when reached, file-level or describe-level alike: a
+  // describe-level const that only a sibling test uses (a table of systems
+  // with `trace: true`) does not credit this test with what it builds.
+  // Hooks and every other statement always run.
   const declarations = new Map<string, Node>();
-  for (const s of sf.getStatements()) {
-    if (Node.isImportDeclaration(s) || isBlockStatement(s)) {
-      continue;
-    }
+  const declare = (s: Node): boolean => {
     if (Node.isFunctionDeclaration(s) || Node.isClassDeclaration(s)) {
       const name = s.getName();
       if (name) {
         declarations.set(name, s);
       }
-    } else if (Node.isVariableStatement(s)) {
+
+      return true;
+    }
+    if (Node.isVariableStatement(s)) {
       for (const d of s.getDeclarations()) {
         for (const id of d
           .getNameNode()
@@ -770,8 +763,37 @@ function reachable(test: StaticTest, sf: SourceFile): Node[] {
           declarations.set(d.getName(), s);
         }
       }
-    } else {
+
+      return true;
+    }
+
+    return false;
+  };
+
+  // File level first, then each enclosing describe outermost first, so the
+  // innermost declaration of a name is the one a test reaches.
+  for (const s of sf.getStatements()) {
+    if (Node.isImportDeclaration(s) || isBlockStatement(s)) {
+      continue;
+    }
+    if (!declare(s)) {
       nodes.push(s);
+    }
+  }
+  for (const describe of test.describes) {
+    const body = describe.getArguments()[1];
+    if (
+      body &&
+      (Node.isArrowFunction(body) || Node.isFunctionExpression(body))
+    ) {
+      const block = body.getBody();
+      if (Node.isBlock(block)) {
+        for (const s of block.getStatements()) {
+          if (!isBlockStatement(s) && !declare(s)) {
+            nodes.push(s);
+          }
+        }
+      }
     }
   }
 

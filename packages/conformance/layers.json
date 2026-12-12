@@ -9486,8 +9486,18 @@
           "dynamic": true
         },
         "a module with a dangerous key is refused, naming where it is > a name starting with $ is only reserved for facts: events, derivations and effects may use it": {
-          "layer": "L2",
-          "by": ["option constraints", "option resolvers"]
+          "layer": "L0",
+          "by": [
+            "import createModule",
+            "import createSystem",
+            "import t",
+            "member .dispatch",
+            "member .read",
+            "option derivations",
+            "option effects",
+            "option events",
+            "option init"
+          ]
         },
         "a source with a dangerous key is refused, naming where it is > a dangerous key in sources": {
           "layer": "L5",
@@ -10452,8 +10462,8 @@
           "by": ["option constraints", "option resolvers"]
         },
         "a composed system in a production build > still refuses a module with a prototype-walking key": {
-          "layer": "L2",
-          "by": ["option constraints", "option resolvers"]
+          "layer": "L1",
+          "by": ["option modules"]
         },
         "a view in a production build hides the names it must never serve > answers `in` and reads as absent for the prototype-walking names a store holds": {
           "layer": "L1",
@@ -10992,7 +11002,7 @@
       "tests": {
         "createSystem refuses options that cannot build a system > \"%s: an Error of the library's own, not a runtime TypeError\"": {
           "layer": "L3",
-          "by": ["rule L3"],
+          "by": ["option plugins"],
           "dynamic": true
         },
         "createSystem refuses options that cannot build a system > \"a module that is %s is refused the same way\"": {
@@ -11128,8 +11138,8 @@
         },
         "the status properties > \"%s: enumerable, configurable accessors\"": {
           "layer": "L9",
-          "by": ["member .trace", "option trace"],
-          "above": ["member .trace", "option trace"],
+          "by": ["member .trace"],
+          "above": ["member .trace"],
           "dynamic": true
         },
         "the status properties > \"%s: a configured trace is an enumerable, configurable accessor\"": {
@@ -11140,18 +11150,17 @@
         },
         "the status properties > single: meta is an enumerable, configurable value": {
           "layer": "L9",
-          "by": ["member .meta", "option trace"],
-          "above": ["member .meta", "option trace"]
+          "by": ["member .meta"],
+          "above": ["member .meta"]
         },
         "the status properties > namespaced: meta is an enumerable, configurable value": {
           "layer": "L9",
-          "by": ["member .meta", "option trace"],
-          "above": ["member .meta", "option trace"]
+          "by": ["member .meta"],
+          "above": ["member .meta"]
         },
         "the status properties > \"%s: follow the lifecycle\"": {
-          "layer": "L9",
-          "by": ["option trace"],
-          "above": ["option trace"],
+          "layer": "L3",
+          "by": ["member .whenReady"],
           "dynamic": true
         },
         "the events view of a single-module system > names the module's events and nothing else": {
@@ -11192,8 +11201,8 @@
           "dynamic": true
         },
         "a system that is never started, where process has no env > \"%s: is still reported\"": {
-          "layer": "L0",
-          "by": [],
+          "layer": "L1",
+          "by": ["option crossModuleDeps", "option modules"],
           "dynamic": true
         },
         "zeroConfig > skips an error from each kind of source, without the unhandled-error warning": {
@@ -12162,8 +12171,8 @@
           "by": ["member .history", "option history"]
         },
         "history and hydrate() in production > hydrated data carrying a prototype-pollution key is skipped whole, quietly": {
-          "layer": "L8",
-          "by": ["member .history"]
+          "layer": "L6",
+          "by": ["member .hydrate"]
         }
       }
     },
@@ -12276,12 +12285,7 @@
         },
         "trace entries (L9 gate debt) > with no plugin configured, an observer hears no reconcile.end; with one it does": {
           "layer": "L9",
-          "by": [
-            "member .meta",
-            "member .observe",
-            "option meta",
-            "option trace"
-          ]
+          "by": ["member .observe"]
         },
         "observe() event records (L9 gate debt) > a constraint that throws and a resolver that fails": {
           "layer": "L9",
@@ -13785,7 +13789,6 @@
         "facts proxy traps > builds a proxy from a bare store": {
           "layer": "L0",
           "by": [
-            "import createFacts",
             "import createFactsProxy",
             "import createFactsStore",
             "import t"
