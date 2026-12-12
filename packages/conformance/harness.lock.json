@@ -34,7 +34,7 @@
     "contracts/next-unshipped.json": "b139cb122bdf50c2e26e99875d59f340be905cae22a236861e8d319c666dfaa3",
     "contracts/scripts/freeze.ts": "25c1e9b3d8379e30b9624f3daf24d62cffe9ef114973a5c622e409d0379ee310",
     "contracts/stacked-steps.json": "8f45bb3c18ee82a3e64362bae60c569b5bbc7417045a4cb1a934377fc65b9dec",
-    "contracts/types.test.ts": "a024c79da58dbb3f12afe5da59a6038e0370aede5b0ca9355a291380cb5d9e6b",
+    "contracts/types.test.ts": "5112e33115029d9f0a7657ee09b9920f7f6f21290b610f2ad43b3774a1cb3b8c",
     "contracts/types/check.ts": "08784073a4942cc469df2fc6a8c820a16d18b4c9e079e1bc31662083547c053d",
     "contracts/types/frozen.ts": "b52383efb9d7e466239588c1e06810d62bc31d45c1b1e51824f96425ff5087ae",
     "contracts/write-log.ts": "1fb3d46abd9f40a3c6446443881467ff618ce74486ca014b64aea6d7fca874d5",
