@@ -7,7 +7,8 @@
  * module (`vi.importActual`) at the file this project should resolve, and no
  * export may be a mock or a wrapper. A config that points core at a stub, at
  * the wrong build or at the other engine, or a setup file or alias module
- * that mocks or wraps core, fails here.
+ * that mocks or wraps core, fails here. On v2 it also proves the engine
+ * installs no built-in feature a system was not given (lib/v2-defaults.ts).
  */
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -26,6 +27,7 @@ import {
   v2FeatureEntries,
 } from "../lib/core-entries.js";
 import { checkV1Pin } from "../lib/v1-pin.js";
+import { defaultFeatureProblems } from "../lib/v2-defaults.js";
 
 const build = process.env.DIRECTIVE_BUILD as "development" | "production";
 const which = engine();
@@ -234,4 +236,14 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
       expect(core.createSystem).not.toBe(other.createSystem);
     }
   });
+
+  if (which === "v2") {
+    // RFC B5 §1: a feature a test uses is one it configures. Nothing in the
+    // engine fills a slot by default (lib/v2-defaults.ts; its tamper test
+    // pre-fills one in a copy of the dist and sees this fail).
+    it("installs no built-in feature by default: each slot is absent or throws featureMissing", async () => {
+      const core = await import("@directive-run/core");
+      expect(defaultFeatureProblems(core)).toEqual([]);
+    });
+  }
 });

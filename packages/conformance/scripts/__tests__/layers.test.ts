@@ -149,6 +149,32 @@ describe("layer placement", () => {
     expect(out["passed on"]!.layer).toBe("L7");
   });
 
+  it("credits a test only with the describe-level declarations it reaches", () => {
+    // l3-system-oracle's "follow the lifecycle" sat at L9 for a sibling's
+    // `traced` table: describe-level declarations counted as always run.
+    const scope = (use: string) =>
+      place(`
+        declare const describe: any; declare const beforeEach: any;
+        describe("d", () => {
+          const traced = [() => system.trace];
+          const forms = [() => system.facts];
+          beforeEach(() => {});
+          ${use}
+        });
+      `);
+    expect(
+      scope(`check("plain", () => { forms[0](); });`)["d > plain"],
+    ).toMatchObject({ layer: "L0" });
+    expect(
+      scope(`check("traced", () => { traced[0](); });`)["d > traced"],
+    ).toMatchObject({ layer: "L9", by: ["member .trace"] });
+    // An each-table is reached through the test call itself.
+    const [table] = Object.values(
+      scope(`check.each(traced)("table %s", () => {});`),
+    );
+    expect(table).toMatchObject({ layer: "L9", by: ["member .trace"] });
+  });
+
   it("places the L9 members trace and meta read through a helper at L9", () => {
     const out = {
       ...place(`
