@@ -5,10 +5,10 @@
  * a hand-written annotation without it has every slot (Q4).
  *
  * An unconfigured slot's member is typed `Missing<K>`: hovering it names the
- * import, and calling it returns `never` (at runtime its getter throws
- * `featureMissing`). It stays assignable to the configured member's type, so
- * a system built without a slot still passes where `SingleModuleSystem<S>`
- * is annotated.
+ * import, and calling it is a compile error naming the import (at runtime
+ * its getter throws `featureMissing`). It stays assignable to the configured
+ * member's type, so a system built without a slot still passes where
+ * `SingleModuleSystem<S>` is annotated.
  */
 
 import type { Feature } from "../api/feature.js";
@@ -40,25 +40,33 @@ export type DynamicMember =
 /** A feature slot's name. */
 export type FeatureName = keyof FeatureMembers;
 
+/** The import to add for slot `K`, as text. */
+export type ImportText<K extends string> =
+  `pass ${K}() from "@directive-run/core/${K}" to createSystem`;
+
 /** The text an unconfigured slot's member carries: the import to add. */
 export interface NotConfigured<K extends string> {
-  readonly "Directive: feature not configured": `pass ${K}() from "@directive-run/core/${K}" to createSystem`;
+  readonly "Directive: feature not configured": ImportText<K>;
 }
 
-/** An unconfigured slot's member. */
-export type Missing<K extends string> = (() => never) & NotConfigured<K>;
-
 /**
- * An unconfigured slot's method (B6-8, the six dynamic members): its `this`
- * is the text, which no object has, so every call, with arguments or
- * without, is a compile error naming the import ("The 'this' context … is
- * not assignable to … pass dynamic() from …"). Still assignable to the
- * configured method.
+ * An unconfigured slot's member (RFC §2.3). Its `this` is the import text,
+ * which no object and no `void` is, so every call (as a method, destructured,
+ * with arguments or without) is a compile error whose message names the
+ * import: "The 'this' context of type '…' is not assignable to method's
+ * 'this' of type '"pass inspect() from …"'". TypeScript checks `this` before
+ * arity and arguments, and the rest parameter takes any arguments, so the
+ * error is that one. Still assignable to the configured member's type: a
+ * target with no `this` does not check it, and `unknown` takes any argument.
  */
-export type MissingMethod<K extends string> = ((
-  this: NotConfigured<K>,
+export type Missing<K extends string> = ((
+  this: ImportText<K>,
+  ...args: unknown[]
 ) => never) &
   NotConfigured<K>;
+
+/** The six dynamic members' name for {@link Missing} (B6-8). */
+export type MissingMethod<K extends string> = Missing<K>;
 
 /**
  * `T` when slot `K` is in `F`, else `Missing<K>` (with `T` alongside for an
