@@ -72,13 +72,14 @@ OUT=$(mktemp -d)/alpha
    ```
 
 2. **Install smoke.** npm-installs the tarball in an empty directory and loads
-   all seven subpaths by `import` and `require`, under the default,
-   `development` and `production` builds (42 loads). Each must resolve to the
-   right file and export only 1.35's names; `/worker`, `/migration` and
-   `/adapter-utils` must throw `E_FEATURE_MISSING` from every function. Then
-   publint (strict) and are-the-types-wrong (`node16` profile). Exit 0 means
-   all passed. The main entry and `/internals` list the 1.35 names they do
-   not build yet; those are reported, not failed.
+   every subpath (1.35's seven and the ten feature entries) by `import` and
+   `require`, under the default, `development` and `production` builds (102
+   loads). Each must resolve to the right file and export only 1.35's names
+   plus 2.0's additions (`FEATURE` and `hasFeature` on the main entry, one
+   factory per feature entry). Then publint (strict) and are-the-types-wrong
+   (`node16` profile). Exit 0 means all passed. The main entry and
+   `/internals` list the 1.35 names they do not build yet; those are
+   reported, not failed.
 
    ```bash
    pnpm --filter @directive-run/core-next smoke:alpha "$OUT/directive-run-core-2.0.0-alpha.0.tgz"
@@ -131,6 +132,58 @@ OUT=$(mktemp -d)/alpha
    Afterwards: `gh release view "@directive-run/core@2.0.0-alpha.0"` lists
    both assets, and `npm view @directive-run/core dist-tags` is unchanged
    (nothing went to npm).
+
+## beta.0 as a tarball
+
+The beta is two tarballs: core (`@directive-run/core@2.0.0-beta.0`) and the
+CLI that upgrades 1.35 code to it (`@directive-run/cli@2.0.0-beta.0`, which
+has `directive migrate 2`; npm's `@directive-run/cli@1.36.0` does not, so
+the CLI tarball is never versioned 1.36.x). The scripts are the alpha's,
+given `--version`; left out, they pack and check `2.0.0-alpha.0` exactly as
+before. Everything here runs locally and writes only to `$OUT` and a temp
+directory. Build `@directive-run/knowledge` and `@directive-run/scaffold`
+first on a fresh clone (the CLI's build reads them).
+
+```bash
+OUT=$(mktemp -d)/beta
+V=2.0.0-beta.0
+pnpm --filter @directive-run/core-next pack:alpha --version $V --out "$OUT"
+pnpm --filter @directive-run/core-next pack:cli --version $V --out "$OUT"
+pnpm --filter @directive-run/core-next smoke:alpha "$OUT/directive-run-core-$V.tgz" --version $V
+pnpm --filter @directive-run/core-next smoke:cli "$OUT/directive-run-cli-$V.tgz" --version $V
+pnpm --filter @directive-run/core-next consumer:alpha "$OUT/directive-run-core-$V.tgz" --version $V
+```
+
+What each proves (exit 0 on each):
+
+- **pack:alpha** writes `directive-run-core-$V.tgz` with the beta's name,
+  description and README (`scripts/alpha/README.beta.md`).
+- **pack:cli** builds `packages/cli` and writes `directive-run-cli-$V.tgz`:
+  its `dist/` with the version set to `$V`, the `workspace:` dependencies
+  replaced by the versions `pnpm publish` would write (each checked to be on
+  npm), and the other dependency ranges as they are.
+- **smoke:alpha** runs the alpha's install smoke, then, through the public
+  API in ESM and CJS under all three builds: an unconfigured
+  `system.history` throws `E_FEATURE_MISSING`, a configured `history()`
+  snapshots and goes back, an unwrapped module source throws
+  `E_FEATURE_MISSING` and a `source()`-wrapped one publishes. Types: a `.mts`
+  and a `.cts` consumer compile with `tsc` (nodenext, strict) against the
+  installed tarball, and calling `history.goBack()` on a system built without
+  `history()` is a TS2684 naming `@directive-run/core/history`.
+- **smoke:cli** installs the CLI tarball in an empty directory and checks
+  `directive --version`, `directive migrate 2 --help` (exit 0), then on a
+  five-line 1.35 sample: `migrate 2 --check` exits 1, `migrate 2` rewrites
+  it to `history: history(...)`, and `--check` then exits 0.
+- **consumer:alpha** (the gate) is the alpha's lab check, except that the
+  2.0 copy of the lab is first run through the built CLI's `migrate 2`
+  (`--cli` to use another) and a second `migrate 2 --check` must find
+  nothing left, before the beta is installed, built, served and compared
+  with 1.35. With no lab on disk it exits 2 and claims nothing. Do not
+  share the beta until this gate exits 0.
+
+Publishing waits for the owner's go: no GitHub prerelease, no tag and no
+npm publish of either tarball until Jason says so. When he does, step 5 of
+"alpha.0 as a tarball" applies with `$V` and both tarballs.
 
 ## Starting the 2.0 prerelease line
 
