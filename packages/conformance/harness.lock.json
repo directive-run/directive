@@ -156,7 +156,7 @@
     "lib/rewrites.ts": "dfc048b56b9a61de160b3f79e7fec572adf4dab3174d37dc629241c3751ac95d",
     "lib/tests.ts": "b410ea6efb81da0ec66ca4c656309991bb12d1d22d838e1b1fd24fae5e6c8b0e",
     "lib/v1-pin.ts": "e285d2de69ed87dcc4c8a007fd3d817040ba403fc81380b7f3c9326194574fbf",
-    "lib/v2-defaults.ts": "f13a70c02dd20ec5b298dc5cb831f3d6315a967724b4c16b3bb861b756adbe34",
+    "lib/v2-defaults.ts": "645827c41005fd8481d896f0b9e7cbb9ec8a4cf812d06963459ef3cff87c2662",
     "lib/v2-normalise.ts": "09aa662bfe4175b8b172af3b8c446ad364d9c729e8c89f1b153a4b875fd1d73a",
     "lib/v2-tests.ts": "13d1a3ea5635f7ff26a0e989fa8d10cafa2655088eff58a84c3d91f6ae3f5044",
     "oracle-baseline.json": "fcaeb391ccfe89c6e8683e1f879594ca065aa8587629cbaef4d64a1885fc92d9",

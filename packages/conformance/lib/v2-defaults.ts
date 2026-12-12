@@ -26,6 +26,7 @@ export const BUILT_IN_SLOTS = [
   "predicates",
   "distributable",
   "batch",
+  "source",
 ] as const;
 
 /** The system members each slot adds; a read must find nothing or throw. */
@@ -149,6 +150,9 @@ export function defaultFeatureProblems(core: Any): string[] {
           resolveBatch: async () => {},
         },
       },
+    }),
+    build(core, "source", {
+      sources: { s: { subscribe: () => () => {} } },
     }),
   ]) {
     if (problem !== undefined) {

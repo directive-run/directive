@@ -42,8 +42,8 @@ pnpm --filter @directive-run/conformance pin:v1         # after moving the direc
   installed package is byte for byte the npm tarball the lockfile names. On
   v2 it also proves the engine installs no built-in feature by default
   (`lib/v2-defaults.ts`): a system built without them has each slot
-  (history, trace, inspect, observe, meta, dynamic, distributable; predicates
-  and batch on a definition that needs them) absent or throwing
+  (history, trace, inspect, observe, meta, dynamic, distributable; predicates,
+  batch and source on a definition that needs them) absent or throwing
   featureMissing, through the public API; `scripts/__tests__/v2-defaults.test.ts`
   pre-fills `inspect()` in a scratch copy of core-next's dist and sees it fail.
 - `scripts/census.ts` (`lib/census.ts`) runs every project with a JSON
