@@ -339,7 +339,9 @@
     "pack:alpha": "node scripts/alpha/pack.mjs",
     "smoke:alpha": "node scripts/alpha/install-smoke.mjs",
     "consumer:alpha": "node scripts/alpha/consumer-check.mjs",
-    "api-reference:alpha": "node scripts/alpha/api-reference.mjs"
+    "api-reference:alpha": "node scripts/alpha/api-reference.mjs",
+    "pack:cli": "node scripts/alpha/pack-cli.mjs",
+    "smoke:cli": "node scripts/alpha/cli-smoke.mjs"
   },
   "devDependencies": {
     "alien-signals": "3.1.2",

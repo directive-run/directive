@@ -1,16 +1,24 @@
-// Consumer check for the alpha tarball (RELEASING.md, "alpha.0 as a tarball").
+// Consumer check for a 2.0 tarball (RELEASING.md, "alpha.0 as a tarball" and
+// "beta.0 as a tarball").
 //
 // The Aperture lab is the gate: it must build and keep its parity result on
-// the alpha exactly as it does on 1.35. For each tarball (1.35, then the
-// alpha) this copies the lab to a scratch directory (the lab itself is only
-// read), points its `@directive-run/core` dependency at the tarball, runs
-// `npm install`, `npm run build`, serves the build with `vite preview` and
-// runs `npm run parity` against it. The two parity reports are then compared
+// 2.0 exactly as it does on 1.35. For each tarball (1.35, then 2.0) this
+// copies the lab to a scratch directory (the lab itself is only read), points
+// its `@directive-run/core` dependency at the tarball, runs `npm install`,
+// `npm run build`, serves the build with `vite preview` and runs
+// `npm run parity` against it. The lab is written against 1.35's API, so for
+// a version past alpha (a beta) the 2.0 copy is first run through the built
+// CLI's codemod, `directive migrate 2`, before anything is installed, and a
+// second `migrate 2 --check` must then find nothing left to change. The two parity reports are then compared
 // row by row (checkpoint, implementation, field; page errors by message).
 // Any row in one report and not the other fails the check unless it is
 // listed in consumer-approved.json with a reason.
 //
-// Usage: pnpm --filter @directive-run/core-next consumer:alpha <alpha.tgz>
+// With no lab on disk it stops with exit 2 and claims no result.
+//
+// Usage: pnpm --filter @directive-run/core-next consumer:alpha <2.0.tgz>
+//          [--version <v>]               the version the tarball holds (default 2.0.0-alpha.0)
+//          [--cli <cli.js>]              the codemod for a beta (default: packages/cli/dist/cli.js)
 //          [--baseline <core-1.35.tgz>]  default: `npm pack @directive-run/core@1.35.0`
 //          [--lab <dir>]                 default: $APERTURE_LAB or
 //                                        ~/Desktop/directive-size-plan/research/deep-dx/lab
@@ -28,25 +36,46 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { option as optionOf, positionals, releaseOf } from "./release.mjs";
 
 const args = process.argv.slice(2);
-const option = (name) => {
-  const index = args.indexOf(name);
-
-  return index === -1 ? undefined : args[index + 1];
-};
+const option = (name) => optionOf(args, name);
 const cwd = process.env.INIT_CWD ?? process.cwd();
-const positional = args.filter(
-  (arg, i) =>
-    !arg.startsWith("--") && !args[i - 1]?.match(/^--(baseline|lab|port)$/),
-);
+const positional = positionals(args, [
+  "--baseline",
+  "--lab",
+  "--port",
+  "--version",
+  "--cli",
+]);
 if (positional.length !== 1) {
   console.error(
-    "usage: consumer:alpha <alpha.tgz> [--baseline <tgz>] [--lab <dir>] [--all] [--port <n>] [--keep]",
+    "usage: consumer:alpha <2.0.tgz> [--version <v>] [--cli <cli.js>] [--baseline <tgz>] [--lab <dir>] [--all] [--port <n>] [--keep]",
   );
   process.exit(2);
 }
-const alpha = resolve(cwd, positional[0]);
+const release = releaseOf(args, {
+  name: "@directive-run/core",
+  fallback: "2.0.0-alpha.0",
+});
+const next2 = resolve(cwd, positional[0]);
+// A beta runs the lab through the codemod first; an alpha (as before) not.
+const migrate = release.stage !== "alpha";
+const cli = resolve(
+  cwd,
+  option("--cli") ??
+    fileURLToPath(new URL("../../../cli/dist/cli.js", import.meta.url)),
+);
+if (
+  migrate &&
+  !(existsSync(cli) && readFileSync(cli, "utf8").includes("migrate 2"))
+) {
+  console.error(
+    `no CLI with \`migrate 2\` at ${cli} (build packages/cli or pass --cli)`,
+  );
+  process.exit(2);
+}
 const lab = resolve(
   cwd,
   option("--lab") ??
@@ -64,11 +93,15 @@ for (const entry of approved) {
   }
 }
 if (!existsSync(join(lab, "package.json"))) {
-  console.error(`no Aperture lab at ${lab} (pass --lab or set APERTURE_LAB)`);
+  console.error(
+    `no Aperture lab at ${lab} (pass --lab or set APERTURE_LAB); no result claimed`,
+  );
   process.exit(2);
 }
 
-const work = mkdtempSync(join(tmpdir(), "directive-alpha-consumer-"));
+const work = mkdtempSync(
+  join(tmpdir(), `directive-${release.stage}-consumer-`),
+);
 const log = (file, text) => writeFileSync(join(work, file), text);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -114,12 +147,40 @@ const parityRows = (out) => {
   return rows;
 };
 
-const check = async (name, tarball, version) => {
+const check = async (name, tarball, version, codemod) => {
   const dir = join(work, name);
   cpSync(lab, dir, {
     recursive: true,
     filter: (src) => !/[\\/](node_modules|dist|\.git)$/.test(src),
   });
+  let migrated = "";
+  if (codemod) {
+    // The 1.35 source, rewritten for 2.0 before 2.0 is installed.
+    const write = run(
+      `${name}-migrate`,
+      process.execPath,
+      [cli, "migrate", "2"],
+      {
+        cwd: dir,
+      },
+    );
+    const again = run(
+      `${name}-migrate-check`,
+      process.execPath,
+      [cli, "migrate", "2", "--check"],
+      { cwd: dir },
+    );
+    migrated = write.out.match(
+      /\d+ of \d+ files changed; \d+ TODO\S* lines/,
+    )?.[0];
+    if (write.code !== 0 || again.code !== 0 || !migrated) {
+      return {
+        name,
+        failed: `migrate 2 exit ${write.code}, then --check exit ${again.code} (see ${name}-migrate.log)`,
+      };
+    }
+    migrated = `migrate 2: ${migrated}, --check after: exit 0; `;
+  }
   const manifestPath = join(dir, "package.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   manifest.dependencies["@directive-run/core"] = `file:${tarball}`;
@@ -184,7 +245,11 @@ const check = async (name, tarball, version) => {
       return { name, failed: `npm run parity exit ${parity.code}, ${summary}` };
     }
 
-    return { name, summary, rows: parityRows(parity.out) };
+    return {
+      name,
+      summary: `${migrated}${summary}`,
+      rows: parityRows(parity.out),
+    };
   } finally {
     server.kill();
     await sleep(500);
@@ -211,7 +276,7 @@ try {
     baseline = join(work, "directive-run-core-1.35.0.tgz");
   }
   const base = await check("v135", baseline, "1.35.0");
-  const next = await check("alpha", alpha, "2.0.0-alpha.0");
+  const next = await check(release.stage, next2, release.version, migrate);
   const lines = [];
   for (const result of [base, next]) {
     lines.push(
@@ -225,7 +290,7 @@ try {
     const only = (a, b) => a.rows.filter((row) => !b.rows.includes(row));
     for (const [side, rows] of [
       ["only on 1.35", only(base, next)],
-      ["only on the alpha", only(next, base)],
+      [`only on the ${release.stage}`, only(next, base)],
     ]) {
       for (const row of rows) {
         const ok = approvedRows.has(row);
