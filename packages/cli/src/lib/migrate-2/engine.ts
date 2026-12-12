@@ -335,12 +335,14 @@ class Migration {
         origin && CORE_MODULE.test(origin.module)
           ? SYSTEM_FACTORIES.find((s) => s.name === origin.name)
           : undefined;
-      const adapter = Boolean(
-        !spec &&
-          origin &&
-          ADAPTER_MODULE.test(origin.module) &&
-          ADAPTER_FACTORIES.includes(origin.name),
-      );
+      const fromAdapter =
+        !spec && origin ? ADAPTER_MODULE.exec(origin.module)?.[1] : undefined;
+      const adapterSpec = fromAdapter
+        ? ADAPTER_FACTORIES.find(
+            (a) => a.adapter === fromAdapter && a.callee === origin!.name,
+          )
+        : undefined;
+      const adapter = Boolean(adapterSpec);
       if (!spec && !adapter) {
         const simple = this.simpleName(callee);
         const named = SYSTEM_FACTORIES.find((s) => s.name === simple);
@@ -382,9 +384,24 @@ class Migration {
           );
         }
       } else {
-        for (const a of args) {
-          const o = this.resolveObject(a);
-          if (o && !objects.includes(o)) objects.push(o);
+        // F14: only the arguments the adapter forwards to createSystem.
+        for (const i of adapterSpec?.args ?? []) {
+          // A spread at or before `i` hides which argument is the options.
+          const spread = args
+            .slice(0, i + 1)
+            .find((x) => tm.Node.isSpreadElement(x));
+          const a = spread ?? args[i];
+          if (!a || this.isOff(a)) continue;
+          const o = spread ? undefined : this.resolveObject(a);
+          if (o) {
+            if (!objects.includes(o)) objects.push(o);
+          } else if (!adapterSpec?.orModule?.includes(i)) {
+            this.todo(
+              call,
+              "F14",
+              `${origin!.name} options \`${this.short(a)}\` are not an object literal the codemod can read; if they set history, trace or zeroConfig, 2.0 takes history() / trace() from "${featureModule("history")}" / "${featureModule("trace")}"`,
+            );
+          }
         }
         options = objects.find(
           (o) => this.findProp(o, "module") || this.findProp(o, "modules"),
