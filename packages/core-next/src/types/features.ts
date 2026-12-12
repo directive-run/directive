@@ -11,7 +11,8 @@
  * `SingleModuleSystem<S>` is annotated.
  */
 
-import type { Feature } from "../api/feature.js";
+import type { FEATURE, Feature } from "../api/feature.js";
+import type { NamespacedSystem, SingleModuleSystem } from "./composition.js";
 
 /** Each feature slot that adds system members, and those members. */
 export interface FeatureMembers {
@@ -57,12 +58,17 @@ export interface NotConfigured<K extends string> {
  * 'this' of type '"pass inspect() from …"'". TypeScript checks `this` before
  * arity and arguments, and the rest parameter takes any arguments, so the
  * error is that one. Still assignable to the configured member's type: a
- * target with no `this` does not check it, and `unknown` takes any argument.
+ * target with no `this` does not check it, `unknown` takes any argument, and
+ * `R` becomes the target's return type. `R` (never by default) and not a
+ * plain `never`: TypeScript reads a call statement to a function declared to
+ * return `never` from the system's declared type and treats the code after it
+ * as unreachable, which would undo `hasFeature`'s narrowing at the first
+ * `system.history.goBack();` after the probe.
  */
-export type Missing<K extends string> = ((
+export type Missing<K extends string> = (<R = never>(
   this: ImportText<K>,
   ...args: unknown[]
-) => never) &
+) => R) &
   NotConfigured<K>;
 
 /** The six dynamic members' name for {@link Missing} (B6-8). */
@@ -136,3 +142,44 @@ export interface FeatureOptions {
    */
   dynamic?: Feature<"dynamic">;
 }
+
+/** True when `T` (a system member) is slot `K`'s unconfigured `Missing<K>`. */
+type IsMissing<T, K extends string> = T extends NotConfigured<K>
+  ? true
+  : T extends (...args: never[]) => unknown
+    ? false
+    : true extends {
+          [P in keyof T]: T[P] extends NotConfigured<K> ? true : false;
+        }[keyof T]
+      ? true
+      : false;
+
+/**
+ * What `hasFeature(system, feature)` proves about `system` (type only): each
+ * member slot `K` adds, with its configured type, when `Sys` types one of
+ * them `Missing<K>`. Nothing more for a system whose slot is already
+ * configured, a slot that adds no system member (`batch`, `predicates`,
+ * `source`, `dynamic`), a slot name only known as a `string`, or a value
+ * that is no system with these members.
+ *
+ * Always with an optional `[FEATURE]` key, which no system has, so the
+ * narrowed type is never the system's own type. Without it TypeScript would
+ * narrow the unconfigured system back to itself (its `Missing` members are
+ * assignable to the configured types), and the false branch of a probe that
+ * adds nothing would be `never`: wrong for a system built without the slot
+ * but annotated `SingleModuleSystem<S>` (every slot), which still passes.
+ */
+export type WithFeature<Sys, K extends string> = {
+  readonly [FEATURE]?: K;
+} & (K extends keyof FeatureMembers
+  ? true extends {
+      [M in FeatureMembers[K] & keyof Sys]: IsMissing<Sys[M], K>;
+    }[FeatureMembers[K] & keyof Sys]
+    ? Configured<Sys, FeatureMembers[K]>
+    : unknown
+  : unknown);
+
+/** Members `M` as a system of `Sys`'s kind with every slot configured has them. */
+type Configured<Sys, M> = Sys extends { readonly _mode: "namespaced" }
+  ? Pick<NamespacedSystem<any>, M & keyof NamespacedSystem<any>>
+  : Pick<SingleModuleSystem<any>, M & keyof SingleModuleSystem<any>>;

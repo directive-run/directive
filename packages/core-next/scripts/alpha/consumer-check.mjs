@@ -9,7 +9,13 @@
 // `npm run parity` against it. The lab is written against 1.35's API, so for
 // a version past alpha (a beta) the 2.0 copy is first run through the built
 // CLI's codemod, `directive migrate 2`, before anything is installed, and a
-// second `migrate 2 --check` must then find nothing left to change. The two parity reports are then compared
+// second `migrate 2 --check` must then find nothing left to change. Then the
+// by-hand step a user does after the codemod: consumer-settle.patch does what
+// each `// TODO(directive-2):` line asks, the way MIGRATION.md says (probe
+// with `hasFeature` before reading `system.history`, keep the `inspect()`
+// the devtools use). It must apply as committed, and no TODO may be left
+// after it, so a codemod change that adds, moves or rewords a TODO fails here
+// until the patch is updated (RELEASING.md, "The settle patch"). The two parity reports are then compared
 // row by row (checkpoint, implementation, field; page errors by message).
 // Any row in one report and not the other fails the check unless it is
 // listed in consumer-approved.json with a reason.
@@ -31,11 +37,12 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { option as optionOf, positionals, releaseOf } from "./release.mjs";
 
@@ -125,6 +132,28 @@ const run = (name, cmd, cmdArgs, options) => {
   }
 };
 
+// Each `TODO(directive-2)` line under `dir` (not node_modules, dist or .git),
+// as `file:line`.
+const todosIn = (dir) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        !/(^|[\\/])(node_modules|dist|\.git)([\\/]|$)/.test(
+          relative(dir, join(entry.parentPath, entry.name)),
+        ),
+    )
+    .flatMap((entry) => {
+      const file = join(entry.parentPath, entry.name);
+      return readFileSync(file, "utf8")
+        .split("\n")
+        .flatMap((line, i) =>
+          line.includes("TODO(directive-2)")
+            ? [`${relative(dir, file)}:${i + 1}`]
+            : [],
+        );
+    });
+
 // Parity's report as rows: one per differing field per checkpoint, one per
 // page error. Values are left out: homeOpacity is mid-animation and moves
 // within parity's own tolerance between runs.
@@ -179,7 +208,32 @@ const check = async (name, tarball, version, codemod) => {
         failed: `migrate 2 exit ${write.code}, then --check exit ${again.code} (see ${name}-migrate.log)`,
       };
     }
-    migrated = `migrate 2: ${migrated}, --check after: exit 0; `;
+    // The by-hand step: the committed settle patch, then no TODO left.
+    const todos = todosIn(dir).length;
+    const settle = run(
+      `${name}-settle`,
+      "git",
+      [
+        "apply",
+        "--verbose",
+        fileURLToPath(new URL("consumer-settle.patch", import.meta.url)),
+      ],
+      { cwd: dir },
+    );
+    if (settle.code !== 0) {
+      return {
+        name,
+        failed: `consumer-settle.patch does not apply to migrate 2's output, git apply exit ${settle.code} (see ${name}-settle.log)`,
+      };
+    }
+    const left = todosIn(dir);
+    if (left.length > 0) {
+      return {
+        name,
+        failed: `consumer-settle.patch leaves ${left.length} TODO(directive-2) line(s): ${left.join(", ")}`,
+      };
+    }
+    migrated = `migrate 2: ${migrated}, --check after: exit 0, settle patch: ${todos} TODOs settled, 0 left; `;
   }
   const manifestPath = join(dir, "package.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));

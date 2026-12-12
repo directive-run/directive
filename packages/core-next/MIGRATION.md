@@ -33,6 +33,7 @@ In 1.35 every app carries every part of the engine, used or not. In 2.0, ten opt
 | A feature member you read but do not call, such as `system.history.currentIndex`, `system.trace.length` or `const fn = system.inspect` | **No.** The read compiles, so that a system without the feature still fits a `SingleModuleSystem<S>` annotation | Yes, on the read |
 | `history:` or `trace:` given `true` or a boolean variable | Yes, but as a generic overload error (TS2769) | Yes, at `createSystem` (plain `Error`, no code) |
 | A null check such as `system.history === null` | **No.** The comparison still compiles | Yes, on the read |
+| Nothing: you probe with `if (hasFeature(system, history))` | No error to catch: `hasFeature` narrows `system`'s type, so in the true branch each member the slot adds (`history` and `onHistoryChange`, `trace`, `inspect`, `observe`, `meta`, both distributable members) has its configured type. The false branch keeps the error | Never throws. True only when the system was built with the slot |
 | An enabled `batch: { enabled: true, ... }` literal | Yes, as TS2769 | Yes, at `createSystem`, naming the resolver |
 | An unwrapped `sources:` entry | Yes, as TS2769 | Yes, at `createSystem`, naming the module and key |
 | `predicates()` for a data form | **No** | Yes, at registration, naming the definition |
@@ -64,9 +65,9 @@ Every row the owner approved on 2026-12-05, plus the F20 widening approved the s
 | Row | What changes | What the codemod does | What you do by hand |
 |---|---|---|---|
 | F1 | `history: true` or `history: { ... }` becomes `history: history({ ... })` | Auto for `true` and object literals. TODO for anything else, such as `history: isDev` | Write the condition yourself: `history: isDev ? history() : undefined` |
-| F2 | Reading `system.history` or `system.onHistoryChange` without `history()` throws `featureMissing`. In 1.35 it was `null` or a no-op | TODO at each read it cannot prove is configured | Replace `=== null` checks with `hasFeature(system, history)` |
+| F2 | Reading `system.history` or `system.onHistoryChange` without `history()` throws `featureMissing`. In 1.35 it was `null` or a no-op | TODO at each read it cannot prove is configured | Replace `=== null` checks with `hasFeature(system, history)`. It narrows the type, so `system.history` and `system.onHistoryChange` compile after it (see "history" below) |
 | F3 | `zeroConfig: true` no longer turns history on in development | TODO on each `zeroConfig: true` with no `history:` key | Add `history: history()` where you relied on it |
-| F4 | `trace: true` or `trace: { maxRuns }` becomes `trace: trace({ maxRuns })`. Without it, `system.trace` throws, and it is missing from `Object.keys(system)` and from a spread copy (1.35 listed it as `null`) | Auto for literals. TODO otherwise, and on reads that used to see `null` | As F1 and F2 |
+| F4 | `trace: true` or `trace: { maxRuns }` becomes `trace: trace({ maxRuns })`. Without it, `system.trace` throws, and it is missing from `Object.keys(system)` and from a spread copy (1.35 listed it as `null`) | Auto for literals. TODO otherwise, and on reads that used to see `null` | As F1 and F2. `hasFeature(system, trace)` narrows the type, so `system.trace` compiles after it |
 | F5 | `system.inspect()` needs `inspect()` | Adds it where it can trace the use. Otherwise adds it to every system, with a TODO | Delete an over-added import if that system never calls the member |
 | F6 | `system.observe()` needs `observe()` | As F5 | As F5 |
 | F7 | `system.meta` needs `meta()`. Without it, definitions' `meta` and fact schema types are not frozen at start, so the missing-type check is skipped. Tags (`t.x().meta({ tags })` or a definition's `meta: { tags }`) are checked only when the system configures `meta()`, and tags drive redaction | As F5 for `system.meta`. A module that declares tags gets `meta: meta()` on every `createSystem` it reaches, even if nothing reads `system.meta`. TODO at the module when it cannot trace one | As F5. Where a TODO sits on a module, add `meta: meta()` to every `createSystem` built from it |
@@ -100,7 +101,16 @@ system.history.goBack();
 - Options keep their 1.35 names, `maxSnapshots` and `snapshotModules`. `history(null)` is `history()`. `history: false`, `null` and `undefined` leave it off.
 - A bare `history: true` now throws at `createSystem`. Development says ``createSystem's `history:` takes history() from "@directive-run/core/history"``. Production says `E_FEATURE_INVALID history`.
 
-Code that tested for `null` probes with `hasFeature` instead. It never throws, and it takes the factory, a feature value or the slot name as a string.
+Code that tested for `null` probes with `hasFeature` instead. It never throws, and it takes the factory, a feature value or the slot name as a string. It narrows the type: after the probe, each member the slot adds has its configured type, on a single-module or a namespaced system, so the reads below compile even when `createSystem` got `history: isDev ? history() : undefined`. Import the feature under another name when a local is called `history`:
+
+```ts
+import { history as historyFeature } from "@directive-run/core/history";
+if (!hasFeature(system, historyFeature)) return () => {}; // 1.35: if (!system.history) return () => {};
+const history = system.history; // HistoryAPI: the probe narrowed `system`
+const unsubscribe = system.onHistoryChange(refresh);
+```
+
+With a system typed `SingleModuleSystem<S>` (every slot, as an annotation without the second parameter), the probe changes nothing at compile time and still guards at runtime:
 
 ```ts
 import { hasFeature, type SingleModuleSystem } from "@directive-run/core";

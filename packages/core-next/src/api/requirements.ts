@@ -15,11 +15,8 @@ export interface Requirement {
 }
 
 /** A requirement as the pass tracks it: its id and the constraint that asked. */
-export interface RequirementWithId {
-  requirement: Requirement;
-  id: string;
-  fromConstraint: string;
-}
+export type { RequirementWithId } from "../types/requirements.js";
+import type { RequirementWithId } from "../types/requirements.js";
 
 export type RequirementKeyFn = (req: Requirement) => string;
 
