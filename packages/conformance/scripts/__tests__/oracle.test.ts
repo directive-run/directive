@@ -124,8 +124,9 @@ function cleanReports(): Record<string, JsonReport> {
         {
           length:
             coreEntries().length +
+            // On v2, one per feature entry and the no-default-features check.
             (engine.startsWith("conformance:v2")
-              ? v2FeatureEntries().length
+              ? v2FeatureEntries().length + 1
               : 0) +
             (engine.startsWith("conformance:v1") ? 6 : 5),
         },

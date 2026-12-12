@@ -7,8 +7,9 @@
  * `sources:` entry becomes `source(def)` (B6-6, row F11); `enabled: false`,
  * a missing key and a value already wrapped are left as given. A module that
  * needs neither is returned as given (same object); one that does is a copy,
- * never the caller's. The same rule as the conformance shim
- * (packages/conformance/lib/v2-features.ts `translateModule`).
+ * never the caller's. The same rule as the 2.0 codemod's F11/F12 wrappers
+ * (packages/cli/src/lib/migrate-2), which now writes the conformance suite's
+ * v2 tests; the conformance shim this was first copied from is gone.
  *
  * `index.ts` uses it for test files. On the owner's decision (2026-12-06,
  * "Bridge now, wrap at split (Recommended)") the library files of

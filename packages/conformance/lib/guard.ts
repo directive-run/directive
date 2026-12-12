@@ -121,7 +121,8 @@ export interface Baseline {
   layers: Record<string, Record<string, string>>;
   /**
    * The most TODO(directive-2) lines v2/tests may carry (v2/codemodTodo.json
-   * `total` when the baseline was written). The census fails a higher total.
+   * `total` when the baseline was written). The census fails a higher total,
+   * and a lower one until oracle:update lowers this (tighten-only).
    */
   codemodTodo: number;
 }

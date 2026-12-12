@@ -39,7 +39,13 @@ pnpm --filter @directive-run/conformance pin:v1         # after moving the direc
   the unmocked module at the expected file (no setup-file mock or wrapper,
   no module in between),
   the built entry and declarations are where they should be, and on v1 the
-  installed package is byte for byte the npm tarball the lockfile names.
+  installed package is byte for byte the npm tarball the lockfile names. On
+  v2 it also proves the engine installs no built-in feature by default
+  (`lib/v2-defaults.ts`): a system built without them has each slot
+  (history, trace, inspect, observe, meta, dynamic, distributable; predicates,
+  batch and source on a definition that needs them) absent or throwing
+  featureMissing, through the public API; `scripts/__tests__/v2-defaults.test.ts`
+  pre-fills `inspect()` in a scratch copy of core-next's dist and sees it fail.
 - `scripts/census.ts` (`lib/census.ts`) runs every project with a JSON
   reporter and proves the run was complete: the vitest config is exactly the
   expected one (projects, includes, setup file, aliases, nothing extra);
@@ -723,11 +729,22 @@ adds the rest (engine identity). The census reads `v2/tests/x` as the port
 counts only `v2/tests` results, so a missing v2 file or a renamed test fails
 its listed tests instead of dropping them.
 
-The guarantee does not trust the codemod:
+What check-expects holds `v2/tests` to, against the ports and never against
+the codemod (and what it does not):
 
-- **Every port's tests and assertions, verbatim.** check-expects compares
-  each committed `v2/tests/x` with `tests/x`: the same test names, and every
-  assertion, test by test. The codemod may add imports, option values and
+- **Every port's tests and assertions, verbatim, in place.** check-expects
+  compares each committed `v2/tests/x` with `tests/x`: the same tests under
+  the same names, each registered the same way (`it`/`test` and every
+  modifier on it and its describes, `.skip`, `.only`, `.todo`, `.fails`,
+  `.each`, `.concurrent`, `skipIf`/`runIf` with their condition), and every
+  assertion, test by test, in the same place: the same if/else branch,
+  conditional, `&&`/`||`/`??` operand, loop, try/catch/finally, switch case
+  and enclosing function, conditions and loop headers as written. So an
+  assertion the codemod put behind `if (false)` or a test it skipped fails.
+  Not checked: code outside assertions (setup, options outside an `expect`
+  subject, helper bodies) and whether an assertion is reached at run time
+  (an early `return` before it); those show only in the gen:v2 diff of an
+  `oracle-change` PR, or as a v2 failure. The codemod may add imports, option values and
   TODO comments outside assertions. Inside the subject of `expect(...)`
   only, the harness's own normaliser (`lib/v2-normalise.ts`, written from
   the 2.0 feature list, not from the codemod) reads a 2.0 feature value back
@@ -750,15 +767,20 @@ The guarantee does not trust the codemod:
   rules 2 and 3). The pnpm-lock entries of ts-morph count as harness too.
 - **The TODO list never grows.** The census fails when
   `v2/codemodTodo.json`'s `total` exceeds `codemodTodo` in
-  `oracle-baseline.json`, which only `oracle:update` moves.
+  `oracle-baseline.json`, which only `oracle:update` moves. The ceiling is
+  tighten-only, like the size budgets: a total below it fails too, until
+  `oracle:update` lowers it, so a TODO the codemod stopped writing cannot
+  come back unnoticed.
 
 `scripts/__tests__/check.test.ts` tampers with a copy in each of those ways
 (an edited matcher, a changed expected value and a flipped matcher where the
 subject is normalised, a feature option dropped inside an assertion, a
 deleted `it()`, a hand edit, a hand-added `dynamic: dynamic()`, a foreign
-import, a missing and a stray file, a stale file, a raised TODO count, and a
-codemod mutant that flips matchers even when its output is regenerated) and
-proves each fails; `oracle.test.ts` does the same for the lock and the guard.
+import, a missing and a stray file, a stale file, a raised TODO count, a
+ceiling left above a lower total, and codemod mutants, each regenerated,
+that flip matchers, put each file's first assertion behind `if (false)` and
+skip each file's first `it()`) and proves each fails; `oracle.test.ts` does
+the same for the lock and the guard.
 
 ## The v2 ratchet (`v2-passing.json`)
 
@@ -864,6 +886,7 @@ the oracle now accepts that it did not before.
 | `check-expects`: a `v2/tests` file differs from a fresh gen:v2 | The ports or the codemod changed and `v2/tests` was not regenerated, or a file was edited by hand | `pnpm --filter @directive-run/conformance gen:v2`, review the diff, commit |
 | `check-expects`: a `v2/tests` assertion missing or changed | The codemod changed what a test asserts | Fix the codemod (its own PR, labelled `oracle-change`), then gen:v2 |
 | census: `codemodTodo.json` up from the ceiling | The codemod or a port change left more TODO(directive-2) lines | Teach the codemod the case; raising the ceiling is `oracle:update` in a labelled PR |
+| census: `codemodTodo.json` down from the ceiling | The codemod or a port change removed TODO(directive-2) lines | `oracle:update` so the ceiling follows (a labelled PR, as for any harness change) |
 | `check-expects`: a pinned test above its rule | A correctness test started using a higher-layer feature | Add an `instruments` entry if it only observes, or an `allowAbove` reason if the feature is part of the rule |
 | `layer-gate`: no entry for a test | A test name the generator could not see | Re-run the port; if it persists, the title is computed — check `lib/tests.ts` |
 | local fails, v1 passes | A 1.x regression in the workspace | Fix core |

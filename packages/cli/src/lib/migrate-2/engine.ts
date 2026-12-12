@@ -760,6 +760,16 @@ class Migration {
           continue;
         }
         const arg = call.getArguments()[0];
+        // An object literal, or a const initialised with one, is a stub the
+        // helper is pointed at, never a system: no system needs the feature
+        // for it. A spread could carry a system's parts, so it does not count.
+        const stub = arg ? this.resolveObject(arg) : undefined;
+        if (
+          stub &&
+          !stub.getProperties().some((p) => tm.Node.isSpreadAssignment(p))
+        ) {
+          continue;
+        }
         const cls = arg ? this.classify(arg as Expression) : "untraced";
         if (cls === "none" || cls === "untraced") {
           this.addGlobal(feature, {

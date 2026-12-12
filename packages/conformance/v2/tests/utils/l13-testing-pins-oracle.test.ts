@@ -61,12 +61,10 @@ function counter() {
 const wait = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function single(extra: Record<string, unknown> = {}): any {
-  // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
   return createTestSystem({
     module: counter(),
     mocks: { resolvers: { LOAD: {} } },
     ...extra,
-    dynamic: dynamic(),
   } as never);
 }
 
@@ -118,11 +116,9 @@ describe("L13 probe pins: /testing (development)", () => {
   });
 
   it("U1: a namespaced test system's flags read the same before start() (row (bz))", () => {
-    // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const ts = createTestSystem({
       modules: { counter: counter() },
       mocks: { resolvers: { LOAD: {} } },
-      dynamic: dynamic(),
     } as never) as any;
 
     expect([ts.isRunning, ts.isInitialized, ts.isSettled]).toEqual([
@@ -198,11 +194,9 @@ describe("L13 probe pins: /testing (development)", () => {
         },
       },
     } as never);
-    // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: mod,
       inspect: inspect(),
-      dynamic: dynamic(),
     } as never) as any;
     system.start();
     let advanced = 0;
@@ -226,11 +220,9 @@ describe("L13 probe pins: /testing (development)", () => {
   });
 
   it("U4: settleWithFakeTimers returns at once when nothing is in flight, advancing nothing", async () => {
-    // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const system = createSystem({
       module: counter(),
       inspect: inspect(),
-      dynamic: dynamic(),
     } as never) as any;
     system.start();
     let advanced = 0;
@@ -244,11 +236,9 @@ describe("L13 probe pins: /testing (development)", () => {
 
   it("U5: mockResolver's calls and pending are plain properties holding the live arrays", async () => {
     const mock: any = mockResolver("LOAD");
-    // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const ts = createTestSystem({
       module: counter(),
       mocks: { resolvers: { LOAD: { resolve: mock.handler } } },
-      dynamic: dynamic(),
     } as never) as any;
     ts.start();
     ts.facts.go = true;
@@ -326,10 +316,8 @@ describe("L13 probe pins: /testing (development)", () => {
           facts.c = 0;
         },
       } as never);
-    // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const ts = createTestSystem({
       modules: { m: mod("m"), o: mod("o") },
-      dynamic: dynamic(),
     } as never) as any;
     ts.start();
     ts.facts.m.c = 4;
@@ -352,7 +340,6 @@ describe("L13 probe pins: /testing (development)", () => {
   });
 
   it("U8: a module registered after creation is not a known namespace, so its key keeps the whole name and no namespace", () => {
-    // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
     const ts = createTestSystem({
       modules: {
         m: createModule("m", {
@@ -367,7 +354,6 @@ describe("L13 probe pins: /testing (development)", () => {
           },
         } as never),
       },
-      dynamic: dynamic(),
     } as never) as any;
     ts.start();
     ts.registerModule(
@@ -428,9 +414,7 @@ describe("L13 probe pins: /testing (development)", () => {
       };
     }
     for (const kind of kinds) {
-      // TODO(directive-2): assertDynamic() needs dynamic() on the system it runs on; add `dynamic: dynamic()` from "@directive-run/core/dynamic" to that createSystem
       assertDynamic(stub, kind, "x");
-      // TODO(directive-2): assertNotDynamic() needs dynamic() on the system it runs on; add `dynamic: dynamic()` from "@directive-run/core/dynamic" to that createSystem
       expect(message(() => assertNotDynamic(stub, kind, "x"))).toBe(
         `[Directive] Expected ${kind} "x" to NOT be dynamic, but it is.`,
       );
@@ -448,11 +432,7 @@ describe("L13 probe pins: /testing (development)", () => {
 describe("L13 probe pins: the spread keeps what the system defines", () => {
   it("a test system has the system's own enumerable keys, plus its own members", () => {
     const ts = single();
-    // TODO(directive-2): added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it
-    const system = createSystem({
-      module: counter(),
-      dynamic: dynamic(),
-    } as never) as any;
+    const system = createSystem({ module: counter() } as never) as any;
     // createTestSystem installs inspect() and observe() itself (RFC B5 rows
     // F5, F6, F21); 1.35 has both on every system, where the set below
     // already holds them.

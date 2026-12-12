@@ -19,8 +19,8 @@
  *   of which must be skipped; nothing is todo; every statically named test
  *   ran under its name, and each file ran the same tests on v1, local and v2;
  * - aheadOfV1.json: one entry per test, each with a reason, no wildcards;
- * - v2/codemodTodo.json: its total never grows past oracle-baseline.json
- *   `codemodTodo` (checkCodemodTodo);
+ * - v2/codemodTodo.json: its total equals oracle-baseline.json
+ *   `codemodTodo`, a tighten-only ceiling (checkCodemodTodo);
  * - the differential project: every diff/ file ran, every scenario under
  *   its literal title, nothing skipped; every scenario file has a layer;
  *   every divergences.json entry is complete, signed off and still covers
@@ -298,10 +298,12 @@ function readJson<T>(path: string): T {
 /**
  * v2/codemodTodo.json never grows: its `total`, the TODO(directive-2) lines
  * the codemod left in v2/tests (derived by gen:v2, checked fresh by
- * check-expects), may not exceed `codemodTodo` in oracle-baseline.json. Only
+ * check-expects), must equal `codemodTodo` in oracle-baseline.json. Only
  * oracle:update moves that ceiling, so raising it is a harness change that
  * needs the oracle-change label; a codemod or port change that adds TODOs
- * fails here until it does.
+ * fails here until it does. The ceiling is tighten-only, like the size
+ * budgets: a total below it fails too, until oracle:update lowers it, so a
+ * TODO the codemod stopped writing cannot come back unnoticed.
  */
 export function checkCodemodTodo(conformanceRoot: string): string[] {
   const path = join(conformanceRoot, TODO_FILE);
@@ -347,6 +349,10 @@ export function checkCodemodTodo(conformanceRoot: string): string[] {
   } else if (sum > ceiling) {
     failures.push(
       `${TODO_FILE}: ${sum} TODO(directive-2) lines in v2/tests, up from ${ceiling} (${BASELINE_FILE} codemodTodo); the list only shrinks, and raising the ceiling means oracle:update in a PR labelled oracle-change`,
+    );
+  } else if (sum < ceiling) {
+    failures.push(
+      `${TODO_FILE}: ${sum} TODO(directive-2) lines in v2/tests, down from ${ceiling} (${BASELINE_FILE} codemodTodo); run oracle:update so the ceiling follows and the lines cannot come back`,
     );
   }
 
@@ -683,12 +689,12 @@ export function census(
     .filter((f) => f.endsWith(".test.ts"))
     .map((f) => relative(conformanceRoot, f));
   const diffFiles = diffTestFiles(conformanceRoot);
-  // One per entry point (on v2, core-next's feature entries too), five
-  // shared, and the v1 tarball check on v1.
+  // One per entry point (on v2, core-next's feature entries too, and the
+  // no-default-features check), five shared, and the v1 tarball check on v1.
   const identityTests = (project: string) =>
     coreEntries(repoRoot).length +
     (project.startsWith("conformance:v2")
-      ? v2FeatureEntries(repoRoot).length
+      ? v2FeatureEntries(repoRoot).length + 1
       : 0) +
     (project.startsWith("conformance:v1") ? 6 : 5);
 

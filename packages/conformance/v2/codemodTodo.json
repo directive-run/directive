@@ -1,6 +1,6 @@
 {
-  "$comment": "Derived by `pnpm --filter @directive-run/conformance gen:v2` from the TODO(directive-2) lines the codemod added to each v2/tests file. Never edit by hand; check-expects fails if it differs from a fresh generation, and the census fails if `total` grows past oracle-baseline.json `codemodTodo`.",
-  "total": 808,
+  "$comment": "Derived by `pnpm --filter @directive-run/conformance gen:v2` from the TODO(directive-2) lines the codemod added to each v2/tests file. Never edit by hand; check-expects fails if it differs from a fresh generation, and the census fails if `total` differs from oracle-baseline.json `codemodTodo`, a ceiling only oracle:update moves (up only in a PR labelled oracle-change; down whenever the total falls).",
+  "total": 798,
   "files": {
     "v2/tests/adapters/l13-gate-worker-pins-oracle.test.ts": {
       "count": 1,
@@ -1163,21 +1163,6 @@
         "createAuditLedger() needs inspect() on the system it runs on; add `inspect: inspect()` from \"@directive-run/core/inspect\" to that createSystem",
         "createAuditLedger() needs observe() on the system it runs on; add `observe: observe()` from \"@directive-run/core/observe\" to that createSystem",
         "createAuditLedger() needs meta() on the system it runs on; add `meta: meta()` from \"@directive-run/core/meta\" to that createSystem"
-      ]
-    },
-    "v2/tests/utils/l13-testing-pins-oracle.test.ts": {
-      "count": 10,
-      "reasons": [
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it",
-        "assertDynamic() needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
-        "assertNotDynamic() needs dynamic() on the system it runs on; add `dynamic: dynamic()` from \"@directive-run/core/dynamic\" to that createSystem",
-        "added dynamic() because assertDynamic() is used in tests/utils/l13-testing-pins-oracle.test.ts (and 1 more) and could not be traced to one system; remove if this system never uses it"
       ]
     }
   }
