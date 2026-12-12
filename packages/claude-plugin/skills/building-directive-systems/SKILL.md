@@ -23,8 +23,6 @@ This skill applies when the project uses `@directive-run/core`. If not found in 
 - Writing constraints/resolvers only (see `writing-directive-constraints.md`)
 - Writing tests (see `testing-directive-code.md`)
 
----
-
 ## Decision Tree: Single or Multi-Module?
 
 ```
@@ -40,8 +38,6 @@ Does module A need to read module B's state in constraints/effects/derivations?
 └── Yes → Declare crossModuleDeps on the consuming module
           Own facts at facts.self.*, other module at facts.otherModule.*
 ```
-
----
 
 ## System Creation
 
@@ -102,8 +98,6 @@ const chatModule = await import("./modules/chat");
 system.registerModule("chat", chatModule.default);
 // Now: system.facts.chat.*, system.events.chat.*, etc.
 ```
-
----
 
 ## Accessing System State
 
@@ -171,8 +165,6 @@ system.destroy();   // Full cleanup – subscriptions, plugins, resources
 
 Always call `destroy()` when a system is no longer needed (teardown, React unmount, test cleanup).
 
----
-
 ## Cross-Module Dependencies
 
 Export the schema separately so other modules can reference it for type safety.
@@ -227,8 +219,6 @@ const dataModule = createModule("data", {
 });
 ```
 
----
-
 ## Plugins
 
 ### Built-in plugins
@@ -277,8 +267,6 @@ const myPlugin: DirectivePlugin = {
   onError: (error, context) => { ... },
 };
 ```
-
----
 
 ## React Adapter
 
@@ -364,8 +352,6 @@ function Dashboard() {
   return <div>{stats.totalUsers} users</div>;
 }
 ```
-
----
 
 ## Critical Anti-Patterns
 
@@ -477,8 +463,6 @@ persistencePlugin({ key: "app", storage: localStorage })
 persistencePlugin({ key: "app", storage: localStorage, version: 1, migrate: (old) => old })
 ```
 
----
-
 ## Inspecting System State
 
 Needs `inspect: inspect()` from `@directive-run/core/inspect` on `createSystem` (Directive 2.0).
@@ -496,8 +480,6 @@ inspection.unmet;           // Requirements with no matching resolver
 system.explain("req-123");  // Why this requirement exists
 system.isSettled;           // boolean
 ```
-
----
 
 ## Reference Files
 
