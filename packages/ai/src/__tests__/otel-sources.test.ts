@@ -230,8 +230,7 @@ describe("attachSourcesToOtel", () => {
     const { tracer } = makeFakeTracer();
     // Not a system built by createSystem, so it has no observe slot, even with
     // an `observe` method: what a 2.0 system built without observe() looks
-    // like to hasFeature. (This file's createSystem adds every part it is not
-    // given, so a real one cannot be built here without the part.)
+    // like to hasFeature. The next test builds a real one.
     const withoutObserve = { observe: () => () => undefined };
     let thrown: unknown;
     try {
@@ -247,6 +246,42 @@ describe("attachSourcesToOtel", () => {
     expect((thrown as Error).message).toContain(
       'observe: observe()` from "@directive-run/core/observe"',
     );
+  });
+
+  it("refuses a real system built without observe(), before reading it", () => {
+    const { tracer, spans } = makeFakeTracer();
+    const module = createModule("m", {
+      schema: { facts: { v: t.number() }, events: { TICK: {} } },
+      init: (f) => {
+        f.v = 0;
+      },
+      events: {
+        TICK: (f) => {
+          f.v += 1;
+        },
+      },
+      sources: {
+        s: source({ attach: () => () => undefined }),
+      },
+    });
+    const system = createSystem({ module });
+    let thrown: unknown;
+    try {
+      attachSourcesToOtel(system, { tracer, serviceName: "test" });
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toMatchObject({
+      code: "E_FEATURE_MISSING",
+      feature: "observe",
+      by: "attachSourcesToOtel",
+    });
+    expect((thrown as Error).message).toContain(
+      'observe: observe()` from "@directive-run/core/observe"',
+    );
+    system.start();
+    expect(spans).toEqual([]);
+    system.destroy();
   });
 
   it("unsubscribe ends every active source span (no span leak)", () => {

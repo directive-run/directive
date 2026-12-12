@@ -1,13 +1,13 @@
 /**
  * Which engine a downstream test actually ran on.
  *
- * Under DIRECTIVE_ENGINE=v2 every `@directive-run/core` entry must be
- * core-next's own module (vitest.engine.ts), and so must the core that
- * `@directive-run/query` sees. A path that bypasses the aliases, such as a
- * native `require` (vitest.config.ts workspaceRequiresThroughVite), loads a
- * package's `dist/` or core's 1.35 files instead, and the suite tests the
- * wrong engine while it stays green. This returns each such problem; empty
- * means the run is on core-next. Unset means v2, the default (vitest.engine.ts).
+ * Every `@directive-run/core` entry must be core-next's own module
+ * (vitest.engine.ts), and so must the core that `@directive-run/query` sees.
+ * A path that bypasses the aliases, such as a native `require`
+ * (vitest.config.ts workspaceRequiresThroughVite), loads a package's `dist/`
+ * or core-v1's 1.35 files instead, and the suite tests the wrong engine while
+ * it stays green. This returns each such problem; empty means the run is on
+ * core-next.
  *
  * Call it last in a test file, after the code under test has loaded what it
  * loads: it inspects every module the worker has loaded, through vite and
@@ -43,12 +43,7 @@ function loadedFiles(): string[] {
   return [...viaVite, ...viaNode.map((f) => `require:${f}`)];
 }
 
-export async function engineIdentityProblems(
-  engine = process.env.DIRECTIVE_ENGINE ?? "v2",
-): Promise<string[]> {
-  if (engine !== "v2") {
-    return [];
-  }
+export async function engineIdentityProblems(): Promise<string[]> {
   const problems: string[] = [];
 
   for (const entry of v2Entries(root)) {
