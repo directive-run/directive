@@ -10,6 +10,7 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { observe } from "@directive-run/core/observe";
 import { describe, expect, it, vi } from "vitest";
 import { createFactPIIGuardrail } from "../fact-pii";
 
@@ -41,6 +42,7 @@ describe("a guardrail says what it covers", () => {
   it("reports coverage when it starts", () => {
     const seen: Array<Record<string, unknown>> = [];
     const system = createSystem({
+      observe: observe(),
       module: moduleWithTaggedFact(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -66,6 +68,7 @@ describe("a guardrail says what it covers", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const seen: Array<Record<string, unknown>> = [];
     const system = createSystem({
+      observe: observe(),
       module: moduleWithTaggedFact(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -92,6 +95,7 @@ describe("a guardrail says what it covers", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const seen: Array<Record<string, unknown>> = [];
     const system = createSystem({
+      observe: observe(),
       module: moduleWithTaggedFact(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });

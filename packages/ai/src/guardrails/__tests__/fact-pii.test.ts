@@ -8,6 +8,7 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { observe } from "@directive-run/core/observe";
 import { describe, expect, it, vi } from "vitest";
 import { createFactPIIGuardrail } from "../fact-pii.js";
 
@@ -1125,6 +1126,7 @@ describe("createFactPIIGuardrail — RFC 0010 guardrail.blocked event", () => {
       },
     });
     const system = createSystem({
+      observe: observe(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -1166,6 +1168,7 @@ describe("createFactPIIGuardrail — RFC 0010 guardrail.blocked event", () => {
       },
     });
     const system = createSystem({
+      observe: observe(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "alert" })],
     });
