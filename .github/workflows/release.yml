@@ -61,7 +61,7 @@ jobs:
           npm i -g @directive-run/toolkit@latest
           mkdir -p ../directive-docs/docs/generated
           extract-api-docs \
-            --packages packages/core,packages/ai \
+            --packages packages/core-next,packages/ai \
             --out ../directive-docs/docs/generated
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -305,7 +305,7 @@ jobs:
         run: |
           mkdir -p docs-artifacts
           extract-api-docs \
-            --packages packages/core,packages/ai \
+            --packages packages/core-next,packages/ai \
             --out docs-artifacts
 
       - name: Bundle knowledge
@@ -321,7 +321,7 @@ jobs:
           # tag carries the tree's major (fetch-api-reference.sh selects by
           # tag major). Fall back only to the newest release of the SAME major:
           # never attach this tree's docs to another major's release.
-          VERSION=$(node -p "require('./packages/core/package.json').version")
+          VERSION=$(node -p "require('./packages/core-next/package.json').version")
           MAJOR="${VERSION%%.*}"
           TAG="@directive-run/core@${VERSION}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then

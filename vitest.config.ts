@@ -227,7 +227,7 @@ function workspaceRequiresThroughVite() {
 export default defineConfig({
   // One plugins key: main's workspace-require rewrite, then the temporary v2 feature resolver.
   plugins: [workspaceRequiresThroughVite(), ...engineTestFeatures()],
-  // engineAlias() is empty unless DIRECTIVE_ENGINE=v2; it goes first so it wins.
+  // engineAlias() points core at packages/core-next (v2, the default); it goes first so it wins.
   resolve: { alias: [...engineAlias(), ...buildAlias()] },
   test: {
     globals: true,

@@ -1,12 +1,16 @@
 /**
  * Which core engine a downstream suite runs on.
  *
- * `DIRECTIVE_ENGINE=v2` points `@directive-run/core`'s seven entries, and the
- * `#is-development` flag, at core-next's source, exactly as the conformance
- * package's `v2` project does. Unset (or `v1`) returns no alias, so the
- * config that spreads it behaves as it did before. Shared by the root config
- * and by `cli` and `scaffold`, which have their own, so a run from a package
- * and a run from the root agree.
+ * `@directive-run/core` is the 2.0 engine (packages/core-next), so v2 is the
+ * default: unset means v2, and this module writes that back to
+ * `process.env.DIRECTIVE_ENGINE` so test files that read it, and the workers
+ * that inherit it, agree with the config. v2 points `@directive-run/core`'s
+ * entries, and the `#is-development` flag, at core-next's source, exactly as
+ * the conformance package's `v2` project does. `v1` is refused: the 1.35
+ * source is the private `@directive-run/core-v1`, which only the conformance
+ * oracle reads, and 1.x downstream suites run on release/1.x. Shared by the
+ * root config and by `cli` and `scaffold`, which have their own, so a run
+ * from a package and a run from the root agree.
  */
 
 import { join } from "node:path";
@@ -14,6 +18,8 @@ import { fileURLToPath } from "node:url";
 import { v2Entries } from "./packages/conformance/lib/core-entries.js";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+
+process.env.DIRECTIVE_ENGINE ??= "v2";
 
 export type EngineAlias = Array<{ find: RegExp; replacement: string }>;
 
@@ -24,11 +30,10 @@ function exact(specifier: string): RegExp {
 export function engineAlias(
   engine = process.env.DIRECTIVE_ENGINE,
 ): EngineAlias {
-  if (!engine || engine === "v1") {
-    return [];
-  }
   if (engine !== "v2") {
-    throw new Error(`DIRECTIVE_ENGINE must be "v1" or "v2", got "${engine}"`);
+    throw new Error(
+      `DIRECTIVE_ENGINE must be "v2" (the default), got "${engine}": @directive-run/core is the 2.0 engine; 1.x downstream suites run on release/1.x`,
+    );
   }
   const entries = v2Entries(root);
 
@@ -121,8 +126,8 @@ const BRIDGED_LIBRARY =
  * this runs (Vite applies `resolve.alias` before plugins), so it matches
  * that file and the importer. The library files of packages/query and
  * packages/sources get `library.ts` for the root entry instead: core-next
- * with `createModule` wrapping their definitions (owner, 2026-12-06). Empty
- * on v1.
+ * with `createModule` wrapping their definitions (owner, 2026-12-06). v2 is
+ * the default (see engineAlias).
  */
 export function engineTestFeatures(
   engine = process.env.DIRECTIVE_ENGINE,

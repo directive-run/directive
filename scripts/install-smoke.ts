@@ -23,7 +23,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = join(__dirname, "..");
-const PACKAGES = ["core", "react"];
+// Directories: the published @directive-run/core lives in packages/core-next.
+const PACKAGES = ["core-next", "react"];
 
 function run(cmd: string, args: string[], cwd: string): string {
   return execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: "pipe" });

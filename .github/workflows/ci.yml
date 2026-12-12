@@ -84,7 +84,7 @@ jobs:
       # The 2.0 gzip budgets in size-budgets.next.json (scripts/size.mjs): the
       # graph module, the fixtures and the full entry. Runs after the build so it
       # also reports the built dist/index.js beside the source.
-      - run: pnpm --filter @directive-run/core-next size:check
+      - run: pnpm --filter @directive-run/core size:check
 
       # Tighten-only: a pull request may not raise a 2.0 size budget unless the
       # entry's `reason` changes in the same pull request. Compares with the base
@@ -95,7 +95,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-          pnpm --filter @directive-run/core-next size:tighten "origin/${BASE_REF}"
+          pnpm --filter @directive-run/core size:tighten "origin/${BASE_REF}"
 
       # Ratchet: no new `as any` casts on system objects in packages/ai/src.
       - run: pnpm check:ai-casts
@@ -148,8 +148,8 @@ jobs:
       # Two tests use the built package: one imports the engine's ESM entry
       # in a child process, one typechecks against its declarations. They run
       # on every engine, so build both the 1.35 core and core-next (v2).
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
 
       # Three independent steps. check-expects proves the ports are faithful;
       # the census runs every project and proves the run was complete (and
@@ -187,8 +187,8 @@ jobs:
 
       # typecheck:v2 reads core-next's dist; the adapters' own declarations
       # and react and vue's query hooks read core's and query's.
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
       - run: pnpm --filter @directive-run/query build
 
       - name: Adapter suites on core-next
@@ -229,8 +229,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
       - run: pnpm --filter @directive-run/query build
 
       - name: Downstream suites on core-next
@@ -270,8 +270,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
       - run: pnpm --filter @directive-run/scaffold build
       - run: pnpm --filter @directive-run/timeline build
       # Only the bundle and declarations cli's types read; the full build's
@@ -319,8 +319,8 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
 
       - name: ai suites on core-next
         env:

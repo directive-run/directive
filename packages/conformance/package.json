@@ -24,7 +24,7 @@
     "mutate:file": "cd ../.. && stryker run packages/conformance/stryker.config.mjs --mutate"
   },
   "dependencies": {
-    "@directive-run/core": "workspace:*"
+    "@directive-run/core": "workspace:@directive-run/core-v1@*"
   },
   "devDependencies": {
     "@stryker-mutator/core": "10.0.0",

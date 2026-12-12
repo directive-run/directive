@@ -35,7 +35,7 @@ check "3.x tree finds nothing (no cross-major fallback)" 3.0.0 FAIL
 check "garbage version fails" notaversion FAIL
 
 # The real tree's own version resolves to its own major.
-want=$(python3 -c "import json;print(json.load(open('packages/core/package.json'))['version'].split('.')[0])")
+want=$(python3 -c "import json;print(json.load(open('packages/core-next/package.json'))['version'].split('.')[0])")
 got=$(RELEASES_JSON_FILE="$tmp/releases.json" SELECT_ONLY=1 bash "$script" 2>/dev/null) || got=""
 case "$want:$got" in
   1:https://x/v1-35|2:https://x/v2-alpha1) echo "ok   real tree (major $want)";;

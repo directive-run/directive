@@ -7,7 +7,7 @@
  * native `require` (vitest.config.ts workspaceRequiresThroughVite), loads a
  * package's `dist/` or core's 1.35 files instead, and the suite tests the
  * wrong engine while it stays green. This returns each such problem; empty
- * means the run is on core-next. On v1 (or unset) it checks nothing.
+ * means the run is on core-next. Unset means v2, the default (vitest.engine.ts).
  *
  * Call it last in a test file, after the code under test has loaded what it
  * loads: it inspects every module the worker has loaded, through vite and
@@ -44,7 +44,7 @@ function loadedFiles(): string[] {
 }
 
 export async function engineIdentityProblems(
-  engine = process.env.DIRECTIVE_ENGINE,
+  engine = process.env.DIRECTIVE_ENGINE ?? "v2",
 ): Promise<string[]> {
   if (engine !== "v2") {
     return [];
