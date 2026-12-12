@@ -20,14 +20,41 @@ AI agent orchestration with guardrails, cost tracking, and multi-agent coordinat
 npm install @directive-run/core @directive-run/ai
 ```
 
-Requires **`@directive-run/core` 1.25.0 or newer**. The cost path imports a
-value from core rather than only a type &ndash; the one function that reconciles
-the two spellings of the cache-write token count &ndash; so an older core
-resolves, installs, and then misprices cached calls at runtime. The peer range
-is `^1.25.0`; if your package manager warns about it, upgrade core rather than
-overriding the range.
+Requires **`@directive-run/core` 2.0** (peer range `^2.0.0`). Coming from
+1.x, read core's
+[migration guide](https://github.com/directive-run/directive/blob/main/packages/core-next/MIGRATION.md):
+in 2.0 the optional parts of a system are imports you pass to `createSystem`.
 
 Provider adapters are subpath exports &ndash; no extra packages needed.
+
+### Parts your own system must have
+
+The orchestrators build their own systems and add what their options need.
+Two things in this package work on a system you build yourself, so you pass
+the parts they read:
+
+| You use | Pass to `createSystem` | Without it |
+|---|---|---|
+| `createFactPIIGuardrail()` | `meta: meta()` from `@directive-run/core/meta` | The guardrail finds pii-tagged facts through `meta()`. Without it, it throws an error with code `E_FEATURE_MISSING` that names `meta()` when the system starts. Before this, it let writes through unredacted with no error. |
+| The `guardrail.blocked` events of `createFactPIIGuardrail()` | `observe: observe()` from `@directive-run/core/observe` | The events reach subscribers only through `system.observe()`. Without `observe()` they are not delivered. Your `onBlocked` callback still runs. |
+| `attachSourcesToOtel(system, ...)` | `observe: observe()` from `@directive-run/core/observe` | It throws an error with code `E_FEATURE_MISSING` that names the import. |
+
+```ts
+import { createSystem } from "@directive-run/core";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
+import { createFactPIIGuardrail } from "@directive-run/ai";
+
+const system = createSystem({
+  module: customer, // a module with facts tagged "pii"
+  meta: meta(),
+  observe: observe(),
+  plugins: [createFactPIIGuardrail({ mode: "redact" })],
+});
+```
+
+Directive logs a plugin's start-up error as `[Directive] Plugin error:` and
+keeps the system running, so watch the console when you upgrade.
 
 ## Quick Start
 

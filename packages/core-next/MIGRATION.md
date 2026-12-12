@@ -1,10 +1,10 @@
 # Upgrading from Directive 1.35 to 2.0
 
-> **Status: unreleased.** Directive 2.0 is not published and is not on npm. The first build will be a tarball. A public npm release needs a separate go-ahead from the owner. This guide describes `main` at `230bf41c` (#476). In this repo the 2.0 engine lives in `packages/core-next`. The imports below use the 2.0 package name, `@directive-run/core`, which is the name the engine's own error messages use (`src/api/missing.ts:26`).
+> This guide describes Directive 2.0.0, the package `@directive-run/core` at version 2.0.0. In this repository its source lives in `packages/core-next`; `packages/core` holds the private 1.x copy.
 
 ## What 2.0 changes
 
-In 1.35 every app carries every part of the engine, used or not. In 2.0, ten optional parts become imports. You pass each part you use to `createSystem` under its own key, for example `history: history()`, or you wrap a single definition with it, for example `source(def)`. A part you do not import is not in your bundle, so the smallest real app is 35.3% smaller (see "Sizes"). There is no root re-export of the features, on purpose: skipping an import keeps the code out, even with a bundler that shakes poorly [Q2]. Restore, snapshots, effects, plugins and module registration stay built in. No other API changes in 2.0 (see "Not changing in 2.0").
+In 1.35 every app carries every part of the engine, used or not. In 2.0, ten optional parts become imports. You pass each part you use to `createSystem` under its own key, for example `history: history()`, or you wrap a single definition with it, for example `source(def)`. A part you do not import is not in your bundle, so the smallest real app is 35.2% smaller (see "Sizes"). There is no root re-export of the features, on purpose: skipping an import keeps the code out, even with a bundler that shakes poorly [Q2]. Restore, snapshots, effects, plugins and module registration stay built in. No other API changes in 2.0 (see "Not changing in 2.0").
 
 ## Words used in this guide
 
@@ -25,7 +25,7 @@ In 1.35 every app carries every part of the engine, used or not. In 2.0, ten opt
 4. Run your tests. A forgotten import throws `featureMissing`, and the development message names the import to add. Tests are the main safety net.
 5. Add `directive migrate 2 --check` to CI, so 1.35 forms do not creep back in.
 
-**Where a forgotten import is caught:** checked on this commit with TypeScript 5.9.3 and a runtime probe.
+**Where a forgotten import is caught:** checked with TypeScript 5.9.3 and a runtime probe (see "How this guide was checked").
 
 | You forgot | Caught by `tsc` | Caught at runtime |
 |---|---|---|
@@ -305,7 +305,7 @@ const system = createSystem({
 });
 ```
 
-**A missing plugin requirement is logged, not thrown.** `createSystem` succeeds. The plugin's `onInit` throws `featureMissing`, the system logs it as `[Directive] Plugin error:` (hook `onInit`), and the plugin does nothing after that. This was checked by a runtime probe on this commit (`src/api/plugins.ts:111-127`). Watch the console when you upgrade an app that uses these plugins.
+**A missing plugin requirement is logged, not thrown.** `createSystem` succeeds. The plugin's `onInit` throws `featureMissing`, the system logs it as `[Directive] Plugin error:` (hook `onInit`), and the plugin does nothing after that. This was checked by a runtime probe (`src/api/plugins.ts:111-127`). Watch the console when you upgrade an app that uses these plugins.
 
 | Plugin | Needs | Row |
 |---|---|---|
@@ -316,7 +316,7 @@ const system = createSystem({
 
 ## The codemod: `directive migrate 2`
 
-**Availability:** the command is on `main` in `packages/cli` but is not in any published CLI release. It ships with the 2.0 CLI. Until then, run it from a build of this repo: `node packages/cli/dist/cli.js migrate 2 <paths>`.
+**Availability:** the command ships with `@directive-run/cli` 2.0.0: `npx @directive-run/cli migrate 2 <paths>`. From a checkout of this repository you can also run a build of it: `pnpm --filter @directive-run/cli build`, then `node packages/cli/dist/cli.js migrate 2 <paths>`.
 
 ```sh
 directive migrate 2               # rewrite the current directory in place
@@ -335,7 +335,7 @@ directive migrate 2 --check       # write nothing; exit 1 if anything would chan
 
 It skips `node_modules`, `dist` and `.d.ts` files. It does not parse `.vue` or `.svelte` files: it lists them as skipped, and you migrate their `<script>` blocks by hand. It is **idempotent** – safe to run twice. The second run changes nothing.
 
-A real run on a small 1.35 file, on this commit:
+A real run on a small 1.35 file:
 
 ```text
 $ directive migrate 2 src --dry-run
@@ -372,35 +372,35 @@ Library code that takes a system as a parameter gets one line at the function th
 
 ## Other behaviour you may notice
 
-- **`await system.events` no longer hangs.** The events view is not a thenable, so awaiting it resolves at once (#459, on `main`).
+- **`await system.events` no longer hangs.** The events view is not a thenable, so awaiting it resolves at once (#459).
 - **Unconfigured members are hidden.** `Object.keys(system)` and `{ ...system }` do not list them, and reading one throws. This is by design.
 - **Install order is fixed.** Features install in the engine's order, not the order you write the keys [§2.2].
 - **Adapters** (react, vue, svelte, solid, lit) pass feature values straight to `createSystem`. `useHistory` and `useTrace` keep returning `null` when the feature is absent [Q10]. `useInspect` needs `inspect()`.
 
 ## Sizes
 
-All numbers are production builds with esbuild, minified and gzipped, from `node packages/core-next/scripts/size.mjs` on `230bf41c` (run 2026-12-11). Both engines are built the same way. The one difference is that 2.0's build mangles private member names and 1.35's does not, which accounts for part of the gap.
+All numbers are production builds with esbuild, minified and gzipped, printed by `node packages/core-next/scripts/size.mjs` on the 2.0.0 release branch (run 2026-12-12, exit 0). Both engines are built the same way. The one difference is that 2.0's build mangles private member names and 1.35's does not, which accounts for part of the gap.
 
 | App | 1.35 | 2.0 | Change |
 |---|---|---|---|
-| Real minimal app, no features (`minimal-app` fixture) | 49,463 B | 32,023 B | 35.3% smaller |
-| Minimal fixture | 49,313 B | 31,879 B | 35.4% smaller |
-| Aperture lab app | 53,871 B | 36,796 B | 31.7% smaller |
-| The real minimal app with every feature turned on | – | 46,616 B | – |
+| Real minimal app, no features (`minimal-app` fixture) | 49,463 B | 32,028 B | 35.2% smaller |
+| Minimal fixture | 49,313 B | 31,884 B | 35.3% smaller |
+| Aperture lab app | 53,871 B | 36,800 B | 31.7% smaller |
+| The real minimal app with every feature turned on | – | 46,619 B | – |
 | Engine floor, no optional part at all | – | 11,392 B | – |
 
 **In plain terms:** the smallest real app drops from about 49 KB to about 32 KB. Even with every feature on, it stays below 1.35, because 1.35 has no switch: every 1.35 app carries every part.
 
-**The B4 measurement (#477) agrees.** On the same app before the final landing: 49,463 B on 1.35 and 31,980 B on 2.0, 35.3% smaller (esbuild, from source, gzip). With Vite on built packages: 46,265 B and 31,630 B, 31.6% smaller. Today's 2.0 figure is 43 B larger than at B4. Your app will differ.
+**The B4 measurement (#477) agrees.** On the same app before the final landing: 49,463 B on 1.35 and 31,980 B on 2.0 (esbuild, from source, gzip). With Vite on built packages: 46,265 B and 31,630 B, 31.6% smaller. The 2.0.0 figure above is 48 B larger than at B4. Your app will differ.
 
 ### What the codemod follows (after option A)
 
-The codemod traces a definition to the systems it reaches, through helpers, and rewrites or flags what it finds. Each line below was re-run on a small sample against `packages/cli/dist/cli.js` built at `a5502408`.
+The codemod traces a definition to the systems it reaches, through helpers, and rewrites or flags what it finds. Each line below was re-run on a small sample against a build of the codemod (`packages/cli/dist/cli.js`).
 
 - **Helper parameters.** If a helper's parameter reaches a module definition, the codemod follows it even when the helper also uses the parameter for something else (for example `if (flag) console.log(mod.id)`). A call argument it cannot follow gets its own TODO at that call. Before, the whole helper got one TODO.
 - **Sources.** A local factory whose calls sit in a `sources:` map that is passed to a helper is wrapped in `source()`. So is a `const` that holds a source definition, wrapped once where it is declared (F11).
 - **`derive.register` and `derive.assign`.** They are checked when the container is cast, as in `(system.derive as any).register(...)` or `(<any>system.derive).register(...)`. A `compute` that is a non-function literal (`null`, `42`, a string or an array) needs `predicates()`, as in 1.35's data path (F13). The codemod adds it to the system. A definition it cannot see gets a TODO at the call.
-- **Cast dynamic members (F9).** A dynamic member reached through a cast, such as `(system.derive as any).register(...)`, `(<any>system).derive.register(...)`, `as unknown as X`, `satisfies X` or `system.derive!`, gets `dynamic()` on its system exactly as the plain call does, or the same TODO when the system cannot be traced. Checked by the migrate-2 tests in #492 (`432eae61`), every cast form against every container and method.
+- **Cast dynamic members (F9).** A dynamic member reached through a cast, such as `(system.derive as any).register(...)`, `(<any>system).derive.register(...)`, `as unknown as X`, `satisfies X` or `system.derive!`, gets `dynamic()` on its system exactly as the plain call does, or the same TODO when the system cannot be traced. Checked by the migrate-2 tests from #492, every cast form against every container and method.
 - **`assertDynamic` and `assertNotDynamic`** from `@directive-run/core/testing` need `dynamic()` on the system they check (F9). The codemod adds it, or leaves a TODO when it cannot trace the system.
 - **Tags need `meta()` (F7).** A module that declares tags (`t.x().meta({ tags })` or `meta: { tags }`) gets `meta: meta()` on every `createSystem` it reaches. The reason: tags drive redaction, and 2.0 checks them only when the system configures `meta()`. When the module cannot be traced to its systems, the codemod leaves a TODO telling you to add `meta: meta()` to every `createSystem` built from it.
 
@@ -408,13 +408,13 @@ The codemod traces a definition to the systems it reaches, through helpers, and 
 
 | Limit | What it means for you |
 |---|---|
-| **`@directive-run/ai` moves to 2.0 at the release split** | On `main`, ai still creates systems with 1.35 options. For example, `history: debug ? true : undefined` throws on 2.0, and its PII guardrail reads `system.meta` without requiring `meta()`. The ai change lands when 2.0 gets its release branch. Keep ai apps on 1.x until then. |
-| **query and sources wrap their own defs at the release split** [Q11] | On `main`, `@directive-run/query` and `@directive-run/sources` are still 1.x packages that return plain defs. A held change makes them wrap their defs in `source()` and moves their core peer range to `^2.0.0-0`. It merges when 2.0 gets its release branch, before any 2.0 release. After that their users change nothing, and wrapping again is harmless. |
+| **`@directive-run/ai` needs parts on systems you build** | The orchestrators add the parts their options need. On a system you build yourself, `createFactPIIGuardrail()` needs `meta: meta()`: without it the guardrail throws `E_FEATURE_MISSING` naming `meta()` when the system starts (logged as a plugin error, see "Plugins"), where before it let writes through unredacted. Its `guardrail.blocked` events need `observe: observe()`, and so does `attachSourcesToOtel()`. ai's peer range is `^2.0.0`. |
+| **query and sources wrap their own defs** [Q11] | `@directive-run/query` and `@directive-run/sources` wrap the defs they return in `source()`, and their core peer range is `^2.0.0`. Their users change nothing, and wrapping again is harmless. |
 | **TypeScript 5.4 or newer for `source()`** | `source()`'s return type uses `NoInfer`, which arrived in TypeScript 5.4 (`src/api/sources.ts:848-850`). This guide's examples were checked with 5.9.3. |
 | **No compile-time check for data forms** | `createModule` drops definition detail, and changing 1.35's signature is out of scope. The `predicates()` check is at runtime only. |
-| **Codemod limits D1 to D8** | Found in the R5 dry runs on five real apps. D1 to D4 are fixed on `main` and D5 is reduced. See the next table. |
+| **Codemod limits D1 to D8** | Found in the R5 dry runs on five real apps. D1 to D4 are fixed in 2.0.0 and D5 is reduced. See the next table. |
 
-| Id | Codemod limit | Status on `a5502408` |
+| Id | Codemod limit | Status in 2.0.0 |
 |---|---|---|
 | D1 | A module name that is not a literal was read as the definition, giving a stray F13 TODO | Fixed. Re-checked with a probe: no TODO |
 | D2 | A system made by an imported factory was not traced, giving a stray F5 TODO | Fixed. Re-checked: the factory gets `inspect()`, no TODO |
@@ -435,10 +435,10 @@ These are deferred. Do not expect them in 2.0:
 
 ## How this guide was checked
 
-- **Code samples:** every TypeScript block was extracted into a scratch project and type-checked with TypeScript 5.9.3 against core-next's built declarations at `230bf41c`. Blocks that use `module` were checked with a small module declared ahead of them. The 1.35 lines appear as comments.
+- **Code samples:** every TypeScript block was extracted into a scratch project and type-checked with TypeScript 5.9.3 against the 2.0 engine's built declarations during the 2.0 work. Blocks that use `module` were checked with a small module declared ahead of them. The 1.35 lines appear as comments.
 - **Runtime claims:** the error messages, the plugin logging, `history: false`, hidden members and `await system.events` were checked by a Node probe against core-next's development and production builds. The data-form check no longer depends on the order systems are built in: `src/__tests__/b6-predicates-own-copy.test.ts` builds systems from one module in both orders, on source and on both builds.
-- **Codemod output:** the dry-run and TODO lines above are real output from `packages/cli/dist/cli.js` built at `230bf41c`. `--check` exited 0 after a run. The "What the codemod follows" section and the D3 and D5 rows were re-run on 5-line samples against a build at `a5502408`. The codemod cells of rows F7, F9, F11 and F13 were re-run on 5-line samples against a build at `31afc4da`; `--check` exited 0 after each run.
-- **Sizes:** `node packages/core-next/scripts/size.mjs`, exit 0.
+- **Codemod output:** the dry-run and TODO lines above are real output from a build of `packages/cli/dist/cli.js`. `--check` exited 0 after a run. The dry run in "The codemod" was re-run on the 2.0.0 release branch on 2026-12-12 and printed the same lines. The "What the codemod follows" section, the D3 and D5 rows and the codemod cells of rows F7, F9, F11 and F13 were re-run on 5-line samples against later builds; `--check` exited 0 after each run.
+- **Sizes:** `node packages/core-next/scripts/size.mjs` on the 2.0.0 release branch, run 2026-12-12, exit 0.
 
 ## Sources
 

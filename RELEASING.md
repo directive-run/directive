@@ -62,8 +62,10 @@ is unused and a follow-up removes it.
   ```bash
   npm i -g @directive-run/toolkit@latest   # needs npm access to the private package
   pnpm --filter @directive-run/core build
-  extract-api-docs --packages packages/core,packages/ai --out ../directive-docs/docs/generated
-  pnpm --filter @directive-run/knowledge generate
+  pnpm --filter @directive-run/ai build   # the skeleton lists ai's built exports too
+  # @directive-run/core lives in packages/core-next; packages/core is the 1.x copy
+  extract-api-docs --packages "$(node .github/scripts/release-publish.mjs core-dir),packages/ai" --out ../directive-docs/docs/generated
+  REQUIRE_API_REFERENCE=1 pnpm --filter @directive-run/knowledge generate
   pnpm --filter @directive-run/claude-plugin build   # the skills embed the skeleton
   ```
 
@@ -179,17 +181,17 @@ them).
 ```bash
 OUT=$(mktemp -d)/tarballs
 V=2.0.0-beta.0   # names the tarballs; nothing is published
-pnpm --filter @directive-run/core-next pack:alpha --version $V --out "$OUT"
-pnpm --filter @directive-run/core-next pack:cli --version $V --out "$OUT"
-pnpm --filter @directive-run/core-next smoke:alpha "$OUT/directive-run-core-$V.tgz" --version $V
-pnpm --filter @directive-run/core-next smoke:cli "$OUT/directive-run-cli-$V.tgz" --version $V
-pnpm --filter @directive-run/core-next consumer:alpha "$OUT/directive-run-core-$V.tgz" --version $V
+pnpm --filter @directive-run/core pack:alpha --version $V --out "$OUT"
+pnpm --filter @directive-run/core pack:cli --version $V --out "$OUT"
+pnpm --filter @directive-run/core smoke:alpha "$OUT/directive-run-core-$V.tgz" --version $V
+pnpm --filter @directive-run/core smoke:cli "$OUT/directive-run-cli-$V.tgz" --version $V
+pnpm --filter @directive-run/core consumer:alpha "$OUT/directive-run-core-$V.tgz" --version $V
 ```
 
 What each proves (exit 0 on each):
 
-- **pack:alpha** writes `directive-run-core-$V.tgz`, a renamed copy of
-  core-next (`@directive-run/core`, not private).
+- **pack:alpha** writes `directive-run-core-$V.tgz`, a copy of
+  `packages/core-next` as `@directive-run/core` (not private).
 - **pack:cli** writes `directive-run-cli-$V.tgz` with `directive migrate 2`,
   its `workspace:` dependencies replaced by versions that are on npm.
 - **smoke:alpha** npm-installs the tarball in an empty directory, loads every

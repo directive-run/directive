@@ -18,7 +18,7 @@
 // imports), measured by dropping those parts from api/system.ts at bundle time
 // and changing no shipped code. It shows what the smallest app weighs at the beta,
 // so the size win stays visible while the alpha wires every part into every app.
-// Run from the package: `pnpm --filter @directive-run/core-next size`.
+// Run from the package: `pnpm --filter @directive-run/core size`.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -521,7 +521,7 @@ const builtBytes = (name) => {
     : [];
   if (!files.includes("index.js")) {
     console.error(
-      `dist/${name} has no index.js: run \`pnpm --filter @directive-run/core-next build\``,
+      `dist/${name} has no index.js: run \`pnpm --filter @directive-run/core build\``,
     );
     process.exitCode = 1;
   }

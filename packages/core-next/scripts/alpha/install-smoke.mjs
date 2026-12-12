@@ -29,7 +29,7 @@
 //   on a system built without it is a type error (`@ts-expect-error` there,
 //   and a copy without it must fail naming "@directive-run/core/history").
 //
-// Usage: pnpm --filter @directive-run/core-next smoke:alpha <tarball> [--version <v>] [--keep]
+// Usage: pnpm --filter @directive-run/core smoke:alpha <tarball> [--version <v>] [--keep]
 //   --version   the version the tarball must hold (default 2.0.0-alpha.0)
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

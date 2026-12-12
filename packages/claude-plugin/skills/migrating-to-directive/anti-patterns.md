@@ -429,7 +429,7 @@ const gameModule = createModule('game', {
     events: { realtimeUpdate: { snapshot: t.object<GameSnapshot>() } },
   },
   sources: {
-    realtime: {
+    realtime: source({
       attach: (publish) => {
         const ch = supabase
           .channel(`game:${gameId}`)
@@ -438,7 +438,7 @@ const gameModule = createModule('game', {
           .subscribe();
         return () => { supabase.removeChannel(ch); };
       },
-    },
+    }),
   },
   on: { realtimeUpdate: (f, p) => { f.snapshot = p.snapshot; } },
 });
