@@ -19,6 +19,13 @@ What you change, on a system you build yourself:
   it let writes through unredacted with no error. Directive logs a plugin's
   start-up error as `[Directive] Plugin error:` and keeps running, so watch the
   console.
+  When you pass the guardrail in an orchestrator's `plugins`, the orchestrator
+  installs `meta()` in the system it builds, so you do not pass `meta()`.
+  The multi-agent orchestrator's facts carry no `pii` tag, so there the
+  guardrail screens nothing unless you list keys in `includeKeys`. An agent's
+  output is kept under `<agent>::__agent`. When the guardrail starts with no
+  tagged fact and no `includeKeys`, it logs one `this guardrail screens
+  nothing` warning.
 - The guardrail's `guardrail.blocked` events reach subscribers only through
   `system.observe()`. To receive them, also pass `observe: observe()`. Without
   it they are not delivered; your `onBlocked` callback still runs.

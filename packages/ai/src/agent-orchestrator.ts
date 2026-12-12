@@ -22,10 +22,12 @@ import {
 } from "@directive-run/core/adapter-utils";
 import { history as historyFeature } from "@directive-run/core/history";
 import { inspect as inspectFeature } from "@directive-run/core/inspect";
+import { meta as metaFeature } from "@directive-run/core/meta";
 import type { CircuitBreaker } from "@directive-run/core/plugins";
 import { tokensForBudget } from "./agent-utils.js";
 import type { AgentMemory } from "./memory.js";
 import { formatSystemMeta } from "./meta-context.js";
+import { pluginPartsNeeded } from "./plugin-parts.js";
 import {
   ChunkBuffer,
   type StreamChunk as StreamChunkBase,
@@ -926,12 +928,16 @@ export function createAgentOrchestrator<
 
   // Create system. The orchestrator installs only the parts its options use:
   // history for `debug` (timeline snapshots, checkpoint/restore), inspect for
-  // `metaContext` (it reads `system.inspect()` before each run).
+  // `metaContext` (it reads `system.inspect()` before each run). Meta is
+  // installed when a plugin declares it needs it (the PII guardrail reads fact
+  // tags), since a caller has no other way to pass a part to this system.
+  const partsNeeded = pluginPartsNeeded(plugins);
   system = createSystem({
     module: orchestratorModule,
     plugins: allPlugins,
     history: debug ? historyFeature() : undefined,
     inspect: options.metaContext ? inspectFeature() : undefined,
+    meta: partsNeeded.has("meta") ? metaFeature() : undefined,
   });
 
   system.start();

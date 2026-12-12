@@ -102,6 +102,7 @@
 
 import { hasFeature } from "@directive-run/core";
 import type { Plugin, System } from "@directive-run/core";
+import { declarePluginParts } from "../plugin-parts.js";
 
 // ============================================================================
 // Sync PII patterns
@@ -510,6 +511,8 @@ function salvageForScan(
  * The system must be built with `meta: meta()` (from
  * `@directive-run/core/meta`), which holds the tags. Without it `onInit`
  * throws `E_FEATURE_MISSING`, and every write is screened rather than none.
+ * The plugin declares that it needs meta(), so the agent and multi-agent
+ * orchestrators install meta() themselves when given it.
  *
  * @returns a `Plugin` instance ready to add to `SystemConfig.plugins`.
  */
@@ -619,6 +622,44 @@ export function createFactPIIGuardrail(
   }
 
   const warnedUnanswerable = new Set<string>();
+  let warnedCoversNothing = false;
+
+  /**
+   * Say so, once, when the guardrail starts with nothing to screen.
+   *
+   * Adding the guardrail to a system whose facts carry no `pii` tag, with no
+   * `includeKeys`, gives a guardrail that never redacts and never reports:
+   * the same silence as a clean stream of writes. The coverage event shows it,
+   * but only on a system built with `observe()`, and an orchestrator's caller
+   * cannot pass one. The multi-agent orchestrator's facts carry no tags, so
+   * there this is the default case, and agent output is kept as written.
+   *
+   * Not said when the tags cannot be read: `onInit` has already thrown
+   * E_FEATURE_MISSING, and every write is screened.
+   */
+  function warnIfCoversNothing(): void {
+    if (warnedCoversNothing || screenedKeys.size > 0) {
+      return;
+    }
+    const meta = tagLookup();
+    if (typeof meta?.carriesTag !== "function") {
+      return;
+    }
+    const facts = factsSurface();
+    for (const key of facts ? factKeys(facts) : []) {
+      if (excludedSet.has(key)) {
+        continue;
+      }
+      // `undefined` (cannot tell) is screened, so it counts as covered here.
+      if (meta.carriesTag("fact", key, "pii") !== false) {
+        return;
+      }
+    }
+    warnedCoversNothing = true;
+    console.warn(
+      '[Directive] fact-pii: no fact carries the "pii" tag and includeKeys is empty, so this guardrail screens nothing. Tag the facts that hold personal data with "pii", or list their keys in includeKeys. In a multi-agent orchestrator, an agent\'s output is kept under "<agent>::__agent".',
+    );
+  }
 
   /**
    * Say what is being covered, so that covering nothing is distinguishable
@@ -644,9 +685,10 @@ export function createFactPIIGuardrail(
     const covered: string[] = [];
     let unanswerable = 0;
 
-    for (const key of Object.keys(
-      (systemRef as unknown as { facts?: object } | null)?.facts ?? {},
-    )) {
+    // By the names the hooks see: on a namespaced system the facts surface's
+    // own keys are module names, which no fact carries a tag under.
+    const facts = factsSurface();
+    for (const key of facts ? factKeys(facts) : []) {
       if (excludedSet.has(key)) {
         continue;
       }
@@ -1131,7 +1173,7 @@ export function createFactPIIGuardrail(
     }
   }
 
-  return {
+  const plugin: Plugin = {
     name: "fact-pii-guardrail",
 
     onInit(system) {
@@ -1194,6 +1236,7 @@ export function createFactPIIGuardrail(
         });
       }
       reportCoverage("start");
+      warnIfCoversNothing();
 
       const facts = factsSurface();
       if (!facts) {
@@ -1343,4 +1386,6 @@ export function createFactPIIGuardrail(
       }
     },
   };
+
+  return declarePluginParts(plugin, ["meta"]);
 }
