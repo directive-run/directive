@@ -183,7 +183,7 @@
     "self/engine-identity.test.ts": "14203dfc436bcb57c8ddd5013c8b1ca534b768225280e9c9aab3b795de118ba5",
     "tsconfig.json": "d5b4851238c86a90955cef94f62df985445f19a688116e63c61fd47d449c53b5",
     "v1-pin.json": "72d7116e4ce09d9540fb2aecdc2e4a3011ab8875c1ece7c273b81a3659c36204",
-    "vitest.config.ts": "6660a8b61224278da61eb85839ec41aeaf78c37f8ec6e84454e459e12d2d8b5a"
+    "vitest.config.ts": "35000bae3ea07650a22d8a73fd1f35e19e976a65dab8bf284e4fe8508b69d39c"
   },
   "runtime": {
     "ts-morph": "28.0.0",

@@ -296,6 +296,9 @@ export default defineConfig({
           include: ["scripts/__tests__/**/*.test.ts", "contracts/**/*.test.ts"],
           // Each tamper case copies the repo slice and re-runs the check.
           testTimeout: 120_000,
+          // The v2/tests suite generates the whole v2 copy in beforeAll; on
+          // CI's loaded census that passed the 10 s default hook timeout.
+          hookTimeout: 120_000,
         },
       },
     ],
