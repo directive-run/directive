@@ -1,10 +1,12 @@
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -389,6 +391,43 @@ export default system;
     expect(typeof sys.inspect).toBe("function");
 
     rmSync(TMP_DIR, { recursive: true, force: true });
+  });
+
+  it("loads a 2.0 system built without inspect()", async () => {
+    const { loadSystem } = await import("../src/lib/loader.js");
+
+    // Outside __tests__, so the file's createSystem is the plain engine's.
+    const dir = mkdtempSync(join(tmpdir(), "directive-cli-loader-"));
+    const tmpFile = join(dir, "no-inspect-system.mjs");
+    writeFileSync(
+      tmpFile,
+      `import { createModule, createSystem, t } from "@directive-run/core";
+
+const counter = createModule("counter", {
+  schema: { facts: { count: t.number() } },
+  init: (facts) => {
+    facts.count = 3;
+  },
+});
+
+export const system = createSystem({ module: counter });
+`,
+    );
+
+    // Reading `system.inspect` without the part throws on 2.0, so the
+    // loader must not read it to recognise a system (replay never calls it).
+    const sys = await loadSystem(tmpFile);
+    sys.start();
+    expect(sys.facts.count).toBe(3);
+    sys.destroy();
+    expect(() => sys.inspect).toThrow(
+      expect.objectContaining({
+        code: "E_FEATURE_MISSING",
+        feature: "inspect",
+      }),
+    );
+
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 

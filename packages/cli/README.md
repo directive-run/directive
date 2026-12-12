@@ -68,6 +68,8 @@ directive new orchestrator my-agent --dir ./src
 
 Load a Directive system and print structured overview: facts, constraints, resolvers, unmet requirements, inflight status.
 
+`inspect`, `explain` and `graph` read `system.inspect()`, so on Directive 2.0 the file's system must be built with the inspect part: `createSystem({ module, inspect: inspect() })`, with `inspect` imported from `@directive-run/core/inspect`. Without it the command stops with core's "inspect is not configured" error. `replay` loads any system.
+
 ```bash
 directive inspect src/main.ts           # Pretty-printed table
 directive inspect src/main.ts --json    # JSON output
@@ -250,7 +252,8 @@ import { getTemplate, loadSystem, detectTools } from "@directive-run/cli";
 // Generate AI rules content
 const cursorRules = getTemplate("cursor");
 
-// Load a Directive system from a TS file
+// Load a Directive system from a TS file. inspect() needs the system to
+// be built with `inspect: inspect()` from "@directive-run/core/inspect".
 const system = await loadSystem("./src/main.ts");
 const inspection = system.inspect();
 

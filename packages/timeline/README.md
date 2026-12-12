@@ -63,10 +63,13 @@ export default defineConfig({
 ```ts
 import { expect, it } from 'vitest';
 import { createSystem } from '@directive-run/core';
+import { observe } from '@directive-run/core/observe';
 import { recordTimeline } from '@directive-run/timeline';
 
 it('completes the load chain', async () => {
-  const sys = createSystem({ module: createMyModule(deps) });
+  // recordTimeline subscribes through system.observe(), so the system
+  // needs the observe part.
+  const sys = createSystem({ module: createMyModule(deps), observe: observe() });
   recordTimeline(sys, { id: expect.getState().currentTestName! });
 
   sys.start();
@@ -86,7 +89,8 @@ renders it on failure.
 
 ## Why this works
 
-Every Directive `System` exposes `system.observe(observer)`, a typed
+A Directive `System` built with `observe: observe()` (from
+`@directive-run/core/observe`) exposes `system.observe(observer)`, a typed
 event stream of:
 
 - `fact.change` – every fact write, with prev / next values
@@ -115,7 +119,7 @@ a timeline mid-test or attach it to a custom error message:
 ```ts
 import { recordTimeline, getTimeline, formatTimeline } from '@directive-run/timeline';
 
-const sys = createSystem({ ... });
+const sys = createSystem({ module: myModule, observe: observe() });
 recordTimeline(sys, { id: 'load' });
 sys.start();
 sys.events.LOAD();
