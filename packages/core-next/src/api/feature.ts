@@ -11,6 +11,7 @@
  */
 
 import isDevelopment from "#is-development";
+import type { WithFeature } from "../types/features.js";
 import type { SystemContext, SystemPart } from "./core.js";
 import { featureMissing } from "./missing.js";
 
@@ -57,12 +58,15 @@ const MEMBERS: Record<string, string[]> = {
 
 /**
  * True when `system` was built with `feature` (the factory, a value it made,
- * or the slot's name). Never throws.
+ * or the slot's name). Never throws. A type guard: in the true branch each
+ * member the slot adds has its configured type (`system.history.goBack()`
+ * compiles after `hasFeature(system, history)`); the false branch keeps
+ * `system`'s type.
  */
-export const hasFeature = (
-  system: unknown,
-  feature: string | Feature | (() => Feature),
-): boolean => {
+export const hasFeature = <Sys, Name extends string>(
+  system: Sys,
+  feature: Name | Feature<Name> | (() => Feature<Name>),
+): system is Sys & WithFeature<Sys, Name> => {
   const slot =
     typeof feature === "string"
       ? feature

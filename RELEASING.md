@@ -177,9 +177,26 @@ What each proves (exit 0 on each):
 - **consumer:alpha** (the gate) is the alpha's lab check, except that the
   2.0 copy of the lab is first run through the built CLI's `migrate 2`
   (`--cli` to use another) and a second `migrate 2 --check` must find
-  nothing left, before the beta is installed, built, served and compared
-  with 1.35. With no lab on disk it exits 2 and claims nothing. Do not
-  share the beta until this gate exits 0.
+  nothing left, then the settle patch below must apply and leave no
+  `TODO(directive-2)` line, before the beta is installed, built, served
+  and compared with 1.35. With no lab on disk it exits 2 and claims
+  nothing. Do not share the beta until this gate exits 0.
+
+**The settle patch.** The codemod rewrites what it can prove and leaves a
+`// TODO(directive-2):` line where a person has to decide; on the lab that is
+four lines (the devtools read `system.history` and `system.onHistoryChange`
+on a system whose `history()` is on only in development, and `inspect()` was
+added to the one system because the devtools' use could not be traced to it).
+A user settles them by hand, as MIGRATION.md says: probe with
+`hasFeature(system, historyFeature)` and return the same no-op 1.35's `null`
+path returned, keep the `inspect()` the devtools use, and delete the TODOs.
+`packages/core-next/scripts/alpha/consumer-settle.patch` is exactly that
+edit, and the gate applies it after `migrate 2` with `git apply`, because
+the beta has to build the way a user's migrated app builds (with the TODOs
+left, the lab's `tsc` fails, and that is the codemod asking for a person, not
+a beta fault). The gate fails if the patch no longer applies or a TODO is
+left after it: a codemod change that adds, moves or rewords a TODO needs a
+matching patch change, made the way the guide says, in the same pull request.
 
 Publishing waits for the owner's go: no GitHub prerelease, no tag and no
 npm publish of either tarball until Jason says so. When he does, step 5 of

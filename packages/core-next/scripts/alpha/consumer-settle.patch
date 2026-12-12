@@ -1,0 +1,40 @@
+diff --git a/src/implementations/directive/devtools.ts b/src/implementations/directive/devtools.ts
+index 22cc4a9..515cfc2 100644
+--- a/src/implementations/directive/devtools.ts
++++ b/src/implementations/directive/devtools.ts
+@@ -1,12 +1,12 @@
++import { hasFeature } from "@directive-run/core";
++import { history as historyFeature } from "@directive-run/core/history";
+ import type GUI from "lil-gui";
+ import type { ApertureSystem } from "./index";
+ 
+ // Dev panel folder: rewind and replay the scene's recognizable moments, and inspect the system
+-// TODO(directive-2): the system passed in as `system` uses inspect; every createSystem whose system reaches here needs `inspect: inspect()` from "@directive-run/core/inspect"
+ export const mountTimeTravel = (gui: GUI, system: ApertureSystem) => {
+-  // TODO(directive-2): cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)
++  if (!hasFeature(system, historyFeature)) return () => {};
+   const history = system.history;
+-  if (!history) return () => {};
+ 
+   const folder = gui.addFolder("Directive · time travel");
+   const status = { moment: "0 / 0" };
+@@ -19,7 +19,6 @@ export const mountTimeTravel = (gui: GUI, system: ApertureSystem) => {
+   folder.add({ back: () => history.goBack() }, "back").name("◀ rewind one moment");
+   folder.add({ forward: () => history.goForward() }, "forward").name("forward one moment ▶");
+   folder.add({ log: () => console.log(system.inspect()) }, "log").name("log inspect() to console");
+-  // TODO(directive-2): cannot tell whether this system configures history: in 2.0 reading it throws (1.35 gave null); add `history: history()` to createSystem or probe with hasFeature(system, history)
+   const unsubscribe = system.onHistoryChange(refresh);
+   refresh();
+ 
+diff --git a/src/implementations/directive/index.ts b/src/implementations/directive/index.ts
+index 86c5e46..730fc76 100644
+--- a/src/implementations/directive/index.ts
++++ b/src/implementations/directive/index.ts
+@@ -14,7 +14,6 @@ import { createSceneModule, frameOf } from "./modules/scene";
+ import type { ApertureDeps } from "./schemas";
+ 
+ // Three modules, one system: the frame-coupled scene, the guestbook, and a read-only announcer
+-// TODO(directive-2): added inspect() because inspect is used in src/implementations/directive/devtools.ts and could not be traced to one system; remove if this system never uses it
+ const createApertureSystem = (deps: ApertureDeps) =>
+   createSystem({
+     modules: { scene: createSceneModule(deps), notes: createNotesModule(deps), announcer: createAnnouncerModule(deps) },
