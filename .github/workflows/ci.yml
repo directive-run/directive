@@ -11,7 +11,8 @@ name: CI
 # so a red run could merge beside a skipped twin (#205 did).
 on:
   push:
-    branches: [main]
+    # release/1.x carries 1.x patches once main holds 2.0 (RELEASING.md).
+    branches: [main, release/1.x]
   pull_request:
 
 concurrency:
@@ -39,25 +40,22 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # fetch-api-reference.sh is no longer used by CI or the release, but
+      # core-next's alpha api-reference script still checks against it.
       - name: Major-aware API reference selection test
         run: scripts/__tests__/fetch-api-reference.test.sh
 
-      # Must precede the build. The knowledge package builds api-skeleton.md
-      # from docs/generated/api-reference.json, which lives in the sibling
-      # directive-docs repo — absent on a runner that checks out this
-      # repository alone. That build step now fails rather than emitting a
-      # placeholder, because the placeholder is how a stub reached npm, so the
-      # file has to be on disk before `build` runs rather than after it.
-      #
-      # directive-docs uploads the same JSON to the latest GitHub release on
-      # each cut. A failed fetch fails the job: the build immediately after it
-      # cannot succeed without this file, and stopping here says why in one
-      # line instead of surfacing as a confusing build error two steps later.
-      - name: Fetch api-reference.json from the newest release carrying it
-        run: .github/scripts/fetch-api-reference.sh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The publish decision release.yml runs (branch, major gate, dist-tag),
+      # with npm and pnpm stubbed.
+      - name: Release publish decision test
+        run: node --test scripts/__tests__/release-publish.test.mjs
 
+      # No api-reference.json is downloaded. With none on disk the knowledge
+      # build keeps the committed api-skeleton.md, which was generated from a
+      # tree and reviewed, so these jobs describe the tree they build rather
+      # than the last release (whose reference does not exist yet for a new
+      # major). Only the release generates the reference, from its own tree,
+      # and it sets REQUIRE_API_REFERENCE=1 so a missing file stops it there.
       - run: pnpm -r --filter './packages/*' build
 
       # --silent=passed-only keeps console output for failing tests only. The
@@ -99,25 +97,6 @@ jobs:
 
       # Ratchet: no new `as any` casts on system objects in packages/ai/src.
       - run: pnpm check:ai-casts
-
-      - name: Check knowledge freshness
-        # Soft-warns instead of failing CI. The check IS valuable for
-        # catching mid-cycle drift (someone edited a source export
-        # without regenerating api-skeleton.md), but EVERY first commit
-        # after a release trips it — the just-published release contains
-        # the new exports' api-reference.json, but the committed
-        # api-skeleton.md was generated against the previous release. We
-        # don't want a recurring red CI on every post-release commit; we
-        # do want the drift surfaced for human review. Annotation +
-        # truncated diff give the reviewer enough to decide.
-        run: |
-          pnpm --filter @directive-run/knowledge generate
-          if ! git diff --quiet packages/knowledge/api-skeleton.md; then
-            echo "::warning title=api-skeleton.md drift::Knowledge api-skeleton.md does not match regeneration against the latest release's api-reference.json. This is EXPECTED on the first commit after a release (new exports just shipped). If you see it mid-cycle, run \`pnpm --filter @directive-run/knowledge generate\` locally and commit the result."
-            echo "---drift diff (truncated to 60 lines)---"
-            git diff packages/knowledge/api-skeleton.md | head -60
-            echo "---end drift diff---"
-          fi
 
       - name: Check plugin skills freshness
         run: |
@@ -357,13 +336,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Same reason as the build-and-test job: the build needs
-      # api-reference.json on disk before it runs.
-      - name: Fetch api-reference.json from the newest release carrying it
-        run: .github/scripts/fetch-api-reference.sh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - run: pnpm -r --filter './packages/*' build
 
       - run: pnpm check:packages
@@ -387,13 +359,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Same reason as the build-and-test job: the build needs
-      # api-reference.json on disk before it runs.
-      - name: Fetch api-reference.json from the newest release carrying it
-        run: .github/scripts/fetch-api-reference.sh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - run: pnpm -r --filter './packages/*' build
 
       - name: Type-check examples
@@ -412,14 +377,6 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-
-      # Same reason as the build-and-test job: building the packages requires
-      # api-reference.json on disk, and this runner has no sibling docs
-      # checkout either.
-      - name: Fetch api-reference.json from the newest release carrying it
-        run: .github/scripts/fetch-api-reference.sh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - run: pnpm -r --filter './packages/*' build
 

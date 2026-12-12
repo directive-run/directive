@@ -2,7 +2,9 @@ name: Release
 
 on:
   push:
-    branches: [main, next]
+    # main: the stable line. release/1.x: 1.x patches after main moves to 2.x
+    # (RELEASING.md). next: the old prerelease line, unused.
+    branches: [main, next, release/1.x]
     paths:
       - "packages/**"
       - ".changeset/**"
@@ -18,6 +20,11 @@ jobs:
       published: ${{ steps.changesets.outputs.published }}
       pullRequestNumber: ${{ steps.changesets.outputs.pullRequestNumber }}
     runs-on: ubuntu-latest
+    env:
+      # The knowledge build fails without api-reference.json instead of keeping
+      # the committed api-skeleton.md, which is what it does in CI. This job
+      # publishes the skeleton, so it must come from this tree.
+      REQUIRE_API_REFERENCE: "1"
     permissions:
       contents: write
       pull-requests: write
@@ -54,14 +61,23 @@ jobs:
       # last version's exports, and nothing failed, because the skeleton was
       # regenerated consistently from the stale file. Generate it here instead.
       # The extractor resolves @directive-run/ai's re-exports through core's
-      # built types, so core builds first.
+      # built types, so core builds first. Core's directory is looked up by
+      # package name, because the 2.0 name swap moves the name to another
+      # directory and leaves packages/core as the private 1.x copy.
       - name: Generate api-reference.json from this tree
         run: |
+          # @directive-run/toolkit is a restricted npm package: NPM_TOKEN must be
+          # able to read it. When it cannot, npm answers 404, and every release
+          # from 2026-11-21 stopped here, before any publish. Say what to fix.
+          if ! npm i -g @directive-run/toolkit@latest; then
+            echo "::error title=Cannot install @directive-run/toolkit::NPM_TOKEN cannot read the restricted package @directive-run/toolkit (npm answers 404). Nothing was published. The owner must give NPM_TOKEN read access to it: see RELEASING.md, 'The release needs the toolkit'."
+            exit 1
+          fi
           pnpm --filter @directive-run/core build
-          npm i -g @directive-run/toolkit@latest
+          core_dir=$(node .github/scripts/release-publish.mjs core-dir)
           mkdir -p ../directive-docs/docs/generated
           extract-api-docs \
-            --packages packages/core-next,packages/ai \
+            --packages "${core_dir},packages/ai" \
             --out ../directive-docs/docs/generated
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -89,24 +105,26 @@ jobs:
         run: pnpm smoke:install
 
       # Release lines must not cross. `next` carries the prerelease line and
-      # must be in changesets pre mode (.changeset/pre.json); `main` is the
-      # stable line and must not be. Either mismatch would publish a stable
-      # version under the `next` tag, or a prerelease under `latest`.
+      # must be in changesets pre mode (.changeset/pre.json); `main` and
+      # `release/1.x` are stable lines and must not be. Either mismatch would
+      # publish a stable version under the `next` tag, or a prerelease where a
+      # stable version belongs.
       - name: Guard release line matches changesets mode
         run: |
           if [ "${GITHUB_REF_NAME}" = "next" ] && [ ! -f .changeset/pre.json ]; then
-            echo "::error title=next is not in pre mode::.changeset/pre.json is missing on the next branch. See RELEASING.md, 'Starting the 2.0 prerelease line'."
+            echo "::error title=next is not in pre mode::.changeset/pre.json is missing on the next branch."
             exit 1
           fi
           # `changeset pre exit` leaves pre.json with mode "exit" until `changeset version`
-          # consumes it, so only mode "pre" means main is still in pre mode.
-          if [ "${GITHUB_REF_NAME}" = "main" ] && [ -f .changeset/pre.json ] && [ "$(jq -r .mode .changeset/pre.json)" = "pre" ]; then
-            echo "::error title=main is in pre mode::.changeset/pre.json exists on main; publishing would tag prereleases. Exit pre mode first."
+          # consumes it, so only mode "pre" means the branch is still in pre mode.
+          if { [ "${GITHUB_REF_NAME}" = "main" ] || [ "${GITHUB_REF_NAME}" = "release/1.x" ]; } && [ -f .changeset/pre.json ] && [ "$(jq -r .mode .changeset/pre.json)" = "pre" ]; then
+            echo "::error title=${GITHUB_REF_NAME} is in pre mode::.changeset/pre.json exists on ${GITHUB_REF_NAME}; publishing would tag prereleases. Exit pre mode first."
             exit 1
           fi
 
       # Snapshot of the registry's `latest` before anything is published, so
-      # the post-publish check can prove `next` left it alone.
+      # the post-publish check can prove `next` and `release/1.x` left it alone
+      # (or, on release/1.x, moved it only forward within 1.x).
       - name: Record npm latest dist-tag
         id: latest_before
         run: echo "version=$(npm view @directive-run/core dist-tags.latest || true)" >> "$GITHUB_OUTPUT"
@@ -127,11 +145,20 @@ jobs:
           # `execFile`, not a shell, so the `&&` must live inside a
           # package.json script — not on this line.
           version: pnpm run changeset:version
-          # main: exactly `pnpm changeset publish`, as before. next: explicit
-          # `--tag next` so a prerelease can never land on `latest`.
-          publish: ${{ github.ref_name == 'next' && 'pnpm changeset publish --tag next' || 'pnpm changeset publish' }}
+          # The action runs this only when no changesets are pending (the
+          # Version Packages PR was merged), so it never affects that PR's
+          # update. The script decides per branch and then runs
+          # `pnpm changeset publish`: on main a new core major refuses unless
+          # ALLOW_MAJOR_PUBLISH names it; release/1.x publishes 1.x only and
+          # under the `v1-latest` dist-tag whenever `latest` is newer than the
+          # tree; next keeps `--tag next`. Tests:
+          # scripts/__tests__/release-publish.test.mjs.
+          publish: node .github/scripts/release-publish.mjs
           createGithubReleases: true
         env:
+          # Repository variable, set by the owner only for a major publish and
+          # deleted afterwards (RELEASING.md, "Shipping 2.0.0").
+          ALLOW_MAJOR_PUBLISH: ${{ vars.ALLOW_MAJOR_PUBLISH }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -198,7 +225,9 @@ jobs:
       # Dist-tag safety. On main, `latest` must become the version just
       # published (retried: the registry lags). On next, `latest` must be
       # exactly what it was before the run and must not be a prerelease or a
-      # newer major than the stable line.
+      # newer major than the stable line. On release/1.x, `latest` moves only
+      # when it was 1.x before the run and core was published at a newer
+      # version; then it must become that version. Otherwise it must not move.
       - name: Verify npm dist-tags
         if: steps.changesets.outputs.published == 'true'
         env:
@@ -219,6 +248,20 @@ jobs:
             exit 0
           fi
           want=$(echo "$PUBLISHED" | jq -r '[.[] | select(.name == "@directive-run/core")][0].version // empty')
+          if [ "${GITHUB_REF_NAME}" = "release/1.x" ]; then
+            expected=$(node .github/scripts/release-publish.mjs expected-latest "$BEFORE" "$want")
+            if [ "$expected" = "$BEFORE" ]; then
+              latest=$(npm view @directive-run/core dist-tags.latest || true)
+              if [ "$latest" != "$BEFORE" ]; then
+                echo "::error title=latest moved on release/1.x::latest was ${BEFORE} before this run and is ${latest} now. This publish must not move latest."
+                exit 1
+              fi
+              echo "Verify: latest unchanged at ${latest}"
+              exit 0
+            fi
+            # A 1.x patch over a 1.x latest: the same forward check main makes.
+            want="$expected"
+          fi
           if [ -z "$want" ]; then
             # Core was not part of this publish: latest must simply not have moved to a prerelease.
             latest=$(npm view @directive-run/core dist-tags.latest || true)
@@ -274,6 +317,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      # As in the release job: the knowledge build must use the reference
+      # generated below, never keep the committed skeleton.
+      REQUIRE_API_REFERENCE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -284,29 +331,33 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
 
-      # This job generates the next api-reference.json, but it has to build
-      # the packages before it can, and that build needs the current one. Not
-      # circular — it reads the previous release's file and publishes a fresh
-      # one below.
-      # Major-aware: only releases of this tree's major are considered.
-      - name: Fetch api-reference.json from the newest release carrying it
-        run: .github/scripts/fetch-api-reference.sh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - run: pnpm -r --filter './packages/*' build
-
-      - name: Install docs tooling
-        run: npm i -g @directive-run/toolkit@latest
+      # The reference attached below describes this tree: the version just
+      # published. It used to be fetched from the newest release first (the
+      # knowledge build needs one on disk), which describes the release before
+      # this one and does not exist for a new major's first release. Generate
+      # it here, as the release job does, then build with it. The extractor
+      # resolves @directive-run/ai's re-exports through core's built types, so
+      # core builds first.
+      - name: Generate api-reference.json from this tree
+        run: |
+          # @directive-run/toolkit is a restricted npm package: NPM_TOKEN must be
+          # able to read it (npm answers 404 when it cannot). This job runs after
+          # the publish, so a failure here leaves the release without its docs.
+          if ! npm i -g @directive-run/toolkit@latest; then
+            echo "::error title=Cannot install @directive-run/toolkit::NPM_TOKEN cannot read the restricted package @directive-run/toolkit (npm answers 404). The packages are published, but the API reference and knowledge bundle were not attached to the release. The owner must give NPM_TOKEN read access to it: see RELEASING.md, 'The release needs the toolkit'."
+            exit 1
+          fi
+          pnpm --filter @directive-run/core build
+          core_dir=$(node .github/scripts/release-publish.mjs core-dir)
+          mkdir -p docs-artifacts ../directive-docs/docs/generated
+          extract-api-docs \
+            --packages "${core_dir},packages/ai" \
+            --out docs-artifacts
+          cp docs-artifacts/api-reference.json ../directive-docs/docs/generated/api-reference.json
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Extract API docs
-        run: |
-          mkdir -p docs-artifacts
-          extract-api-docs \
-            --packages packages/core-next,packages/ai \
-            --out docs-artifacts
+      - run: pnpm -r --filter './packages/*' build
 
       - name: Bundle knowledge
         run: |
@@ -321,7 +372,7 @@ jobs:
           # tag carries the tree's major (fetch-api-reference.sh selects by
           # tag major). Fall back only to the newest release of the SAME major:
           # never attach this tree's docs to another major's release.
-          VERSION=$(node -p "require('./packages/core-next/package.json').version")
+          VERSION=$(node .github/scripts/release-publish.mjs core-version)
           MAJOR="${VERSION%%.*}"
           TAG="@directive-run/core@${VERSION}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
