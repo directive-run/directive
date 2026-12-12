@@ -60,7 +60,11 @@ jobs:
 
       - run: pnpm -r --filter './packages/*' build
 
-      - run: pnpm test -- --run
+      # --silent=passed-only keeps console output for failing tests only. The
+      # suite's development warnings flood stderr, and vitest's main thread
+      # has repeatedly missed a worker call ("Timeout calling onTaskUpdate")
+      # after every test passed (#486, #491, main at d0ef0f2a).
+      - run: pnpm test -- --run --silent=passed-only
 
       - run: pnpm lint
 
