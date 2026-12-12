@@ -66,8 +66,14 @@ jobs:
       # directory and leaves packages/core as the private 1.x copy.
       - name: Generate api-reference.json from this tree
         run: |
+          # @directive-run/toolkit is a restricted npm package: NPM_TOKEN must be
+          # able to read it. When it cannot, npm answers 404, and every release
+          # from 2026-11-21 stopped here, before any publish. Say what to fix.
+          if ! npm i -g @directive-run/toolkit@latest; then
+            echo "::error title=Cannot install @directive-run/toolkit::NPM_TOKEN cannot read the restricted package @directive-run/toolkit (npm answers 404). Nothing was published. The owner must give NPM_TOKEN read access to it: see RELEASING.md, 'The release needs the toolkit'."
+            exit 1
+          fi
           pnpm --filter @directive-run/core build
-          npm i -g @directive-run/toolkit@latest
           core_dir=$(node .github/scripts/release-publish.mjs core-dir)
           mkdir -p ../directive-docs/docs/generated
           extract-api-docs \
@@ -334,8 +340,14 @@ jobs:
       # core builds first.
       - name: Generate api-reference.json from this tree
         run: |
+          # @directive-run/toolkit is a restricted npm package: NPM_TOKEN must be
+          # able to read it (npm answers 404 when it cannot). This job runs after
+          # the publish, so a failure here leaves the release without its docs.
+          if ! npm i -g @directive-run/toolkit@latest; then
+            echo "::error title=Cannot install @directive-run/toolkit::NPM_TOKEN cannot read the restricted package @directive-run/toolkit (npm answers 404). The packages are published, but the API reference and knowledge bundle were not attached to the release. The owner must give NPM_TOKEN read access to it: see RELEASING.md, 'The release needs the toolkit'."
+            exit 1
+          fi
           pnpm --filter @directive-run/core build
-          npm i -g @directive-run/toolkit@latest
           core_dir=$(node .github/scripts/release-publish.mjs core-dir)
           mkdir -p docs-artifacts ../directive-docs/docs/generated
           extract-api-docs \

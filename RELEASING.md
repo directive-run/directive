@@ -71,6 +71,29 @@ is unused and a follow-up removes it.
   because core-next's `api-reference:alpha` script checks against it, and its
   test still runs in CI.
 
+## The release needs the toolkit (owner)
+
+Both release jobs install `@directive-run/toolkit`, a restricted npm package,
+with `NPM_TOKEN`. Since 2026-11-21 npm answers 404 for it (the last green
+Release run was on 2026-11-20; `NPM_TOKEN` was last set on 2026-09-01), so
+every Release run has stopped at "Generate api-reference.json from this tree",
+before the Version Packages pull request is updated and before any publish.
+Nothing published, but the publish gate, the `release/1.x` path and the
+docs-artifacts job have not run end to end since. To fix:
+
+1. At <https://www.npmjs.com/> (signed in as an owner of `@directive-run`),
+   open Access Tokens, Generate New Token, Granular Access Token. Packages
+   and scopes: Read and write, scope `@directive-run` (the release reads the
+   toolkit and publishes the packages with the same token).
+2. Paste it as the `NPM_TOKEN` secret at
+   <https://github.com/directive-run/directive/settings/secrets/actions>
+   (Update on `NPM_TOKEN`).
+3. Re-run the latest failed Release run on `main` from
+   <https://github.com/directive-run/directive/actions/workflows/release.yml>.
+   It passes the toolkit step. With changesets pending it only updates the
+   Version Packages pull request; a run for a merged Version Packages pull
+   request goes on to the publish gate.
+
 ## Shipping 2.0.0 (owner)
 
 Once the 2.0 split is on `main`, the Version Packages pull request shows
@@ -129,6 +152,7 @@ change.
 - [ ] This pipeline (two lines, the publish gate, CI that describes its own
       tree) is on `main`.
 - [ ] `release/1.x` is cut from `main` (above).
+- [ ] Release runs get past the toolkit step (`NPM_TOKEN`, above).
 - [ ] The swap commit: `packages/core-next` takes the name
       `@directive-run/core` (not private, version), `packages/core` becomes
       the private `@directive-run/core-v1`, and it also updates the bench v1
