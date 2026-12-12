@@ -170,11 +170,34 @@ export const READ_RULES: ReadonlyArray<{
 ];
 
 /**
+ * F5: every adapter export that reads `system.inspect()` when called,
+ * directly or through a helper (`computeInspectState`). Derived from the
+ * adapters' source; `migrate-2-inspect-readers.test.ts` fails when an
+ * adapter gains one that is not listed here. `arg` is the system argument.
+ * - react, vue, svelte, solid: useInspect, useConstraintStatus
+ * - svelte: createInspectStore
+ * - lit: InspectController, ConstraintStatusController (`new`), and their
+ *   factories createInspect, createConstraintStatus (host first)
+ */
+export const INSPECT_READERS: ReadonlyArray<{ callee: string; arg?: number }> =
+  [
+    { callee: "useInspect" },
+    { callee: "useConstraintStatus" },
+    { callee: "createInspectStore" },
+    { callee: "InspectController", arg: 1 },
+    { callee: "ConstraintStatusController", arg: 1 },
+    { callee: "createInspect", arg: 1 },
+    { callee: "createConstraintStatus", arg: 1 },
+  ];
+
+/**
  * Rule 6 (F17–F20) and F21: calls that need features on the system they
  * attach to. `plugin` calls are traced to the `createSystem` whose
  * `plugins:` reaches them; `system-arg` calls take the system as argument 0.
  * `unless` drops features when the call's options object sets `key: true`
- * literally (the audit ledger needs meta only to redact PII).
+ * literally (the audit ledger needs meta only to redact PII). `arg` is the
+ * index of the system argument when it is not 0 (Lit controllers and their
+ * factories take the host first); a `system-arg` rule matches `new` too.
  */
 export const CONSUMER_RULES: ReadonlyArray<{
   row: string;
@@ -182,6 +205,7 @@ export const CONSUMER_RULES: ReadonlyArray<{
   kind: "plugin" | "system-arg";
   features: readonly FeatureName[];
   unless?: { key: string; features: readonly FeatureName[] };
+  arg?: number;
 }> = [
   {
     row: "F17",
@@ -239,12 +263,13 @@ export const CONSUMER_RULES: ReadonlyArray<{
     kind: "system-arg",
     features: ["dynamic"],
   },
-  {
+  ...INSPECT_READERS.map(({ callee, arg }) => ({
     row: "F5",
-    callee: "useInspect",
-    kind: "system-arg",
-    features: ["inspect"],
-  },
+    callee,
+    kind: "system-arg" as const,
+    features: ["inspect"] as FeatureName[],
+    ...(arg === undefined ? {} : { arg }),
+  })),
 ];
 
 /** Consumers must be imported from a Directive package. */
