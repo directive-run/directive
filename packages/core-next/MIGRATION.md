@@ -383,6 +383,16 @@ All numbers are production builds with esbuild, minified and gzipped, from `node
 
 **The B4 measurement (#477) agrees.** On the same app before the final landing: 49,463 B on 1.35 and 31,980 B on 2.0, 35.3% smaller (esbuild, from source, gzip). With Vite on built packages: 46,265 B and 31,630 B, 31.6% smaller. Today's 2.0 figure is 43 B larger than at B4. Your app will differ.
 
+### What the codemod follows (after option A)
+
+The codemod traces a definition to the systems it reaches, through helpers, and rewrites or flags what it finds. Each line below was re-run on a small sample against `packages/cli/dist/cli.js` built at `a5502408`.
+
+- **Helper parameters.** If a helper's parameter reaches a module definition, the codemod follows it even when the helper also uses the parameter for something else (for example `if (flag) console.log(mod.id)`). A call argument it cannot follow gets its own TODO at that call. Before, the whole helper got one TODO.
+- **Sources.** A local factory whose calls sit in a `sources:` map that is passed to a helper is wrapped in `source()`. So is a `const` that holds a source definition, wrapped once where it is declared (F11).
+- **`derive.register` and `derive.assign`.** They are checked when the container is cast, as in `(system.derive as any).register(...)`. A `compute` that is a non-function literal (`null`, `42`, a string or an array) needs `predicates()`, as in 1.35's data path (F13). The codemod adds it to the system. A definition it cannot see gets a TODO at the call.
+- **`assertDynamic` and `assertNotDynamic`** from `@directive-run/core/testing` need `dynamic()` on the system they check (F9). The codemod adds it, or leaves a TODO when it cannot trace the system.
+- **Tags need `meta()` (F7).** A module that declares tags (`t.x().meta({ tags })` or `meta: { tags }`) gets `meta: meta()` on every `createSystem` it reaches. The reason: tags drive redaction, and 2.0 checks them only when the system configures `meta()`. When the module cannot be traced to its systems, the codemod leaves a TODO telling you to add `meta: meta()` to every `createSystem` built from it.
+
 ## Known limits
 
 | Limit | What it means for you |
@@ -394,13 +404,13 @@ All numbers are production builds with esbuild, minified and gzipped, from `node
 | **The data-form check depends on order** | Once a module object has run on a system with `predicates()`, a later `createSystem` with the same module object and no `predicates()` does not throw. A runtime probe confirmed this on `230bf41c`. Pass `predicates()` on every system that gets the module. |
 | **Codemod limits D1 to D7** | Found in the R5 dry runs on five real apps. D1 to D4 are fixed on `main` and D5 is reduced. See the next table. |
 
-| Id | Codemod limit | Status on `230bf41c` |
+| Id | Codemod limit | Status on `a5502408` |
 |---|---|---|
 | D1 | A module name that is not a literal was read as the definition, giving a stray F13 TODO | Fixed. Re-checked with a probe: no TODO |
 | D2 | A system made by an imported factory was not traced, giving a stray F5 TODO | Fixed. Re-checked: the factory gets `inspect()`, no TODO |
-| D3 | A local helper that returns a source literal was not traced, giving TODOs instead of a wrap | Fixed. Re-checked: `source()` is added inside the helper |
+| D3 | A local helper that returns a source literal was not traced, giving TODOs instead of a wrap | Fixed. Re-checked: `source()` is added inside the helper. Local factories in a sources map passed to a helper, and a `const` holding a source definition, are wrapped too |
 | D4 | A non-Directive function named like a Directive one (your own `createTestSystem`) got a TODO | Fixed. Re-checked: no TODO |
-| D5 | Library code that takes a system as a parameter gets many near-identical TODOs | Reduced, not gone. One TODO per function that uses the parameter, and the feature is still added to every system in the run. Settle it once per library |
+| D5 | Library code that takes a system as a parameter gets many near-identical TODOs | Reduced further. A helper parameter that reaches a module definition is followed even when the helper uses it elsewhere too, and an argument it cannot follow gets a TODO at that call. Untraceable uses still add the feature to every system in the run. Settle it once per library |
 | D6 | An exported factory that returns a plain `SourceDef` is not flagged | Still present, by design: it sits outside any `sources:` map. Its users get a TODO at their own `sources:` entry. Wrap the return value in `source()` in the factory |
 | D7 | Added imports may land after relative imports, and edited lines can pass 90 characters | Not re-checked. Run your formatter and linter after the codemod |
 
@@ -416,7 +426,7 @@ These are deferred. Do not expect them in 2.0:
 
 - **Code samples:** every TypeScript block was extracted into a scratch project and type-checked with TypeScript 5.9.3 against core-next's built declarations at `230bf41c`. Blocks that use `module` were checked with a small module declared ahead of them. The 1.35 lines appear as comments.
 - **Runtime claims:** the error messages, the plugin logging, `history: false`, hidden members, `await system.events` and the data-form order were checked by a Node probe against core-next's development and production builds.
-- **Codemod output:** the dry-run and TODO lines above are real output from `packages/cli/dist/cli.js` built at `230bf41c`. `--check` exited 0 after a run.
+- **Codemod output:** the dry-run and TODO lines above are real output from `packages/cli/dist/cli.js` built at `230bf41c`. `--check` exited 0 after a run. The "What the codemod follows" section and the D3 and D5 rows were re-run on 5-line samples against a build at `a5502408`.
 - **Sizes:** `node packages/core-next/scripts/size.mjs`, exit 0.
 
 ## Sources
