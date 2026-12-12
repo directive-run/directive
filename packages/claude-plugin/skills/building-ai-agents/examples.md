@@ -29,6 +29,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -245,7 +246,7 @@ const pipelineModule = createModule("pipeline", {
 
 export const system = createSystem({
   module: pipelineModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "ai-checkpoint" })],
 });
 
@@ -522,6 +523,7 @@ import {
   createCircuitBreaker,
   devtoolsPlugin,
 } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -723,7 +725,7 @@ const routerModule = createModule("router", {
 
 export const system = createSystem({
   module: routerModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "provider-routing" })],
 });
 

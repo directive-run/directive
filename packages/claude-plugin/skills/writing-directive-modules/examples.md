@@ -114,6 +114,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Constants
@@ -413,7 +414,7 @@ const contactForm = createModule("contact-form", {
 
 export const system = createSystem({
   module: contactForm,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "contact-form" })],
 });
 ```
@@ -446,6 +447,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Constants
@@ -632,7 +634,7 @@ const newsletter = createModule("newsletter", {
 
 export const system = createSystem({
   module: newsletter,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "newsletter" })],
 });
 ```
@@ -887,7 +889,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { processCheckout, validateCoupon } from "./mock-api.js";
 
 // ============================================================================
@@ -1281,8 +1285,8 @@ export const system = createSystem({
     auth: authModule,
   },
   plugins: [devtoolsPlugin({ name: "shopping-cart", panel: true })],
-  history: { maxSnapshots: 50 },
-  trace: true,
+  history: history({ maxSnapshots: 50 }),
+  trace: trace(),
 });
 ```
 
@@ -1313,6 +1317,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin, persistencePlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -1602,7 +1607,7 @@ export const system = createSystem({
     wizard: wizardModule,
     validation: validationModule,
   },
-  trace: true,
+  trace: trace(),
   plugins: [
     devtoolsPlugin({ name: "form-wizard" }),
     persistencePlugin({
