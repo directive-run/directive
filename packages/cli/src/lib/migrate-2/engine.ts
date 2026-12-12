@@ -730,21 +730,17 @@ class Migration {
   }
 
   // --------------------------------------------------------------------------
-  // Step 4: rule 6 (F17–F20) plugins, F21 helpers, F5 inspect readers
+  // Step 4: rule 6 (F17–F20) plugins, F21 helpers, useInspect
   // --------------------------------------------------------------------------
 
   private scanConsumers(file: SourceFile): void {
-    const calls: (CallExpression | NewExpression)[] = [
-      ...file.getDescendantsOfKind(tm.SyntaxKind.CallExpression),
-      ...file.getDescendantsOfKind(tm.SyntaxKind.NewExpression),
-    ];
-    for (const call of calls) {
+    for (const call of file.getDescendantsOfKind(
+      tm.SyntaxKind.CallExpression,
+    )) {
       const origin = this.calleeOrigin(call.getExpression());
       if (!origin || !DIRECTIVE_MODULE.test(origin.module)) continue;
       const rule = CONSUMER_RULES.find((r) => r.callee === origin.name);
       if (!rule) continue;
-      // A plugin is called, never constructed.
-      if (rule.kind === "plugin" && tm.Node.isNewExpression(call)) continue;
       const opts =
         rule.unless && rule.kind === "plugin"
           ? call.getArguments()[0]
@@ -761,14 +757,13 @@ class Migration {
         this.strip(flagValue).getKind() === tm.SyntaxKind.TrueKeyword
           ? (rule.unless?.features ?? [])
           : [];
-      const label = `${tm.Node.isNewExpression(call) ? "new " : ""}${rule.callee}()`;
       for (const feature of rule.features) {
         if (skip.includes(feature)) continue;
         if (rule.kind === "plugin") {
-          this.route(call, feature, rule.row, label);
+          this.route(call, feature, rule.row, `${rule.callee}()`);
           continue;
         }
-        const arg = call.getArguments()[rule.arg ?? 0];
+        const arg = call.getArguments()[0];
         // An object literal, or a const initialised with one, is a stub the
         // helper is pointed at, never a system: no system needs the feature
         // for it. A spread could carry a system's parts, so it does not count.
@@ -783,12 +778,12 @@ class Migration {
         if (cls === "none" || cls === "untraced") {
           this.addGlobal(feature, {
             row: rule.row,
-            member: label,
+            member: `${rule.callee}()`,
             node: call,
             receiver: arg,
           });
         } else {
-          this.addNeed(cls, feature, rule.row, `${label} needs it`);
+          this.addNeed(cls, feature, rule.row, `${rule.callee}() needs it`);
         }
       }
     }
