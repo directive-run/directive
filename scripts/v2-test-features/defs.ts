@@ -11,12 +11,9 @@
  * (packages/cli/src/lib/migrate-2), which now writes the conformance suite's
  * v2 tests; the conformance shim this was first copied from is gone.
  *
- * `index.ts` uses it for test files. On the owner's decision (2026-12-06,
- * "Bridge now, wrap at split (Recommended)") the library files of
- * packages/query and packages/sources get this module's `createModule` too
- * (`library.ts`), so the module definitions they build carry `source()`
- * until those packages wrap them themselves at the package split. Never
- * shipped.
+ * `index.ts` uses it for test files only; packages/query and
+ * packages/sources wrap their own `sources:` entries in `source()` (RFC
+ * Q11). Never shipped.
  */
 
 import { FEATURE } from "../../packages/core-next/src/api/feature.js";

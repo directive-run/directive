@@ -15,6 +15,7 @@ import {
   buildEvent,
   buildKey,
   serializeKey,
+  wrapSources,
 } from "./internal.js";
 import type { ResourceState } from "./types.js";
 import { createIdleResourceState } from "./types.js";
@@ -642,44 +643,46 @@ export function createInfiniteQuery<
     // for the moment the data expires.
     effects: {},
 
-    sources: expiresCache
-      ? {
-          [`${PREFIX}${name}_gc`]: {
-            key: (facts: Record<string, unknown>) => {
-              // Cheap checks first: while the query has a key, or has already
-              // expired, the cached state is never read.
-              if (keyFn(facts) !== null || facts[triggerKey] === "expired") {
-                return null;
-              }
-              const state = facts[stateKey] as
-                | InfiniteResourceState<TData, TError>
-                | undefined;
-              if (
-                !state ||
-                state.status !== "success" ||
-                !state.dataUpdatedAt
-              ) {
-                return null;
-              }
+    sources: wrapSources(
+      expiresCache
+        ? {
+            [`${PREFIX}${name}_gc`]: {
+              key: (facts: Record<string, unknown>) => {
+                // Cheap checks first: while the query has a key, or has already
+                // expired, the cached state is never read.
+                if (keyFn(facts) !== null || facts[triggerKey] === "expired") {
+                  return null;
+                }
+                const state = facts[stateKey] as
+                  | InfiniteResourceState<TData, TError>
+                  | undefined;
+                if (
+                  !state ||
+                  state.status !== "success" ||
+                  !state.dataUpdatedAt
+                ) {
+                  return null;
+                }
 
-              return String(state.dataUpdatedAt);
-            },
-            attach: (
-              publish: QueryPublish,
-              _reportError: unknown,
-              ctx?: { readonly key: string },
-            ) => {
-              const expiresAt = Number(ctx!.key) + expireAfter;
-              const timer = setTimeout(
-                () => publish(expiredEvent, { at: ctx!.key }),
-                Math.max(0, expiresAt - Date.now()),
-              );
+                return String(state.dataUpdatedAt);
+              },
+              attach: (
+                publish: QueryPublish,
+                _reportError: unknown,
+                ctx?: { readonly key: string },
+              ) => {
+                const expiresAt = Number(ctx!.key) + expireAfter;
+                const timer = setTimeout(
+                  () => publish(expiredEvent, { at: ctx!.key }),
+                  Math.max(0, expiresAt - Date.now()),
+                );
 
-              return () => clearTimeout(timer);
+                return () => clearTimeout(timer);
+              },
             },
-          },
-        }
-      : {},
+          }
+        : {},
+    ),
 
     events: expiresCache
       ? {

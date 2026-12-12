@@ -19,6 +19,7 @@ import {
   intervalSource,
   replaceEqualDeep,
   serializeKey,
+  wrapSources,
 } from "./internal.js";
 import type { QueryDefinition, QueryOptions, ResourceState } from "./types.js";
 import { createIdleResourceState } from "./types.js";
@@ -401,7 +402,7 @@ export function createQuery<
     // a history rewind.
     effects: {},
 
-    sources: {
+    sources: wrapSources({
       ...(refetchOnWindowFocus
         ? {
             [`${PREFIX}${name}_focus`]: domEventSource(
@@ -502,7 +503,7 @@ export function createQuery<
             },
           }
         : {}),
-    },
+    }),
 
     events: {
       ...(refetchOnWindowFocus
