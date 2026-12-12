@@ -17,6 +17,24 @@ const readonlyUnmet = (file: string, text: string) =>
       )
     : text;
 
+/**
+ * core-next's DynamicResolverDef (the `def` of `system.resolvers.register`
+ * and `.assign`) with `from` replaced by `to`; throws if `from` is not in it.
+ */
+const inResolverDef =
+  (from: string, to: string) => (file: string, text: string) => {
+    const start = text.indexOf("interface DynamicResolverDef<");
+    if (!file.endsWith(".d.ts") || start < 0) {
+      return text;
+    }
+    const at = text.indexOf(from, start);
+    if (at < 0 || at > text.indexOf("\n}\n", start)) {
+      throw new Error(`${from} is not in ${file}'s DynamicResolverDef`);
+    }
+
+    return text.slice(0, at) + to + text.slice(at + from.length);
+  };
+
 describe("type contracts", () => {
   it("compile against 1.35.0's and the workspace's built declarations", () => {
     expect(compileTypeContracts()).toBe("");
@@ -67,6 +85,27 @@ describe("type contracts", () => {
     // The workspace engine alone (the check before core-next was added)
     // never sees core-next's declarations.
     expect(compileTypeContracts()).toBe("");
+  });
+
+  // RFC B5 row F12's allowance (F12Batch) sets only `def.batch` of
+  // resolvers.register/assign back to 1.35's type, and only while core-next
+  // types it as BatchOption; the rest of the System is still compared.
+  it("the F12 allowance does not cover another resolvers member", () => {
+    const out = compileTypeContracts(
+      undefined,
+      "next",
+      inResolverDef("    timeout?: number;", "    timeout?: string;"),
+    );
+    expect(out).toMatch(/check\.ts\(\d+,\d+\): error TS2344/);
+  });
+
+  it("the F12 allowance holds only while def.batch is BatchOption", () => {
+    const out = compileTypeContracts(
+      undefined,
+      "next",
+      inResolverDef("    batch?: BatchOption;", "    batch?: string;"),
+    );
+    expect(out).toMatch(/check\.ts\(\d+,\d+\): error TS2344/);
   });
 
   it("the Aperture lab's three files compile against core-next's declarations", () => {

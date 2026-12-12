@@ -24,6 +24,13 @@ name: Oracle guard
 # - The token is read-only (permissions below) and no secrets are used, so
 #   there is nothing for a fork's PR to exfiltrate.
 # - labeled/unlabeled re-run the guard when the label is added or removed.
+# - edited re-runs it when the PR's base is retargeted: rule 3's stacked-step
+#   exception and the ratchet, divergence and unshipped checks are judged
+#   against the base, so a verdict earned against another base must not stay
+#   on the head sha. The job runs on every edited event (a title or body edit
+#   too) and is never skipped for edits that leave the base alone: a skipped
+#   required check counts as passing on GitHub, so a skip would replace a
+#   failing verdict with a pass. A rerun is cheap and recomputes the verdict.
 #
 # Why workflow_dispatch exists too:
 # - The Version Packages PR is pushed by the release workflow with
@@ -58,7 +65,7 @@ name: Oracle guard
 #   base branch's copy and is the one a PR cannot rewrite.
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
   workflow_dispatch:
     inputs:
       pr:

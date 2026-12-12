@@ -1470,6 +1470,16 @@ describe("the oracle guard", () => {
       approved: "Jason, 2026-12-05",
     });
     const list = (...steps: unknown[]) => JSON.stringify({ steps });
+    // The list as it stood while the B6 steps were open. The committed list
+    // is empty now that all five have landed, so the exception's own tests
+    // run against this copy and the committed list is tested on its own.
+    const b6 = list(
+      step(461, "b6/seam-inspect-distributable"),
+      step(464, "b6/observe-meta"),
+      step(467, "b6/history"),
+      step(468, "b6/trace"),
+      step(476, "b6/dynamic"),
+    );
     const listed = { number: 461, head: "b6/seam-inspect-distributable" };
     const guard = (
       opts: {
@@ -1496,7 +1506,7 @@ describe("the oracle guard", () => {
             head: opts.head ?? listed.head,
             base: opts.base ?? "main",
           },
-          steps: opts.steps === undefined ? committed : opts.steps,
+          steps: opts.steps === undefined ? b6 : opts.steps,
         },
       ).join("\n");
     const rule3 = /changes packages\/core-next and the conformance harness/;
@@ -1526,6 +1536,12 @@ describe("the oracle guard", () => {
       const offMain = guard({ base: "b6/observe-meta" });
       expect(offMain).toMatch(rule3);
       expect(offMain).toMatch(/targets b6\/observe-meta, not main/);
+      // Bases that only look like main are not main.
+      for (const base of ["main-2", "release/main", "xmain"]) {
+        const lookalike = guard({ base });
+        expect(lookalike, base).toMatch(rule3);
+        expect(lookalike, base).toContain(`targets ${base}, not main`);
+      }
       // Another entry's head under a listed number is not that entry.
       expect(guard({ number: 461, head: "b6/history" })).toMatch(rule3);
     });
@@ -1624,21 +1640,26 @@ globalThis.fetch = async (url) => {
           );
           return { status: r.status, out: r.stdout + r.stderr };
         };
-        // Control: a PR the committed list names passes through the script.
-        const ok = run(listed.number, listed.head, [engine, harness, lock]);
+        // Control: the script passes a labelled harness-only PR, so the
+        // failures below are rule 3, not a script that fails everything.
+        const ok = run(listed.number, listed.head, [harness, lock]);
         expect(ok.out).toMatch(/\[oracle-guard\] ok/);
         expect(ok.status, ok.out).toBe(0);
-        // #999 is named only by the head's copy, whether or not it changes it.
-        for (const changed of [
-          [engine, harness, lock],
-          [engine, harness, listPath, lock],
-        ]) {
-          const sneak = run(999, "x/sneak", changed);
+        // The checkout's list is empty (every B6 step has landed), so no PR
+        // gets the exception: not #461, which the head's copy still names,
+        // and not #999, named only by the head's copy, whether or not it
+        // changes it.
+        for (const [number, head, changed] of [
+          [listed.number, listed.head, [engine, harness, lock]],
+          [999, "x/sneak", [engine, harness, lock]],
+          [999, "x/sneak", [engine, harness, listPath, lock]],
+        ] as const) {
+          const sneak = run(number, head, [...changed]);
           expect(sneak.out).toMatch(
-            /\[fetch\] \/repos\/o\/r\/pulls\/999\/files/,
+            new RegExp(`\\[fetch\\] /repos/o/r/pulls/${number}/files`),
           );
-          expect(sneak.out).toMatch(
-            /\[oracle-guard\] PR #999 \(x\/sneak -> main\)/,
+          expect(sneak.out).toContain(
+            `[oracle-guard] PR #${number} (${head} -> main)`,
           );
           expect(sneak.out).toMatch(rule3);
           expect(sneak.out).not.toMatch(/contents\/[^\s]*stacked-steps\.json/);
@@ -1745,24 +1766,37 @@ globalThis.fetch = async (url) => {
       );
     });
 
-    it("lists the B6 steps, each with the owner's approval", () => {
+    it("commits an empty list now that every B6 step has landed", () => {
       const parsed = JSON.parse(committed) as {
         $comment: string;
-        steps: Record<string, unknown>[];
+        steps: unknown[];
       };
-      expect(parsed.steps.map((s) => [s.pr, s.head])).toEqual([
-        [461, "b6/seam-inspect-distributable"],
-        [464, "b6/observe-meta"],
-        [467, "b6/history"],
-        [468, "b6/trace"],
-        [476, "b6/dynamic"],
-      ]);
-      for (const s of parsed.steps) {
-        expect(s.approved).toMatch(
-          /^Jason, 2026-12-05: "Stack and merge together \(Recommended\)"/,
-        );
-      }
+      expect(parsed.steps).toEqual([]);
       expect(parsed.$comment).toMatch(/"Build the exception \(Recommended\)"/);
+      expect(parsed.$comment).toMatch(
+        /Entries are removed once their step lands/,
+      );
+    });
+
+    it("gives no exception to anyone with an empty list", () => {
+      for (const steps of [committed, list()]) {
+        for (const [number, head] of [
+          [461, "b6/seam-inspect-distributable"],
+          [464, "b6/observe-meta"],
+          [467, "b6/history"],
+          [468, "b6/trace"],
+          [476, "b6/dynamic"],
+        ] as const) {
+          const out = guard({ number, head, steps });
+          expect(out, `#${number}`).toMatch(rule3);
+          // Not listed is not a malformed list: no reason is added.
+          expect(out, `#${number}`).not.toMatch(
+            /no stacked-step exception applies/,
+          );
+        }
+      }
+      // The same PR without the engine needs only the label.
+      expect(guard({ steps: committed, changed: [harness, lock] })).toBe("");
     });
   });
 });
