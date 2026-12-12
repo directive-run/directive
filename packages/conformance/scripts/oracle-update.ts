@@ -12,7 +12,7 @@ import { writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { defaultRepoRoot } from "../lib/core-entries.js";
 import { BASELINE_FILE, baselineFrom } from "../lib/guard.js";
-import { LOCK_FILE, computeLock } from "../lib/harness.js";
+import { LOCK_FILE, codemodRuntime, computeLock } from "../lib/harness.js";
 
 const conformanceRoot = join(defaultRepoRoot, "packages/conformance");
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -34,8 +34,9 @@ writeFileSync(
   join(conformanceRoot, LOCK_FILE),
   json({
     $comment:
-      "sha256 of every harness file (lib/harness.ts). Regenerate with `pnpm --filter @directive-run/conformance oracle:update`; a PR that changes this file needs the oracle-change label.",
+      "sha256 of every harness file (lib/harness.ts), the 2.0 codemod in packages/cli/src/lib/migrate-2 included, and the ts-morph it runs on (`runtime`). Regenerate with `pnpm --filter @directive-run/conformance oracle:update`; a PR that changes this file needs the oracle-change label.",
     files: computeLock(conformanceRoot),
+    runtime: codemodRuntime(conformanceRoot),
   }),
 );
 biome([join(conformanceRoot, LOCK_FILE)]);

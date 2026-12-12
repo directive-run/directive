@@ -1,7 +1,8 @@
 /**
  * The parts of pnpm-lock.yaml that decide which engine and runner the suite
  * gets: the conformance importer, the published core the `directive-v1`
- * alias resolves to, vitest and its @vitest packages, and every section that
+ * alias resolves to, vitest and its @vitest packages, ts-morph and
+ * @ts-morph/common (the 2.0 codemod's parser), and every section that
  * can rewrite a resolution (settings, overrides, patches, a pnpmfile).
  *
  * A change to any of them changes the oracle; the rest of the lockfile does
@@ -26,7 +27,10 @@ function wanted(key: string): boolean {
     k === "packages/conformance" ||
     k.startsWith("@directive-run/core@") ||
     k.startsWith("vitest@") ||
-    k.startsWith("@vitest/")
+    k.startsWith("@vitest/") ||
+    // The 2.0 codemod's parser (lib/harness.ts codemodRuntime).
+    k.startsWith("ts-morph@") ||
+    k.startsWith("@ts-morph/")
   );
 }
 

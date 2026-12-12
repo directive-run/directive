@@ -13,13 +13,23 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Project, SyntaxKind } from "ts-morph";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { checkCodemodTodo } from "../../lib/census.js";
 import { check } from "../../lib/check.js";
+import {
+  CODEMOD_ENTRY,
+  type V2Generation,
+  checkV2,
+  generateV2,
+  writeV2,
+} from "../../lib/v2-tests.js";
 
 // Each case does seconds of synchronous work (a full re-classification).
 // Yield a macrotask after each, so vitest's worker RPC is answered between
@@ -42,6 +52,10 @@ const SLICE = [
   "packages/conformance/layers.json",
   "packages/conformance/layers.rules.json",
   "packages/conformance/tsconfig.json",
+  // v2/tests: the codemod's output, the codemod, and the TODO ceiling.
+  "packages/conformance/v2",
+  "packages/conformance/oracle-baseline.json",
+  "packages/cli/src/lib/migrate-2",
 ];
 
 beforeAll(() => {
@@ -49,6 +63,11 @@ beforeAll(() => {
   for (const path of SLICE) {
     cpSync(join(repoRoot, path), join(copy, path), { recursive: true });
   }
+  // The copied codemod resolves ts-morph where the real one does.
+  symlinkSync(
+    join(repoRoot, "packages/cli/node_modules"),
+    join(copy, "packages/cli/node_modules"),
+  );
 });
 
 afterAll(() => {
@@ -304,5 +323,219 @@ describe("the conformance check", () => {
       "tsconfig.base.json": replaceOnce('"strict": true', '"strict": false'),
     });
     expect(failures.join("\n")).toMatch(/must keep strict: true/);
+  });
+});
+
+describe("the v2/tests check (codemod output, option A)", () => {
+  const V2 = "packages/conformance/v2/tests/core";
+  const SOURCES = `${V2}/sources.test.ts`;
+  const L8 = `${V2}/l8-system-oracle.test.ts`;
+  const V2_CLOCK = `${V2}/clock.test.ts`;
+  const TODO = "packages/conformance/v2/codemodTodo.json";
+  let gen: V2Generation;
+
+  beforeAll(async () => {
+    gen = await generateV2(copy);
+  });
+
+  /** Apply `edits`, run the v2 check (and the census's TODO check), undo. */
+  async function v2Tampered(
+    edits: Record<string, ((text: string) => string | null) | string>,
+    fresh: V2Generation | "regenerate" = gen,
+  ): Promise<string> {
+    const saved = new Map<string, string | null>();
+    try {
+      for (const [path, edit] of Object.entries(edits)) {
+        const full = join(copy, path);
+        const before = existsSync(full) ? readFileSync(full, "utf8") : null;
+        saved.set(full, before);
+        const after = typeof edit === "string" ? edit : edit(before ?? "");
+        if (after === null) {
+          rmSync(full);
+        } else {
+          writeFileSync(full, after);
+        }
+      }
+      const { failures } = await checkV2(
+        copy,
+        fresh === "regenerate" ? undefined : fresh,
+      );
+
+      return [
+        ...failures,
+        ...checkCodemodTodo(join(copy, "packages/conformance")),
+      ].join("\n");
+    } finally {
+      for (const [full, before] of saved) {
+        if (before === null) {
+          rmSync(full, { force: true });
+        } else {
+          writeFileSync(full, before);
+        }
+      }
+    }
+  }
+
+  it("passes on an untouched copy, and the copy is fresh", async () => {
+    expect(await v2Tampered({})).toBe("");
+    const regenerated = await generateV2(copy);
+    expect([...regenerated.files]).toEqual([...gen.files]);
+    expect(regenerated.todo).toEqual(gen.todo);
+  });
+
+  it("rejects an edited matcher in a v2 file", async () => {
+    const text = await v2Tampered({
+      [V2_CLOCK]: replaceOnce(".toBe(", ".toEqual("),
+    });
+    expect(text).toMatch(/clock\.test\.ts: assertion missing or changed/);
+    expect(text).toMatch(/clock\.test\.ts differs from a fresh gen:v2/);
+  });
+
+  it("rejects a changed expected value where the subject is normalised", async () => {
+    const text = await v2Tampered({
+      [SOURCES]: replaceOnce(
+        ").toThrowError(/dangerous key|Security/);",
+        ").toThrowError(/Security/);",
+      ),
+    });
+    expect(text).toMatch(/sources\.test\.ts: assertion missing or changed/);
+  });
+
+  it("rejects a matcher flipped where the subject is normalised", async () => {
+    const text = await v2Tampered({
+      [L8]: replaceOnce(
+        "expect(historyOn({ zeroConfig: true, history: history() })).toBe(true);",
+        "expect(historyOn({ zeroConfig: true, history: history() })).not.toBe(true);",
+      ),
+    });
+    expect(text).toMatch(
+      /l8-system-oracle\.test\.ts: assertion missing or changed: .*historyOn/,
+    );
+  });
+
+  it("rejects a feature option dropped inside an assertion", async () => {
+    const text = await v2Tampered({
+      [L8]: replaceOnce(
+        "expect(historyOn({ zeroConfig: true, history: history() })).toBe(true);",
+        "expect(historyOn({ zeroConfig: true })).toBe(true);",
+      ),
+    });
+    expect(text).toMatch(
+      /l8-system-oracle\.test\.ts: assertion missing or changed/,
+    );
+  });
+
+  it("rejects a deleted it()", async () => {
+    const project = new Project({ useInMemoryFileSystem: true });
+    const text = await v2Tampered({
+      [V2_CLOCK]: (before) => {
+        const sf = project.createSourceFile("/clock.test.ts", before);
+        const first = sf
+          .getDescendantsOfKind(SyntaxKind.CallExpression)
+          .find((c) => c.getExpression().getText() === "it");
+        first?.getParentIfKindOrThrow(SyntaxKind.ExpressionStatement).remove();
+
+        return sf.getFullText();
+      },
+    });
+    expect(text).toMatch(
+      /clock\.test\.ts: test missing or renamed: .*now\(\) reports a real wall-clock value/,
+    );
+    expect(text).toMatch(/clock\.test\.ts: assertion missing or changed/);
+  });
+
+  it("rejects a v2 file edited by hand outside its assertions", async () => {
+    const text = await v2Tampered({
+      [V2_CLOCK]: (before) => `${before}\nconst sneaky = 1;\n`,
+    });
+    expect(text).toMatch(/clock\.test\.ts differs from a fresh gen:v2/);
+    expect(text).not.toMatch(/assertion/);
+  });
+
+  it("rejects a hand-added dynamic: dynamic()", async () => {
+    const text = await v2Tampered({
+      [L8]: (before) =>
+        replaceOnce(
+          "historyOn({ zeroConfig: true, history: history() })",
+          "historyOn({ zeroConfig: true, history: history(), dynamic: dynamic() })",
+        )(`import { dynamic } from "@directive-run/core/dynamic";\n${before}`),
+    });
+    expect(text).toMatch(
+      /l8-system-oracle\.test\.ts differs from a fresh gen:v2/,
+    );
+  });
+
+  it("rejects an import that is neither the port's nor a 2.0 feature", async () => {
+    const text = await v2Tampered({
+      [V2_CLOCK]: replaceOnce('from "vitest"', 'from "../../fake-vitest.js"'),
+    });
+    expect(text).toMatch(/import missing or changed: vitest/);
+    expect(text).toMatch(
+      /neither the port's nor a 2\.0 feature: \.\.\/\.\.\/fake-vitest/,
+    );
+  });
+
+  it("rejects a missing and a stray v2 file", async () => {
+    const text = await v2Tampered({
+      [V2_CLOCK]: () => null,
+      [`${V2}/extra.test.ts`]:
+        'import { it } from "vitest";\nit("x", () => {});\n',
+    });
+    expect(text).toMatch(/v2\/tests\/core\/clock\.test\.ts is missing/);
+    expect(text).toMatch(/v2\/tests\/core\/extra\.test\.ts is not generated/);
+  });
+
+  it("rejects a stale v2 file: the port moved on, v2/tests did not", async () => {
+    const line = "\n// A later core edit, ported but not regenerated.\n";
+    const port = "packages/conformance/tests/core/clock.test.ts";
+    const original = "packages/core/src/core/__tests__/clock.test.ts";
+    const edits = {
+      [original]: (text: string) => `${text}${line}`,
+      [port]: (text: string) => `${text}${line}`,
+    };
+    // The port itself is current: only v2/tests is behind.
+    expect(tampered(edits)).toEqual([]);
+    const text = await v2Tampered(edits, "regenerate");
+    expect(text).toMatch(
+      /v2\/tests\/core\/clock\.test\.ts differs from a fresh gen:v2/,
+    );
+  });
+
+  it("rejects a raised TODO count", async () => {
+    const todo = JSON.parse(readFileSync(join(copy, TODO), "utf8"));
+    const [file] = Object.keys(todo.files) as [string];
+    todo.files[file].count += 1;
+    todo.files[file].reasons.push("one more");
+    todo.total += 1;
+    const text = await v2Tampered({
+      [TODO]: `${JSON.stringify(todo, null, 2)}\n`,
+    });
+    expect(text).toMatch(/codemodTodo\.json differs from a fresh gen:v2/);
+    expect(text).toMatch(/TODO\(directive-2\) lines in v2\/tests, up from/);
+  });
+
+  it("rejects a codemod mutant that flips a matcher, even once regenerated", async () => {
+    const engine = join(copy, CODEMOD_ENTRY);
+    const before = readFileSync(engine, "utf8");
+    const conformance = join(copy, "packages/conformance");
+    try {
+      writeFileSync(
+        engine,
+        replaceOnce(
+          "const after = this.render(f, before);",
+          'const after = this.render(f, before).replace(".toBe(", ".not.toBe(");',
+        )(before),
+      );
+      const mutant = await generateV2(copy);
+      writeV2(conformance, mutant);
+      const { failures } = await checkV2(copy, mutant);
+      const text = failures.join("\n");
+      // Fresh (the committed files are the mutant's output) but wrong.
+      expect(text).not.toMatch(/fresh gen:v2/);
+      expect(text).toMatch(/assertion missing or changed: .*\.toBe\(/);
+    } finally {
+      writeFileSync(engine, before);
+      writeV2(conformance, gen);
+    }
   });
 });

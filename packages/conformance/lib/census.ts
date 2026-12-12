@@ -17,13 +17,15 @@
  *   of which must be skipped; nothing is todo; every statically named test
  *   ran under its name, and each file ran the same tests on v1, local and v2;
  * - aheadOfV1.json: one entry per test, each with a reason, no wildcards;
+ * - v2/codemodTodo.json: its total never grows past oracle-baseline.json
+ *   `codemodTodo` (checkCodemodTodo);
  * - the differential project: every diff/ file ran, every scenario under
  *   its literal title, nothing skipped; every scenario file has a layer;
  *   every divergences.json entry is complete, signed off and still covers
  *   a difference the run found (none stale).
  */
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { Node, Project, type SourceFile } from "ts-morph";
 import { PART_NAMES, partLayer } from "../contracts/lib/golden.js";
@@ -51,9 +53,11 @@ import {
   maxNeverSettles,
   maxRunaways,
 } from "./fuzz.js";
+import { BASELINE_FILE } from "./guard.js";
 import { LAYERS, type Layer, layerIndex, reachesAny } from "./layers.js";
 import { staticTests } from "./tests.js";
 import { V2_WRAPPED } from "./v2-features.js";
+import { TODO_FILE } from "./v2-tests.js";
 
 /** The fewest fuzz cases a differential run may execute (lib/fuzz.ts). */
 export const FUZZ_FLOOR = FLOOR;
@@ -280,6 +284,64 @@ export function prodPorts(conformanceRoot: string): string[] {
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
+}
+
+/**
+ * v2/codemodTodo.json never grows: its `total`, the TODO(directive-2) lines
+ * the codemod left in v2/tests (derived by gen:v2, checked fresh by
+ * check-expects), may not exceed `codemodTodo` in oracle-baseline.json. Only
+ * oracle:update moves that ceiling, so raising it is a harness change that
+ * needs the oracle-change label; a codemod or port change that adds TODOs
+ * fails here until it does.
+ */
+export function checkCodemodTodo(conformanceRoot: string): string[] {
+  const path = join(conformanceRoot, TODO_FILE);
+  if (!existsSync(path)) {
+    return [`${TODO_FILE} is missing; run gen:v2`];
+  }
+  let todo: { total?: unknown; files?: unknown };
+  try {
+    todo = readJson(path);
+  } catch {
+    return [`${TODO_FILE} is not valid JSON`];
+  }
+  const files = (todo.files ?? {}) as Record<
+    string,
+    { count?: unknown; reasons?: unknown }
+  >;
+  const failures: string[] = [];
+  let sum = 0;
+  for (const [file, entry] of Object.entries(files)) {
+    const count = entry?.count;
+    if (
+      typeof count !== "number" ||
+      !Array.isArray(entry.reasons) ||
+      entry.reasons.length !== count
+    ) {
+      failures.push(`${TODO_FILE}: ${file} needs a count equal to its reasons`);
+      continue;
+    }
+    sum += count;
+  }
+  if (todo.total !== sum) {
+    failures.push(
+      `${TODO_FILE}: total ${String(todo.total)} is not the sum of its files (${sum})`,
+    );
+  }
+  const ceiling = readJson<{ codemodTodo?: unknown }>(
+    join(conformanceRoot, BASELINE_FILE),
+  ).codemodTodo;
+  if (typeof ceiling !== "number") {
+    failures.push(
+      `${BASELINE_FILE} has no codemodTodo ceiling; run oracle:update`,
+    );
+  } else if (sum > ceiling) {
+    failures.push(
+      `${TODO_FILE}: ${sum} TODO(directive-2) lines in v2/tests, up from ${ceiling} (${BASELINE_FILE} codemodTodo); the list only shrinks, and raising the ceiling means oracle:update in a PR labelled oracle-change`,
+    );
+  }
+
+  return failures;
 }
 
 /** aheadOfV1.json: `{ tests: { [port]: { [test name]: reason } } }`. */

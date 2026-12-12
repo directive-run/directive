@@ -15,6 +15,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -959,9 +960,22 @@ describe("the vitest config", () => {
 });
 
 describe("the harness lock", () => {
+  let root: string;
   let copy: string;
   beforeAll(() => {
-    copy = mkdtempSync(join(tmpdir(), "conformance-lock-"));
+    // A repo slice: the conformance harness and the 2.0 codemod it locks,
+    // which resolves ts-morph where the real one does.
+    root = mkdtempSync(join(tmpdir(), "conformance-lock-"));
+    copy = join(root, "packages/conformance");
+    cpSync(
+      join(repoRoot, "packages/cli/src/lib/migrate-2"),
+      join(root, "packages/cli/src/lib/migrate-2"),
+      { recursive: true },
+    );
+    symlinkSync(
+      join(repoRoot, "packages/cli/node_modules"),
+      join(root, "packages/cli/node_modules"),
+    );
     for (const f of [
       "helpers",
       "self",
@@ -980,7 +994,7 @@ describe("the harness lock", () => {
       cpSync(join(conformance, f), join(copy, f), { recursive: true });
     }
   });
-  afterAll(() => rmSync(copy, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
   const tampered = (edit: () => void, undo: () => void) => {
     edit();
     try {
@@ -1051,6 +1065,63 @@ describe("the harness lock", () => {
         () => writeFileSync(ahead, aheadBefore),
       ),
     ).toMatch(/aheadOfV1\.json differs/);
+  });
+
+  it("rejects a codemod edit made without oracle:update", () => {
+    const path = join(root, "packages/cli/src/lib/migrate-2/rules.ts");
+    const before = readFileSync(path, "utf8");
+    expect(
+      tampered(
+        () =>
+          writeFileSync(
+            path,
+            before.replace(
+              'export const TODO_PREFIX = "TODO(directive-2):";',
+              'export const TODO_PREFIX = "NOTE(directive-2):";',
+            ),
+          ),
+        () => writeFileSync(path, before),
+      ),
+    ).toMatch(/\.\.\/cli\/src\/lib\/migrate-2\/rules\.ts differs/);
+  });
+
+  it("rejects a codemod file added, or importing what the lock does not cover", () => {
+    const added = join(root, "packages/cli/src/lib/migrate-2/extra.ts");
+    expect(
+      tampered(
+        () => writeFileSync(added, "export {};\n"),
+        () => rmSync(added),
+      ),
+    ).toMatch(/migrate-2\/extra\.ts is not in harness\.lock\.json/);
+    const engine = join(root, "packages/cli/src/lib/migrate-2/engine.ts");
+    const before = readFileSync(engine, "utf8");
+    const text = tampered(
+      () =>
+        writeFileSync(
+          engine,
+          `import "../outside.js";\nimport "picocolors";\n${before}`,
+        ),
+      () => writeFileSync(engine, before),
+    );
+    expect(text).toMatch(
+      /migrate-2\/engine\.ts imports \.\.\/outside\.js, which harness\.lock\.json does not cover/,
+    );
+    expect(text).toMatch(/imports picocolors, which harness\.lock\.json/);
+  });
+
+  it("rejects the codemod running on a ts-morph the lock does not pin", () => {
+    const path = join(copy, "harness.lock.json");
+    const before = readFileSync(path, "utf8");
+    const lock = JSON.parse(before) as { runtime: Record<string, string> };
+    lock.runtime["ts-morph"] = "27.0.2";
+    expect(
+      tampered(
+        () => writeFileSync(path, JSON.stringify(lock)),
+        () => writeFileSync(path, before),
+      ),
+    ).toMatch(
+      /the codemod runs on ts-morph 28\.0\.0, but harness\.lock\.json pins 27\.0\.2/,
+    );
   });
 
   // An engine PR may change the lock alongside a signed divergence
@@ -1176,6 +1247,8 @@ describe("the oracle guard", () => {
       "packages/conformance/oracle-baseline.json",
       "packages/conformance/layers.rules.json",
       "packages/conformance/v1-pin.json",
+      "packages/cli/src/lib/migrate-2/engine.ts",
+      "packages/cli/src/lib/migrate-2/rules.ts",
       ".github/workflows/ci.yml",
       ".github/workflows/oracle-guard.yml",
       "package.json",
@@ -1194,8 +1267,11 @@ describe("the oracle guard", () => {
       checkPullRequest(
         [
           "packages/conformance/tests/core/clock.test.ts",
+          "packages/conformance/v2/tests/core/clock.test.ts",
+          "packages/conformance/v2/codemodTodo.json",
           "packages/conformance/README.md",
           "packages/conformance/layers.json",
+          "packages/cli/src/commands/migrate.ts",
           "packages/core/src/core/engine.ts",
           "packages/react/package.json",
         ],
@@ -1238,6 +1314,15 @@ describe("the oracle guard", () => {
       ).toMatch(/needs the oracle-change label/);
     });
 
+    it("needs the label when the codemod's ts-morph moves", () => {
+      expect(
+        edit(
+          "  ts-morph@28.0.0:\n    resolution: {integrity: sha512-",
+          "  ts-morph@28.0.0:\n    resolution: {integrity: sha512-X",
+        ),
+      ).toMatch(/needs the oracle-change label/);
+    });
+
     it("does not need it for an unrelated package", () => {
       expect(
         edit(
@@ -1258,6 +1343,7 @@ describe("the oracle guard", () => {
       "packages/conformance/layers.rules.json",
       "packages/conformance/aheadOfV1.json",
       "packages/conformance/tsconfig.json",
+      "packages/cli/src/lib/migrate-2/rules.ts",
     ]) {
       const changed = ["packages/core-next/src/kernel.ts", harness];
       expect(checkPullRequest(changed, ["oracle-change"]).join("\n")).toMatch(

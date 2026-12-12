@@ -20,6 +20,7 @@ import {
   type JsonReport,
   census,
   checkAheadOfV1,
+  checkCodemodTodo,
   checkConfig,
   checkDivergences,
   checkExcuses,
@@ -44,6 +45,7 @@ const v2Layer = JSON.parse(
 
 failures.push(...checkLock(conformanceRoot));
 failures.push(...checkAheadOfV1(conformanceRoot));
+failures.push(...checkCodemodTodo(conformanceRoot));
 failures.push(...checkScenarioLayers(conformanceRoot));
 const config = (
   await import(pathToFileURL(join(conformanceRoot, "vitest.config.ts")).href)

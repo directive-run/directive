@@ -18,6 +18,7 @@ pnpm conformance                                 # check-expects, census, oracle
 pnpm --filter @directive-run/conformance ratchet [--update]  # v2 never-regress list
 pnpm --filter @directive-run/conformance typecheck
 pnpm --filter @directive-run/conformance port    # re-copy after core's tests change
+pnpm --filter @directive-run/conformance gen:v2  # re-run the 2.0 codemod over the ports (v2/tests)
 pnpm --filter @directive-run/conformance oracle:update  # after changing the harness
 pnpm --filter @directive-run/conformance pin:v1         # after moving the directive-v1 alias
 ```
@@ -44,10 +45,16 @@ pnpm --filter @directive-run/conformance pin:v1         # after moving the direc
   `aheadOfV1.json` tests on v1; nothing is todo; every named test ran; v1
   and local ran the same tests; the self and tamper tests ran in full. It
   also verifies `harness.lock.json`.
+- `scripts/gen-v2-tests.ts` (`lib/v2-tests.ts`) runs the 2.0 codemod over
+  the ports and writes `v2/tests/**` and `v2/codemodTodo.json`; check-expects
+  holds each `v2/tests` file to its port (below, "v2/tests").
 - `harness.lock.json` pins the sha256 of every harness file (config, helpers, diff/,
   self tests, lib, scripts, tsconfig, package.json, `aheadOfV1.json`,
-  `oracle-baseline.json`). Any harness edit needs `oracle:update`, and a PR
-  that changes the lock needs the `oracle-change` label.
+  `oracle-baseline.json`, and the 2.0 codemod's files in
+  `packages/cli/src/lib/migrate-2`), plus under `runtime` the ts-morph and
+  `@ts-morph/common` versions the codemod resolves. Any harness edit needs
+  `oracle:update`, and a PR that changes the lock needs the `oracle-change`
+  label.
 - `scripts/oracle-guard.ts` (`lib/guard.ts`) enforces the rules for changing
   the oracle, below.
 - `tsconfig.json` typechecks the ports against workspace source, so ported
@@ -689,6 +696,56 @@ reports, at the highest feature it actually uses — see `lib/layers.ts`.
   predicate DSL evaluates them. Dynamic definitions are L10 however the
   registry is reached (`const d = system.derive as Any; d.register(…)`).
 
+## v2/tests: the ports through the 2.0 codemod (option A)
+
+RFC B5 §3.2 option A: core-next is judged by the 1.35 tests as a 2.0 user
+would have them after `directive migrate 2`. `pnpm --filter
+@directive-run/conformance gen:v2` runs the codemod (`migrate2` from
+`packages/cli/src/lib/migrate-2`, file scope: each test file builds its own
+systems) over `tests/**` and writes `v2/tests/**` at the same relative paths
+(the engine helper import re-pointed from `v2/`), plus `v2/codemodTodo.json`:
+per file, how many `// TODO(directive-2):` lines the codemod added and why,
+counted from the generated text. Both are generated and committed; never edit
+them by hand. (The v2 projects still run `tests/` through the bridge in
+`lib/v2-features.ts`; switching them to `v2/tests` is the next step.)
+
+The guarantee does not trust the codemod:
+
+- **Every port's tests and assertions, verbatim.** check-expects compares
+  each committed `v2/tests/x` with `tests/x`: the same test names, and every
+  assertion, test by test. The codemod may add imports, option values and
+  TODO comments outside assertions. Inside the subject of `expect(...)`
+  only, the harness's own normaliser (`lib/v2-normalise.ts`, written from
+  the 2.0 feature list, not from the codemod) reads a 2.0 feature value back
+  as its 1.35 option (`history: history()` as `history: true`, `name:
+  source(x)` in `sources` as `name: x`, an added `predicates: predicates()`
+  as nothing) and drops TODO(directive-2) comments. The matcher, its
+  expected value, `assert*` calls and the number of assertions are compared
+  as they are, so no codemod change can excuse a changed matcher, a changed
+  expected value or a dropped assertion.
+- **Imports.** A `v2/tests` file imports what its port imports, plus only
+  feature factories from `@directive-run/core/<feature>` (a production test:
+  `const { f } = await import("@directive-run/core/f")` at the top level).
+- **Freshness.** The committed `v2/tests` and `v2/codemodTodo.json` equal a
+  fresh `gen:v2`: a hand-edited or stale file fails.
+- **The codemod is harness.** Its files and the ts-morph it runs on are in
+  `harness.lock.json`; a codemod file importing anything outside
+  `migrate-2` (or a package other than ts-morph) fails the lock check. A
+  codemod change needs `oracle:update` and the `oracle-change` label, and
+  lands in its own PR, never alongside `packages/core-next` (Oracle guard
+  rules 2 and 3). The pnpm-lock entries of ts-morph count as harness too.
+- **The TODO list never grows.** The census fails when
+  `v2/codemodTodo.json`'s `total` exceeds `codemodTodo` in
+  `oracle-baseline.json`, which only `oracle:update` moves.
+
+`scripts/__tests__/check.test.ts` tampers with a copy in each of those ways
+(an edited matcher, a changed expected value and a flipped matcher where the
+subject is normalised, a feature option dropped inside an assertion, a
+deleted `it()`, a hand edit, a hand-added `dynamic: dynamic()`, a foreign
+import, a missing and a stray file, a stale file, a raised TODO count, and a
+codemod mutant that flips matchers even when its output is regenerated) and
+proves each fails; `oracle.test.ts` does the same for the lock and the guard.
+
 ## The v2 ratchet (`v2-passing.json`)
 
 The census only proves that v2 runs what the gate allows and that those
@@ -728,11 +785,13 @@ deliberate act, made visible on the pull request:
   package's own (`vitest.config.ts`, `tsconfig.json`, `package.json`,
   `helpers/`, `self/`, `lib/`, `diff/`, `contracts/`, `scripts/`, `layers.rules.json`,
   `aheadOfV1.json`, `v1-pin.json`, `oracle-baseline.json`,
-  `harness.lock.json`) plus what decides how it runs from outside:
-  `.github/workflows/*.yml`, the root `package.json`, `pnpm-workspace.yaml`,
-  `.npmrc`, and the `pnpm-lock.yaml` entries that resolve `directive-v1` and
-  vitest (`lib/lockfile.ts`; other lockfile changes do not count). A PR
-  touching any of it fails the **Oracle guard** workflow without the label.
+  `harness.lock.json`), the 2.0 codemod that writes `v2/tests`
+  (`packages/cli/src/lib/migrate-2/**`), plus what decides how it runs from
+  outside: `.github/workflows/*.yml`, the root `package.json`,
+  `pnpm-workspace.yaml`, `.npmrc`, and the `pnpm-lock.yaml` entries that
+  resolve `directive-v1`, vitest and ts-morph (`lib/lockfile.ts`; other
+  lockfile changes do not count). A PR touching any of it fails the
+  **Oracle guard** workflow without the label.
 - **The guard never runs the PR's code.** `.github/workflows/oracle-guard.yml`
   uses `pull_request_target`: the workflow and the scripts it runs come from
   the base branch. The head is read only as data through the GitHub API (the
@@ -788,6 +847,9 @@ the oracle now accepts that it did not before.
 | What fails | What it means | What to do |
 | --- | --- | --- |
 | `check-expects` | A port no longer matches core's test, core gained or changed a test, or a committed file was edited | `pnpm --filter @directive-run/conformance port`, review the diff, commit |
+| `check-expects`: a `v2/tests` file differs from a fresh gen:v2 | The ports or the codemod changed and `v2/tests` was not regenerated, or a file was edited by hand | `pnpm --filter @directive-run/conformance gen:v2`, review the diff, commit |
+| `check-expects`: a `v2/tests` assertion missing or changed | The codemod changed what a test asserts | Fix the codemod (its own PR, labelled `oracle-change`), then gen:v2 |
+| census: `codemodTodo.json` up from the ceiling | The codemod or a port change left more TODO(directive-2) lines | Teach the codemod the case; raising the ceiling is `oracle:update` in a labelled PR |
 | `check-expects`: a pinned test above its rule | A correctness test started using a higher-layer feature | Add an `instruments` entry if it only observes, or an `allowAbove` reason if the feature is part of the rule |
 | `layer-gate`: no entry for a test | A test name the generator could not see | Re-run the port; if it persists, the title is computed — check `lib/tests.ts` |
 | local fails, v1 passes | A 1.x regression in the workspace | Fix core |
