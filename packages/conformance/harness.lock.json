@@ -160,7 +160,7 @@
     "lib/v2-tests.ts": "3c79bcbb687b72ce8834b8501cc03f3501314fbd66dfadf7d63bda10626bdab9",
     "oracle-baseline.json": "7e7f6e267d21e6439a77a9756deeaaa15118384beef824280973466bcd86ca72",
     "package.json": "73f2d5e74b8bee3acaa3a01e38f24e58694f8f1a668cc406a989a62fc672b74d",
-    "scripts/__tests__/check.test.ts": "2f2e7f5b8df552fb1280b7a6607a52c9acf17cb1b43864a72086fd264bed9035",
+    "scripts/__tests__/check.test.ts": "6e198a74d32ee4079a1a8706e620518c709b486924a5e9fe8e4f7bf59e714c95",
     "scripts/__tests__/core-entries.test.ts": "7707905b7920bd6f07bf92019d19bfd6814de589b2da7e53b0298a6151d0cae2",
     "scripts/__tests__/engine-swap.test.ts": "e603d825737b89fddbd48fcad18cbd6475613b7a7059c48fdd4ac2ff134f6cb6",
     "scripts/__tests__/layers.test.ts": "0d23cad1edb4035ad0cf021b037dd262cd63d4c74bc25effbe0f01de71ceeca2",
@@ -183,7 +183,7 @@
     "self/engine-identity.test.ts": "14203dfc436bcb57c8ddd5013c8b1ca534b768225280e9c9aab3b795de118ba5",
     "tsconfig.json": "d5b4851238c86a90955cef94f62df985445f19a688116e63c61fd47d449c53b5",
     "v1-pin.json": "72d7116e4ce09d9540fb2aecdc2e4a3011ab8875c1ece7c273b81a3659c36204",
-    "vitest.config.ts": "35000bae3ea07650a22d8a73fd1f35e19e976a65dab8bf284e4fe8508b69d39c"
+    "vitest.config.ts": "6660a8b61224278da61eb85839ec41aeaf78c37f8ec6e84454e459e12d2d8b5a"
   },
   "runtime": {
     "ts-morph": "28.0.0",

@@ -334,9 +334,10 @@ describe("the v2/tests check (codemod output, option A)", () => {
   const TODO = "packages/conformance/v2/codemodTodo.json";
   let gen: V2Generation;
 
+  // Generating the v2 copy passed the 10 s default hook timeout on CI's loaded census.
   beforeAll(async () => {
     gen = await generateV2(copy);
-  });
+  }, 120_000);
 
   /** Apply `edits`, run the v2 check (and the census's TODO check), undo. */
   async function v2Tampered(
