@@ -148,10 +148,11 @@ function tsc(dir: string, compilerOptions: object, files: string[]): string {
  * from "@directive-run/core/batch"), where 1.35 has BatchConfig, so the
  * `def` of `system.resolvers.register` and `.assign` differs there. On
  * core-next with a ./batch subpath, F12Batch sets exactly that `def.batch`
- * back to 1.35's BatchConfig (a method whose shape does not match becomes
- * `never`, so it fails rather than passes); everywhere else (and on the
- * workspace engine) it is the identity, so any other difference in the
- * System still fails.
+ * back to 1.35's BatchConfig, and only while core-next's `def.batch` is
+ * exactly BatchOption (a method whose shape does not match, or whose
+ * `def.batch` is any other type, becomes `never`, so it fails rather than
+ * passes); everywhere else (and on the workspace engine) it is the identity,
+ * so any other incompatible difference in the System still fails.
  */
 export function featuresFixture(engine: TypeEngine): string {
   const identity = "export type F12Batch<S> = S;";
@@ -167,10 +168,15 @@ export function featuresFixture(engine: TypeEngine): string {
     "./batch" in entries
       ? [
           'import type { BatchConfig as BatchConfigV1 } from "directive-v1";',
+          'import type { BatchOption } from "@directive-run/core/batch";',
+          "type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;",
           'type Rebatch<D> = Omit<D, "batch"> & { batch?: BatchConfigV1 };',
           "// Still a method signature, so it is compared as the original is.",
+          "// Only a def.batch that is exactly BatchOption is set back to 1.35's.",
           "type RebatchMethod<F> = F extends (id: infer I, def: infer D) => infer R",
-          '  ? { m(id: I, def: Rebatch<D>): R }["m"]',
+          '  ? Same<D["batch" & keyof D], BatchOption> extends true',
+          '    ? { m(id: I, def: Rebatch<D>): R }["m"]',
+          "    : never",
           "  : never;",
           "export type F12Batch<S> = S extends { resolvers: infer C }",
           '  ? Omit<S, "resolvers"> & {',
