@@ -375,6 +375,7 @@ Library code that takes a system as a parameter gets one line at the function th
 - **`await system.events` no longer hangs.** The events view is not a thenable, so awaiting it resolves at once (#459).
 - **Unconfigured members are hidden.** `Object.keys(system)` and `{ ...system }` do not list them, and reading one throws. This is by design.
 - **Install order is fixed.** Features install in the engine's order, not the order you write the keys [§2.2].
+- **`@directive-run/core/internals` lost 13 exports.** That entry never had a semver promise. These are gone in 2.0: `createEngine`, `createDerivationsManager`, `createConstraintsManager`, `createResolversManager`, `createSourcesManager`, `createPluginManager`, `createErrorBoundaryManager`, `createRetryLaterManager`, `withTracking`, `withoutTracking`, `trackAccess`, `isTracking` and `getCurrentDeps`. Build systems with `createSystem` and its feature imports instead. The root entry `@directive-run/core` removed nothing.
 - **Adapters** (react, vue, svelte, solid, lit) pass feature values straight to `createSystem`. `useHistory` and `useTrace` keep returning `null` when the feature is absent [Q10]. `useInspect` needs `inspect()`.
 
 ## Sizes

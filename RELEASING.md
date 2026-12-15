@@ -102,6 +102,14 @@ Once the 2.0 split is on `main`, the Version Packages pull request shows
 2.0.0. Merging it alone publishes nothing: the Release run stops with "Major
 publish needs the owner's go". To publish:
 
+0. First make the Release run work again (see "The release needs the
+   toolkit" above). Until `NPM_TOKEN` can read `@directive-run/toolkit`, the
+   Release run on the merge fails before the changesets step, so the Version
+   Packages pull request stays at the old 1.36.1 and never shows 2.0.0. The
+   first green Release run after the fix is the rehearsal: it is the first
+   time the API extraction, skeleton check, `check:packages` and
+   `smoke:install` run on the 2.0 tree. Do not go on until it is green and
+   the pull request's body shows `@directive-run/core@2.0.0`.
 1. Set the repository variable `ALLOW_MAJOR_PUBLISH` to `2`, either at
    <https://github.com/directive-run/directive/settings/variables/actions>
    (New repository variable, Name `ALLOW_MAJOR_PUBLISH`, Value `2`) or with
