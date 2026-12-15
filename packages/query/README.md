@@ -13,6 +13,7 @@ npm install @directive-run/query @directive-run/core
 ## Quick Start
 
 ```typescript
+import { history } from "@directive-run/core/history";
 import { createQuerySystem } from "@directive-run/query";
 
 const app = createQuerySystem({
@@ -120,9 +121,10 @@ const app = createQuerySystem({
     },
   },
 
-  // Optional
+  // Optional. history takes history() from "@directive-run/core/history"
+  // (Directive 2.0; `history: true` or a plain object throws)
   plugins: [],
-  history: { maxSnapshots: 50 },
+  history: history({ maxSnapshots: 50 }),
   autoStart: true, // default
 });
 

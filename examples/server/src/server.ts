@@ -21,6 +21,7 @@ import {
   signSnapshot,
   verifySnapshotSignature,
 } from "@directive-run/core";
+import { distributable } from "@directive-run/core/distributable";
 import express from "express";
 import { userProfile } from "./module.js";
 
@@ -66,6 +67,7 @@ function createUserSystem(userId: string) {
   const system = createSystem({
     module: userProfile,
     plugins: [audit.createPlugin()],
+    distributable: distributable(),
   });
 
   system.start();

@@ -1,8 +1,7 @@
-/**
- * Copied from 1.35 (packages/core/src/core/predicate-to-pgrest.ts): its type declarations only,
- * unchanged. Types, no runtime code.
- */
+// Copied from 1.35 (packages/core/src/core/predicate-to-pgrest.ts): its type declarations only,
+// unchanged. Types, no runtime code.
 
+/** Options for {@link predicateToPostgrest}. */
 export interface PredicateToPostgrestOptions {
   /** Allowlist of column keys the predicate may reference. */
   allowedKeys?: readonly string[];

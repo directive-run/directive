@@ -118,9 +118,14 @@ describe(`engine identity (${which}${dist ? " dist" : ""}, ${build})`, () => {
     expect(existsSync(engineDistEntry())).toBe(true);
     expect(existsSync(engineDistTypes())).toBe(true);
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    // v2 is the published name in packages/core-next; local is the 1.35
+    // source kept private under its own name; v1 is the npm alias of 1.35.
     expect(pkg.name).toBe(
-      which === "v2" ? "@directive-run/core-next" : "@directive-run/core",
+      which === "local" ? "@directive-run/core-v1" : "@directive-run/core",
     );
+    if (which === "local") {
+      expect(pkg.private).toBe(true);
+    }
     if (which === "v1") {
       expect(pkg.version).toBe(pinnedVersion());
     }

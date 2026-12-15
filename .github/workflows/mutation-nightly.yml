@@ -116,11 +116,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # One conformance test spawns a process against core's built output.
-      - run: pnpm --filter @directive-run/core build
+      - run: pnpm --filter @directive-run/core-v1 build
       # The conformance vitest config resolves core-next's dist for the v2
       # projects when it loads, so it must exist even though Stryker only
       # runs the local projects.
-      - run: pnpm --filter @directive-run/core-next build
+      - run: pnpm --filter @directive-run/core build
 
       - name: Restore incremental cache
         id: cache

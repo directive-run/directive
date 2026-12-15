@@ -65,8 +65,8 @@ jobs:
 
       # The conformance vitest config resolves core's and core-next's builds
       # when it loads.
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
 
       - name: Pick the seed
         id: seed
@@ -155,8 +155,8 @@ jobs:
 
       # The conformance vitest config resolves core's and core-next's builds
       # when it loads.
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
 
       - name: Fuzz
         timeout-minutes: 75
@@ -218,8 +218,8 @@ jobs:
 
       # The conformance vitest config resolves core's and core-next's builds
       # when it loads.
+      - run: pnpm --filter @directive-run/core-v1 build
       - run: pnpm --filter @directive-run/core build
-      - run: pnpm --filter @directive-run/core-next build
 
       - name: Fuzz
         continue-on-error: true

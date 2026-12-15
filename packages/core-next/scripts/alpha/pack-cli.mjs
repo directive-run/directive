@@ -13,7 +13,7 @@
 // The CLI's build reads @directive-run/knowledge and @directive-run/scaffold
 // from their dist/ folders: build those first on a fresh clone.
 //
-// Usage: pnpm --filter @directive-run/core-next pack:cli [--version <v>] [--out <dir>] [--no-build]
+// Usage: pnpm --filter @directive-run/core pack:cli [--version <v>] [--out <dir>] [--no-build]
 //   --version   the version to pack (default 2.0.0-beta.0; must be 2.x)
 //   --out       where the tarball goes (default: <tmpdir>/directive-<prerelease id>);
 //               a relative path is read from where pnpm was run

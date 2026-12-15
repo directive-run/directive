@@ -1,12 +1,11 @@
-/**
- * Copied from 1.35 (packages/core/src/core/predicate-to-sql.ts): its type declarations only,
- * unchanged. Types, no runtime code.
- */
+// Copied from 1.35 (packages/core/src/core/predicate-to-sql.ts): its type declarations only,
+// unchanged. Types, no runtime code.
 
 // ============================================================================
 // Types
 // ============================================================================
 
+/** Options for {@link predicateToSQL} and {@link predicateToWhere}. */
 export interface PredicateToSqlOptions {
   /** Table to query. Validated against the same identifier rule as columns. */
   table: string;

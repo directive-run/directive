@@ -1,12 +1,16 @@
-/**
- * Copied from 1.35 (packages/core/src/core/doctor.ts): its type declarations only,
- * unchanged. Types, no runtime code.
- */
+// Copied from 1.35 (packages/core/src/core/doctor.ts): its type declarations only,
+// unchanged. Types, no runtime code.
 
 // ============================================================================
 // Types
 // ============================================================================
 
+/**
+ * How a candidate constraint conflicts with an existing one: `"direct"` (the
+ * two never fire together), `"subset"` (the candidate adds nothing the
+ * existing one does not already cover) or `"overlap"` (they read the same
+ * facts and can both fire).
+ */
 export type ContradictionType = "direct" | "subset" | "overlap";
 
 export interface Contradiction {

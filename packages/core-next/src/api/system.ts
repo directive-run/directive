@@ -45,10 +45,27 @@ export { DirectiveError } from "./core.js";
 export { createModule, createModuleFactory } from "./module.js";
 export type { ErrorSource };
 
+// The public signatures are 1.35's two overloads, on 1.35's types (src/types/,
+// copied from 1.35).
 /**
- * The public signatures are 1.35's two overloads, on 1.35's types (src/types/,
- * copied from 1.35): `{ module }` gives a SingleModuleSystem, `{ modules }` a
- * NamespacedSystem (`system.facts.auth.token`).
+ * Creates a system from one module or several. `{ module }` gives a
+ * SingleModuleSystem (`system.facts.token`); `{ modules: { auth, cart } }`
+ * gives a NamespacedSystem, with each module's facts under its name
+ * (`system.facts.auth.token`). Optional parts are imports passed under their
+ * own keys, for example `history: history()` from
+ * "@directive-run/core/history"; `hasFeature(system, name)` tells whether one
+ * is installed. Throws `E_FEATURE_MISSING` when a definition needs a part
+ * that was not imported, such as a module `sources:` entry not wrapped in
+ * `source()`.
+ *
+ * @example
+ * ```ts
+ * import { createSystem } from "@directive-run/core";
+ * import { history } from "@directive-run/core/history";
+ *
+ * const system = createSystem({ module: counter, history: history() });
+ * system.start();
+ * ```
  */
 export function createSystem<
   S extends ModuleSchema135,

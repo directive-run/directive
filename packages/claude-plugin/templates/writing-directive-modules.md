@@ -312,12 +312,15 @@ require: { type: "FETCH_DATA" }
 ### 10. Deep imports
 
 ```typescript
-// WRONG
-import { createModule } from "@directive-run/core/module";
+// WRONG – /internals has no semver promise; optional parts are not on the root
+import { createFactsStore } from "@directive-run/core/internals";
+import { createModule, history } from "@directive-run/core";
 
 // CORRECT
 import { createModule } from "@directive-run/core";
-// Exception: plugins use @directive-run/core/plugins
+// Optional parts and plugins have their own entry points
+import { history } from "@directive-run/core/history";
+import { loggingPlugin } from "@directive-run/core/plugins";
 ```
 
 ---

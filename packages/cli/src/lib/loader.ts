@@ -61,6 +61,12 @@ export async function loadSystem(filePath: string): Promise<any> {
 
 /**
  * Duck-type check for a Directive System object.
+ *
+ * `inspect` is checked with `in`, not read: on 2.0 a system built without
+ * `inspect: inspect()` from "@directive-run/core/inspect" throws when
+ * `system.inspect` is read, and `replay` loads systems that need no
+ * inspect. The commands that call `system.inspect()` get core's error
+ * naming the import to add.
  */
 function isSystem(obj: unknown): boolean {
   if (typeof obj !== "object" || obj === null) {
@@ -70,7 +76,7 @@ function isSystem(obj: unknown): boolean {
   const sys = obj as Record<string, unknown>;
 
   return (
-    typeof sys.inspect === "function" &&
+    "inspect" in sys &&
     typeof sys.start === "function" &&
     typeof sys.stop === "function" &&
     "facts" in sys

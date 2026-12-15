@@ -15,7 +15,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { batch } from "@directive-run/core/batch";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -219,10 +221,10 @@ const batchModule = createModule("batch-loader", {
   resolvers: {
     loadUser: {
       requirement: "LOAD_USER",
-      batch: {
+      batch: batch({
         enabled: true,
         windowMs: 50,
-      },
+      }),
       resolveBatchWithResults: async (requirements, context) => {
         const ids = requirements.map((r) => r.userId);
         addTimeline(
@@ -296,6 +298,6 @@ const batchModule = createModule("batch-loader", {
 
 export const system = createSystem({
   module: batchModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "batch-resolver" })],
 });

@@ -5,6 +5,8 @@ import {
   t,
 } from "@directive-run/core";
 import type { Plugin } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type EffectScope, type Ref, type ShallowRef, effectScope } from "vue";
 import {
@@ -127,7 +129,7 @@ function createConstraintSystem() {
       },
     },
   });
-  const system = createSystem({ module: mod });
+  const system = createSystem({ module: mod, inspect: inspect() });
   system.start();
 
   return system;
@@ -146,7 +148,7 @@ function createHistorySystem() {
   });
   const system = createSystem({
     module: mod,
-    history: { maxSnapshots: 50 },
+    history: history({ maxSnapshots: 50 }),
   });
   system.start();
 
@@ -1050,7 +1052,7 @@ describe("useExplain", () => {
         },
       },
     });
-    const system = createSystem({ module: mod });
+    const system = createSystem({ module: mod, inspect: inspect() });
     system.start();
 
     // Wait for reconciliation
@@ -1113,7 +1115,7 @@ describe("useExplain", () => {
         },
       },
     });
-    const system = createSystem({ module: mod });
+    const system = createSystem({ module: mod, inspect: inspect() });
     system.start();
 
     await vi.waitFor(() => {

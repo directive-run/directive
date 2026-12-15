@@ -89,7 +89,7 @@ function copyNextDeclarations(
 function missingBuild(engine: TypeEngine): string | undefined {
   const dir = engine === "local" ? coreDir : nextDir;
   if (!existsSync(join(dir, "dist/index.d.ts"))) {
-    return `${relative(defaultRepoRoot, dir)}/dist is missing: run \`pnpm --filter ${engine === "local" ? "@directive-run/core" : "@directive-run/core-next"} build\``;
+    return `${relative(defaultRepoRoot, dir)}/dist is missing: run \`pnpm --filter ${engine === "local" ? "@directive-run/core-v1" : "@directive-run/core"} build\``;
   }
 
   return undefined;

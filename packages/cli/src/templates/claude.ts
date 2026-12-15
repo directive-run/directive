@@ -148,7 +148,7 @@ Key rules:
 - \`requirement: "TYPE"\` — which type this handles
 - \`key: (req) => string\` — deduplication key
 - \`retry: { attempts: 3, backoff: "exponential", initialDelay: 100 }\`
-- \`batch: { maxSize: 10, windowMs: 50 }\` for N+1 prevention
+- \`batch: batch({ maxSize: 10, windowMs: 50 })\` for N+1 prevention (\`batch\` from \`@directive-run/core/batch\`)
 - Always \`await system.settle()\` after start to wait for resolution
 
 ---
@@ -160,7 +160,7 @@ Key rules:
 - \`system.events.eventName(payload)\` — dispatch events
 - \`system.subscribe(listener)\` — subscribe to all changes
 - \`system.read(key)\` — read fact or derivation by string key
-- \`system.inspect()\` — full state snapshot
+- \`system.inspect()\` — full state snapshot (needs \`inspect: inspect()\` from \`@directive-run/core/inspect\` in \`createSystem\`)
 - \`system.settle()\` — wait for async operations
 - \`system.start()\` / \`system.stop()\` / \`system.destroy()\`
 

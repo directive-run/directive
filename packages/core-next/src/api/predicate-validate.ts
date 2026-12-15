@@ -52,8 +52,7 @@ function isPlainObjectStrict(v: unknown): v is Record<string, unknown> {
  *
  * This is an opt-in helper — the engine does not call it automatically.
  * Users who load predicates from JSON should call it after `JSON.parse`
- * to fail loud rather than silently mis-evaluate. See the
- * "Serialization" section of RFC-0004.
+ * to fail loud rather than silently mis-evaluate.
  *
  * @example
  * ```ts

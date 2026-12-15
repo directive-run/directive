@@ -14,7 +14,7 @@ What do you want to do?
 ├── React to changes → system.subscribe() or system.watch()
 ├── Wait for a condition → system.when()
 ├── Wait for all async to finish → system.settle()
-├── Debug/inspect current state → system.inspect()
+├── Debug/inspect current state → system.inspect() (needs inspect())
 ├── Control lifecycle → system.start() / system.stop() / system.destroy()
 └── Multi-module access → system.facts.moduleName.fieldName
 ```
@@ -23,13 +23,16 @@ What do you want to do?
 
 ```typescript
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 import { loggingPlugin, devtoolsPlugin } from "@directive-run/core/plugins";
 
 // Single module – direct access to facts/derive/events
 const system = createSystem({
   module: myModule,
   plugins: [loggingPlugin(), devtoolsPlugin()],
-  history: { maxSnapshots: 100 },
+  history: history({ maxSnapshots: 100 }),
+  inspect: inspect(), // devtoolsPlugin's inspection panel needs it
 });
 
 // Multi-module – namespaced access
@@ -40,8 +43,38 @@ const system = createSystem({
     ui: uiModule,
   },
   plugins: [devtoolsPlugin()],
+  inspect: inspect(),
 });
 ```
+
+## Optional Parts Are Imports (Directive 2.0)
+
+In 2.0 the optional parts of a system are imports. Pass each part you use to
+`createSystem` under its own key. A part you do not pass is not in your bundle.
+Using a member of a part you did not pass throws an error with code
+`E_FEATURE_MISSING` that names the import; calling it is also a type error.
+
+| You use | Pass to `createSystem` | Import |
+|---|---|---|
+| `system.history`, `system.onHistoryChange` | `history: history()` | `@directive-run/core/history` |
+| `system.trace` | `trace: trace()` (brings `inspect()` with it) | `@directive-run/core/trace` |
+| `system.inspect()` | `inspect: inspect()` | `@directive-run/core/inspect` |
+| `system.observe()` | `observe: observe()` | `@directive-run/core/observe` |
+| `system.meta`, tags that drive redaction | `meta: meta()` | `@directive-run/core/meta` |
+| `register`, `assign`, `unregister`, `call`, `isDynamic`, `listDynamic` | `dynamic: dynamic()` | `@directive-run/core/dynamic` |
+| `getDistributableSnapshot()`, `watchDistributableSnapshot()` | `distributable: distributable()` | `@directive-run/core/distributable` |
+| Definitions written as data (`when: { ... }`) | `predicates: predicates()` | `@directive-run/core/predicates` |
+
+Two parts wrap one definition instead: `source(def)` from
+`@directive-run/core/source` around each module `sources:` entry, and
+`batch({ ... })` from `@directive-run/core/batch` for a resolver's enabled
+batching. `restore()`, `getSnapshot()`, `registerModule()` and plugins stay
+built in. To check for a part without throwing, use
+`hasFeature(system, history)` from `@directive-run/core`.
+
+Upgrading 1.x code: `npx @directive-run/cli migrate 2 src` rewrites most of it
+and leaves a `// TODO(directive-2)` line where it cannot decide. The full list
+of changes is the migration guide, `packages/core-next/MIGRATION.md` in the directive repository.
 
 ## Facts: Reading and Writing State
 
@@ -149,6 +182,8 @@ const total = system.read("cart.totalPrice");
 
 ## Inspecting System State
 
+Needs `inspect: inspect()` from `@directive-run/core/inspect` on `createSystem`.
+
 ```typescript
 const inspection = system.inspect();
 
@@ -251,6 +286,7 @@ schema: { facts: { email: t.string().meta({ label: "Email", tags: ["pii"] }) } }
 // On modules
 meta: { label: "Auth Module", category: "auth" },
 
+// system.meta needs `meta: meta()` from "@directive-run/core/meta"
 // O(1) accessor
 system.meta.constraint("needsAuth")?.label;  // "Requires Auth"
 system.meta.fact("email")?.tags;             // ["pii"]
@@ -263,14 +299,17 @@ system.meta.carriesTag("fact", "email", "pii"); // boolean | undefined, O(1)
 system.meta.subscribe(["pii"], rebuild, { immediate: true }); // -> unsubscribe
 ```
 
-Meta is frozen at registration (Object.create(null) + Object.freeze). `label`, `description`, `category` and `color` are informational; `tags` and `tagBoundary` are not — they decide what gets redacted, and `carriesTag` is designed to be asked per fact write. See [Definition Meta docs](https://directive.run/docs/advanced/meta).
+With `meta()`, meta is frozen at registration (Object.create(null) + Object.freeze). Without it, tags are not checked, and tags drive redaction: pass `meta()` whenever you tag facts. `label`, `description`, `category` and `color` are informational; `tags` and `tagBoundary` are not — they decide what gets redacted, and `carriesTag` is designed to be asked per fact write. See [Definition Meta docs](https://directive.run/docs/advanced/meta).
 
 ## Observation Protocol
 
-Typed event stream for all lifecycle events — enables browser extensions, third-party tools, and test assertions:
+Typed event stream for all lifecycle events — enables browser extensions, third-party tools, and test assertions. Needs `observe: observe()` on `createSystem`:
 
 ```typescript
-import type { ObservationEvent } from "@directive-run/core";
+import { createSystem, type ObservationEvent } from "@directive-run/core";
+import { observe } from "@directive-run/core/observe";
+
+const system = createSystem({ module: myModule, observe: observe() });
 
 const unsub = system.observe((event: ObservationEvent) => {
   if (event.type === "constraint.evaluate") console.log(event.id, event.active);
@@ -359,7 +398,7 @@ system.restore(serverSnapshot);
 system.start();
 
 // 4. DirectiveHydrator + useHydratedSystem (React only)
-// Server: getDistributableSnapshot() → serialize
+// Server: getDistributableSnapshot() → serialize (needs `distributable: distributable()`)
 // Client: <DirectiveHydrator snapshot={s}><App /></DirectiveHydrator>
 //         useHydratedSystem(module) inside App
 ```
@@ -382,7 +421,7 @@ system.destroy();
 ### Snapshot Types
 
 - `SystemSnapshot` – facts only, used with `getSnapshot()` / `restore()`
-- `DistributableSnapshot` – facts + derivations + metadata + TTL, used with `getDistributableSnapshot()` and `DirectiveHydrator`
+- `DistributableSnapshot` – facts + derivations + metadata + TTL, used with `getDistributableSnapshot()` and `DirectiveHydrator`. `getDistributableSnapshot()` and `watchDistributableSnapshot()` need `distributable: distributable()` from `@directive-run/core/distributable`
 
 ### Avoiding Singletons
 
@@ -405,6 +444,8 @@ system.effects.isEnabled("id");
 ```
 
 ### Register / Assign / Unregister (All 4 subsystems)
+
+These members need `dynamic: dynamic()` from `@directive-run/core/dynamic` on `createSystem`. A definition written as data (such as `when: { count: { $gt: 5 } }`) also needs `predicates: predicates()` from `@directive-run/core/predicates`.
 
 ```typescript
 // Register a new definition at runtime

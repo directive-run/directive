@@ -19,6 +19,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Constants
@@ -205,6 +206,6 @@ const newsletter = createModule("newsletter", {
 
 export const system = createSystem({
   module: newsletter,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "newsletter" })],
 });

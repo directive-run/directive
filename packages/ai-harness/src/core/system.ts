@@ -11,6 +11,8 @@
 
 import type { AgentRunner, RetryConfig, TokenPricing } from "@directive-run/ai";
 import { type Plugin, type System, createSystem } from "@directive-run/core";
+import { inspect } from "@directive-run/core/inspect";
+import { meta } from "@directive-run/core/meta";
 import {
   type DevtoolsPluginOptions,
   type LoggingPluginOptions,
@@ -124,8 +126,9 @@ export interface Harness {
   /**
    * The Directive system running the chain.
    *
-   * Exposed so a caller can `inspect()` it, attach an observer, or `destroy()`
-   * it. It is deliberately typed `System<never>`: the schema is the module's,
+   * Exposed so a caller can `destroy()` it, attach a plugin, or, when
+   * `devtools` is on (which builds it with `inspect()` and `meta()`),
+   * `inspect()` it. It is deliberately typed `System<never>`: the schema is the module's,
    * the module is an implementation detail, and a caller holds this to inspect
    * and destroy rather than to type against. So `system.facts.iteration` and
    * `system.derive.stopReason` do not compile through it — the chain's own
@@ -250,17 +253,24 @@ export function createHarnessSystem(
    */
   let onTeardown: (() => void) | undefined;
 
+  // `devtools` is the one option that reads more of the system than the
+  // engine's core: the devtools plugin shows the inspection (inspect()) and
+  // labels its events with each definition's meta (meta()), the labels the
+  // presets carry for it. Without `devtools` neither part is installed.
+  const plugins: Plugin[] = [
+    ...buildPlugins(options),
+    {
+      name: "ai-harness-teardown",
+      onStop: () => {
+        onTeardown?.();
+      },
+    },
+  ];
   const system = createSystem({
     module: chain.module,
-    plugins: [
-      ...buildPlugins(options),
-      {
-        name: "ai-harness-teardown",
-        onStop: () => {
-          onTeardown?.();
-        },
-      },
-    ],
+    plugins,
+    inspect: options.devtools ? inspect() : undefined,
+    meta: options.devtools ? meta() : undefined,
   });
   system.start();
 

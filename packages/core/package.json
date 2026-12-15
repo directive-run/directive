@@ -1,13 +1,14 @@
 {
-  "name": "@directive-run/core",
+  "name": "@directive-run/core-v1",
   "version": "1.36.0",
+  "private": true,
   "imports": {
     "#is-development": {
       "production": "./src/dev-false.ts",
       "default": "./src/dev-true.ts"
     }
   },
-  "description": "The constraint-driven runtime for TypeScript. Declare what must be true — the runtime makes it happen.",
+  "description": "Directive 1.35 engine source, kept private as the conformance oracle reference. The published @directive-run/core is packages/core-next.",
   "license": "(MIT OR Apache-2.0)",
   "author": "Jason Comes",
   "repository": {
@@ -18,10 +19,6 @@
   "homepage": "https://directive.run",
   "bugs": {
     "url": "https://github.com/directive-run/directive/issues"
-  },
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org"
   },
   "engines": {
     "node": ">=18"
