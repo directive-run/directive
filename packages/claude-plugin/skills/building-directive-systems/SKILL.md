@@ -23,8 +23,6 @@ This skill applies when the project uses `@directive-run/core`. If not found in 
 - Writing constraints/resolvers only (see `writing-directive-constraints.md`)
 - Writing tests (see `testing-directive-code.md`)
 
----
-
 ## Decision Tree: Single or Multi-Module?
 
 ```
@@ -41,20 +39,23 @@ Does module A need to read module B's state in constraints/effects/derivations?
           Own facts at facts.self.*, other module at facts.otherModule.*
 ```
 
----
-
 ## System Creation
 
 ### Single module
 
 ```typescript
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 import { loggingPlugin, devtoolsPlugin } from "@directive-run/core/plugins";
 
+// Directive 2.0: optional parts (history, inspect, observe, meta, ...) are
+// imports passed to createSystem. A part you do not pass is not bundled.
 const system = createSystem({
   module: myModule,
   plugins: [loggingPlugin(), devtoolsPlugin()],
-  history: { maxSnapshots: 100 },
+  history: history({ maxSnapshots: 100 }),
+  inspect: inspect(), // devtoolsPlugin's inspection panel reads it
 });
 
 system.start();
@@ -97,8 +98,6 @@ const chatModule = await import("./modules/chat");
 system.registerModule("chat", chatModule.default);
 // Now: system.facts.chat.*, system.events.chat.*, etc.
 ```
-
----
 
 ## Accessing System State
 
@@ -166,8 +165,6 @@ system.destroy();   // Full cleanup – subscriptions, plugins, resources
 
 Always call `destroy()` when a system is no longer needed (teardown, React unmount, test cleanup).
 
----
-
 ## Cross-Module Dependencies
 
 Export the schema separately so other modules can reference it for type safety.
@@ -222,8 +219,6 @@ const dataModule = createModule("data", {
 });
 ```
 
----
-
 ## Plugins
 
 ### Built-in plugins
@@ -272,8 +267,6 @@ const myPlugin: DirectivePlugin = {
   onError: (error, context) => { ... },
 };
 ```
-
----
 
 ## React Adapter
 
@@ -324,11 +317,12 @@ events.auth.login({ token: "abc" });   // Multi-module
 
 ```typescript
 import { useSystem } from "@directive-run/react";
+import { history } from "@directive-run/core/history";
 
 function GameBoard() {
   const gameSystem = useSystem({   // Created on mount, destroyed on unmount
     module: gameModule,
-    history: true,
+    history: history(),
   });
   const score = useSelector(gameSystem, (s) => s.facts.score);
 
@@ -358,8 +352,6 @@ function Dashboard() {
   return <div>{stats.totalUsers} users</div>;
 }
 ```
-
----
 
 ## Critical Anti-Patterns
 
@@ -471,9 +463,9 @@ persistencePlugin({ key: "app", storage: localStorage })
 persistencePlugin({ key: "app", storage: localStorage, version: 1, migrate: (old) => old })
 ```
 
----
-
 ## Inspecting System State
+
+Needs `inspect: inspect()` from `@directive-run/core/inspect` on `createSystem` (Directive 2.0).
 
 ```typescript
 const inspection = system.inspect();
@@ -488,8 +480,6 @@ inspection.unmet;           // Requirements with no matching resolver
 system.explain("req-123");  // Why this requirement exists
 system.isSettled;           // boolean
 ```
-
----
 
 ## Reference Files
 

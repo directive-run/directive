@@ -34,7 +34,7 @@
  * skeleton committed without being regenerated.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -71,9 +71,29 @@ function publicExports(dtsPath: string): string[] {
   return [...names];
 }
 
+/**
+ * Where the public package `@directive-run/<key>` is built. Looked up by name:
+ * since the 2.0 name swap packages/core is the private 1.x copy and
+ * `@directive-run/core` lives in packages/core-next.
+ */
+function builtTypes(key: "core" | "ai"): string {
+  const packages = join(REPO, "packages");
+  for (const dir of readdirSync(packages)) {
+    const file = join(packages, dir, "package.json");
+    if (!existsSync(file)) {
+      continue;
+    }
+    const pkg = JSON.parse(readFileSync(file, "utf-8"));
+    if (pkg.name === `@directive-run/${key}` && pkg.private !== true) {
+      return join(packages, dir, "dist", "index.d.ts");
+    }
+  }
+  throw new Error(`no public package named @directive-run/${key}`);
+}
+
 const PACKAGES = [
-  { key: "core" as const, dts: join(REPO, "packages/core/dist/index.d.ts") },
-  { key: "ai" as const, dts: join(REPO, "packages/ai/dist/index.d.ts") },
+  { key: "core" as const, dts: builtTypes("core") },
+  { key: "ai" as const, dts: builtTypes("ai") },
 ];
 
 describe("api-skeleton describes the code in this repository", () => {

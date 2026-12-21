@@ -20,6 +20,7 @@ import {
   createCircuitBreaker,
   devtoolsPlugin,
 } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -221,7 +222,7 @@ const routerModule = createModule("router", {
 
 export const system = createSystem({
   module: routerModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "provider-routing" })],
 });
 

@@ -529,6 +529,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import {
   type Article,
   deleteArticle as apiDeleteArticle,
@@ -830,7 +831,7 @@ export const system = createSystem({
     permissions: permissionsModule,
     content: contentModule,
   },
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "permissions" })],
 });
 ```
@@ -1578,6 +1579,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin, loggingPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { type ListItem, fetchPage } from "./mock-api.js";
 
 // ============================================================================
@@ -1814,7 +1816,7 @@ export const listModule = createModule("list", {
 
 export const system = createSystem({
   modules: { filters: filtersModule, list: listModule },
-  trace: true,
+  trace: trace(),
   plugins: [loggingPlugin(), devtoolsPlugin({ name: "pagination" })],
 });
 ```
@@ -1844,6 +1846,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { type Product, allProducts, filterProducts } from "./mock-products.js";
 
 // ============================================================================
@@ -2152,7 +2155,7 @@ export const system = createSystem({
     url: urlModule,
     products: productsModule,
   },
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "url-sync" })],
 });
 ```
@@ -2596,6 +2599,7 @@ import {
   signSnapshot,
   verifySnapshotSignature,
 } from "@directive-run/core";
+import { distributable } from "@directive-run/core/distributable";
 import express from "express";
 import { userProfile } from "./module.js";
 
@@ -2641,6 +2645,7 @@ function createUserSystem(userId: string) {
   const system = createSystem({
     module: userProfile,
     plugins: [audit.createPlugin()],
+    distributable: distributable(),
   });
 
   system.start();
@@ -3225,6 +3230,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -3517,7 +3523,7 @@ const abTesting = createModule("ab-testing", {
 
 export const system = createSystem({
   module: abTesting,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "ab-testing" })],
 });
 ```

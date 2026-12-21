@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { createModule, createSystem, t } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -49,7 +51,7 @@ function createTestSystem() {
       },
     },
   });
-  const system = createSystem({ module: mod });
+  const system = createSystem({ module: mod, inspect: inspect() });
   system.start();
 
   return system;
@@ -68,7 +70,7 @@ function createHistorySystem() {
   });
   const system = createSystem({
     module: mod,
-    history: { maxSnapshots: 50 },
+    history: history({ maxSnapshots: 50 }),
   });
   system.start();
 
@@ -162,7 +164,7 @@ describe("useInspect", () => {
       },
       // No resolver registered for LOAD_DATA — requirement stays unmet
     });
-    const system = createSystem({ module: mod });
+    const system = createSystem({ module: mod, inspect: inspect() });
     system.start();
 
     const { result, unmount } = renderHook(() => useInspect(system));
@@ -327,7 +329,7 @@ describe("useInspect", () => {
         },
       },
     });
-    const system = createSystem({ module: mod });
+    const system = createSystem({ module: mod, inspect: inspect() });
     system.start();
 
     const { result, unmount } = renderHook(() => useInspect(system));
@@ -602,7 +604,7 @@ describe("useExplain", () => {
       },
       // No resolver — requirement stays unmet and explainable
     });
-    const system = createSystem({ module: mod });
+    const system = createSystem({ module: mod, inspect: inspect() });
     system.start();
 
     // Wait for reconciliation so the requirement is produced
@@ -664,7 +666,7 @@ describe("useExplain", () => {
         },
       },
     });
-    const system = createSystem({ module: mod });
+    const system = createSystem({ module: mod, inspect: inspect() });
     system.start();
 
     // Wait for the requirement to appear
@@ -719,7 +721,7 @@ describe("useExplain", () => {
         },
       },
     });
-    const system = createSystem({ module: mod });
+    const system = createSystem({ module: mod, inspect: inspect() });
     system.start();
 
     await vi.waitFor(() => {

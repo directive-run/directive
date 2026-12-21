@@ -11,7 +11,9 @@
 
 import type { DashboardData } from "@directive-run/ai";
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import { createCheckersAI } from "./ai-orchestrator.js";
 import { checkersChat } from "./chat.js";
@@ -26,8 +28,8 @@ import { getAllValidMoves, toRowCol } from "./rules.js";
 
 const system = createSystem({
   modules: { game: checkersGame, chat: checkersChat },
-  history: { maxSnapshots: 200 },
-  trace: true,
+  history: history({ maxSnapshots: 200 }),
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "checkers" })],
 });
 system.start();

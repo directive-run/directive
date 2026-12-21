@@ -22,7 +22,7 @@
  *   node bench/system/run.mjs --show file.json [--stat wallMedian]
  *   node bench/system/run.mjs --compare a.json b.json
  *
- * `pnpm bench:system` builds BOTH engines first (core, then core-next), then runs
+ * `pnpm bench:system` builds BOTH engines first (core-v1, then core), then runs
  * this. Running this file directly uses whatever is in the two dist folders; the
  * header and the JSON record the git SHA, each dist's mtime, each package version,
  * Node, the load average and the env-swap setting, and warn if a dist is older
@@ -301,7 +301,7 @@ const pkgDirs = {
 for (const [engine, path] of Object.entries(dists)) {
   if (!existsSync(path)) {
     throw new Error(
-      `${engine} is not built (${path}). Run \`pnpm --filter @directive-run/core build\` and \`pnpm --filter @directive-run/core-next build\` first, or just \`pnpm bench:system\`.`,
+      `${engine} is not built (${path}). Run \`pnpm --filter @directive-run/core-v1 build\` and \`pnpm --filter @directive-run/core build\` first, or just \`pnpm bench:system\`.`,
     );
   }
 }

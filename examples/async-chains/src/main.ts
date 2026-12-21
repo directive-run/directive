@@ -9,7 +9,9 @@
  */
 
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin, loggingPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import {
   authModule,
@@ -34,8 +36,8 @@ const system = createSystem({
     loggingPlugin({ level: "info" }),
     devtoolsPlugin({ name: "async-chains", trace: true }),
   ],
-  history: { maxSnapshots: 50 },
-  trace: true,
+  history: history({ maxSnapshots: 50 }),
+  trace: trace(),
 });
 system.start();
 

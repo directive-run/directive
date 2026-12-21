@@ -2,7 +2,7 @@ import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-const coreDist = path.resolve(__dirname, "../../../packages/core/dist");
+const coreDist = path.resolve(__dirname, "../../../packages/core-next/dist");
 const reactDist = path.resolve(__dirname, "../../../packages/react/dist");
 
 export default defineConfig({

@@ -1,3 +1,4 @@
+import { history } from "@directive-run/core/history";
 import { useDirective } from "@directive-run/react";
 import { TestIds } from "../../../../shared/test-ids";
 import { testModule } from "../../../../shared/test-module";
@@ -6,7 +7,7 @@ export function UseDirectivePage() {
   const { system, facts, derived, events } = useDirective(testModule, {
     facts: ["count", "name"],
     derived: ["doubled"],
-    history: { maxSnapshots: 50 },
+    history: history({ maxSnapshots: 50 }),
   });
 
   return (

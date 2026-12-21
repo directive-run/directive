@@ -7,6 +7,7 @@
 
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import { topicGuardModule, topicGuardSchema } from "./topic-guard.js";
 
@@ -16,7 +17,7 @@ import { topicGuardModule, topicGuardSchema } from "./topic-guard.js";
 
 const system = createSystem({
   module: topicGuardModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "topic-guard" })],
 });
 system.start();

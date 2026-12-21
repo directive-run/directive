@@ -6,7 +6,9 @@
  */
 
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import { MAX_HINTS } from "./rules.js";
 import { sudokuGame, sudokuSchema } from "./sudoku.js";
@@ -17,8 +19,8 @@ import { sudokuGame, sudokuSchema } from "./sudoku.js";
 
 const system = createSystem({
   module: sudokuGame,
-  history: { maxSnapshots: 200 },
-  trace: true,
+  history: history({ maxSnapshots: 200 }),
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "sudoku" })],
 });
 system.start();

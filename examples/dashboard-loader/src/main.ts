@@ -7,6 +7,7 @@
 
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import {
   type ResourceState,
@@ -20,7 +21,7 @@ import {
 
 const system = createSystem({
   module: dashboardLoaderModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "dashboard-loader" })],
 });
 system.start();

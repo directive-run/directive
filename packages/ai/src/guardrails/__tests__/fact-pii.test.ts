@@ -8,6 +8,8 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { meta as metaFeature } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
 import { describe, expect, it, vi } from "vitest";
 import { createFactPIIGuardrail } from "../fact-pii.js";
 
@@ -46,6 +48,7 @@ describe("createFactPIIGuardrail — redact mode", () => {
   it("redacts SSN written into a pii-tagged fact", () => {
     const onBlocked = vi.fn();
     const system = createSystem({
+      meta: metaFeature(),
       module: makeCustomerModule(),
       plugins: [createFactPIIGuardrail({ mode: "redact", onBlocked })],
     });
@@ -68,6 +71,7 @@ describe("createFactPIIGuardrail — redact mode", () => {
 
   it("does not redact non-pii-tagged facts even if they look like PII", () => {
     const system = createSystem({
+      meta: metaFeature(),
       module: makeCustomerModule(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -99,6 +103,7 @@ describe("createFactPIIGuardrail — redact mode", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module: cardModule,
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -125,6 +130,7 @@ describe("createFactPIIGuardrail — redact mode", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module: cardModule,
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -142,6 +148,7 @@ describe("createFactPIIGuardrail — alert mode", () => {
   it("fires onBlocked without mutating the fact in alert mode", () => {
     const onBlocked = vi.fn();
     const system = createSystem({
+      meta: metaFeature(),
       module: makeCustomerModule(),
       plugins: [createFactPIIGuardrail({ mode: "alert", onBlocked })],
     });
@@ -181,6 +188,7 @@ describe("createFactPIIGuardrail — includeKeys / excludeKeys", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [
         createFactPIIGuardrail({
@@ -199,6 +207,7 @@ describe("createFactPIIGuardrail — includeKeys / excludeKeys", () => {
 
   it("excludes pii-tagged keys via excludeKeys escape hatch", () => {
     const system = createSystem({
+      meta: metaFeature(),
       module: makeCustomerModule(),
       plugins: [
         createFactPIIGuardrail({
@@ -243,6 +252,7 @@ describe("createFactPIIGuardrail — customDetector", () => {
       return out;
     };
     const system = createSystem({
+      meta: metaFeature(),
       module: makeCustomerModule(),
       plugins: [
         createFactPIIGuardrail({
@@ -290,6 +300,7 @@ describe("createFactPIIGuardrail — object payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -320,6 +331,7 @@ describe("createFactPIIGuardrail — object payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       // Default walkDepth is 2; opt back to 1 explicitly to
       // exercise the bound.
@@ -351,6 +363,7 @@ describe("createFactPIIGuardrail — object payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 3 })],
     });
@@ -390,6 +403,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 3 })],
     });
@@ -437,6 +451,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
     // (`object → array → array → string`). The same shape at
     // walkDepth: 2 should NOT redact under the new bound.
     const systemDeep = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 4 })],
     });
@@ -448,6 +463,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
     systemDeep.destroy();
 
     const systemShallow = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 2 })],
     });
@@ -482,6 +498,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 5 })],
     });
@@ -530,6 +547,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 3 })],
     });
@@ -566,6 +584,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 2 })],
     });
@@ -616,6 +635,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 2 })],
     });
@@ -669,6 +689,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 2 })],
     });
@@ -717,6 +738,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 2 })],
     });
@@ -737,6 +759,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
   // guards with Number.isFinite and falls back to default 1.
   it("walkDepth: NaN clamps to default 1", () => {
     const system = createSystem({
+      meta: metaFeature(),
       module: makeCustomerModule(),
       plugins: [
         createFactPIIGuardrail({
@@ -774,6 +797,7 @@ describe("createFactPIIGuardrail — array payloads", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 2 })],
     });
@@ -817,6 +841,7 @@ describe("createFactPIIGuardrail — walker hardening: clone boundary", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact", walkDepth: 2 })],
     });
@@ -853,6 +878,7 @@ describe("createFactPIIGuardrail — walker hardening: clone boundary", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [
         createFactPIIGuardrail({
@@ -889,6 +915,7 @@ describe("createFactPIIGuardrail — walker hardening: clone boundary", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [
         createFactPIIGuardrail({
@@ -932,6 +959,7 @@ describe("createFactPIIGuardrail — walker hardening: clone boundary", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [
         createFactPIIGuardrail({
@@ -977,6 +1005,7 @@ describe("createFactPIIGuardrail — walker hardening: Proxy TOCTOU + Error recu
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [
         createFactPIIGuardrail({
@@ -1033,6 +1062,7 @@ describe("createFactPIIGuardrail — walker hardening: Proxy TOCTOU + Error recu
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [
         createFactPIIGuardrail({
@@ -1067,6 +1097,7 @@ describe("createFactPIIGuardrail — walker hardening: Proxy TOCTOU + Error recu
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
       module,
       plugins: [
         createFactPIIGuardrail({
@@ -1125,6 +1156,8 @@ describe("createFactPIIGuardrail — RFC 0010 guardrail.blocked event", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
+      observe: observe(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -1166,6 +1199,8 @@ describe("createFactPIIGuardrail — RFC 0010 guardrail.blocked event", () => {
       },
     });
     const system = createSystem({
+      meta: metaFeature(),
+      observe: observe(),
       module,
       plugins: [createFactPIIGuardrail({ mode: "alert" })],
     });
@@ -1227,6 +1262,7 @@ describe("createFactPIIGuardrail — errorMode", () => {
 
   it("errorMode: 'redact' (default) replaces an Error with PII with a redacted Error", () => {
     const system = createSystem({
+      meta: metaFeature(),
       module: makeErrorModule(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -1245,6 +1281,7 @@ describe("createFactPIIGuardrail — errorMode", () => {
 
   it("errorMode: 'redact' preserves the original Error class name", () => {
     const system = createSystem({
+      meta: metaFeature(),
       module: makeErrorModule(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -1272,6 +1309,7 @@ describe("createFactPIIGuardrail — errorMode", () => {
       errorMode: "preserve",
     });
     const system = createSystem({
+      meta: metaFeature(),
       module: makeErrorModule(),
       plugins: [guardrail],
     });
@@ -1295,6 +1333,7 @@ describe("createFactPIIGuardrail — errorMode", () => {
     // instead of system.observe() to avoid the typed-event reentry cap.
     const blocks: Array<{ key: string; matches: number }> = [];
     const system = createSystem({
+      meta: metaFeature(),
       module: makeErrorModule(),
       plugins: [
         createFactPIIGuardrail({
@@ -1318,6 +1357,7 @@ describe("createFactPIIGuardrail — errorMode", () => {
     const blocks: Array<{ key: string; matches: number }> = [];
     const original = new Error("contact alice@evil.com");
     const system = createSystem({
+      meta: metaFeature(),
       module: makeErrorModule(),
       plugins: [
         createFactPIIGuardrail({
@@ -1345,6 +1385,7 @@ describe("createFactPIIGuardrail — errorMode", () => {
     // Sanity: errorMode only governs the Error branch. A string fact
     // with PII still goes through the regular redactText path.
     const system = createSystem({
+      meta: metaFeature(),
       module: makeErrorModule(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });
@@ -1359,6 +1400,7 @@ describe("createFactPIIGuardrail — errorMode", () => {
 describe("a module registered after the guardrail started", () => {
   it("has its pii-tagged facts screened too", async () => {
     const system = createSystem({
+      meta: metaFeature(),
       module: makeCustomerModule(),
       plugins: [createFactPIIGuardrail({ mode: "redact" })],
     });

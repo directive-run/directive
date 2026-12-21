@@ -16,19 +16,11 @@
   ```ts
   function createAuditLedger(opts: AuditLedgerOptions = {}): AuditLedger
   ```
-- `createModule` — Create a module definition with full type inference.
-  ```ts
-  export function createModule<
-  ```
-- `createModuleFactory` — Create a module factory that produces named instances from a single definition.
-  ```ts
-  export function createModuleFactory<const M extends ModuleSchema>(
-  ```
 - `createRequirementStatusPlugin` — Create a plugin that tracks requirement status for reactive UI updates.
 - `createStatusHook` — Create a hook factory for requirement status.
-- `createSystem` — Create a Directive system.
+- `createSystem` — Creates a system from one module or several. `{ module }` gives a
   ```ts
-  export function createSystem<S extends ModuleSchema>(
+  export function createSystem<
   ```
 - `createSystemWithStatus` — Create a Directive system with a status plugin pre-configured.
   ```ts
@@ -50,7 +42,7 @@
   ```ts
   function diffRules(options: DiffRulesOptions): RulesDiffReport
   ```
-- `diffSnapshots` — Compare two distributable snapshots and return the differences.
+- `diffSnapshots` — What changed in `data` between two snapshots, by dotted path, and the version.
 - `elapsedMs` — Compute elapsed ms for a given timer state at a given clock-now.
   ```ts
   function elapsedMs(state: TimerFactState, nowMs: number): number
@@ -83,7 +75,7 @@
   ```ts
   function flattenPredicate(spec: unknown, pathPrefix = "", out: LeafClause[] = []): LeafClause[]
   ```
-- `forType` — Create a type-guard function suitable for a resolver's `requirement`
+- `forType` — Makes a resolver `requirement` predicate that matches requirements of one
   ```ts
   export function forType<R extends Requirement>(
   ```
@@ -94,10 +86,6 @@
 - `framesFromSnapshots` — Convert an array of `{ id, timestamp?, facts }` snapshots — e.g. the
   ```ts
   function framesFromSnapshots(snapshots: unknown): ReplayFrame<Record<string, unknown>>[]
-  ```
-- `generateRequirementId` — Computes a stable identifier for a requirement, used for coalescing
-  ```ts
-  function generateRequirementId(req: Requirement, keyFn?: RequirementKeyFn): string
   ```
 - `getKind` — Return the {@link SchemaKindNode} for a schema field, parsed from the
   ```ts
@@ -123,11 +111,11 @@
   ```ts
   function isPredicate(v: unknown): boolean
   ```
-- `isRequirementType` — Type-narrowing guard that checks whether a requirement's `type` matches the
+- `isRequirementType` — True when `req` is a requirement of `type`.
   ```ts
   function isRequirementType(req: Requirement, type: T): boolean
   ```
-- `isSignedSnapshot` — Check if a snapshot is signed.
+- `isSignedSnapshot` — True when the snapshot carries a string `signature`.
   ```ts
   function isSignedSnapshot(snapshot: DistributableSnapshotLike<T> | SignedSnapshot<T>): boolean
   ```
@@ -135,7 +123,7 @@
   ```ts
   function isSingleModuleSystem(system: AnySystem): boolean
   ```
-- `isSnapshotExpired` — Check if a distributable snapshot has expired.
+- `isSnapshotExpired` — True once `now` is past `expiresAt`; a snapshot with none never expires.
   ```ts
   function isSnapshotExpired(snapshot: DistributableSnapshotLike<T>, now: number = Date.now()): boolean
   ```
@@ -180,7 +168,7 @@
   ```ts
   function predict(predicate: FactPredicate<F>, facts: F, prev?: F): PredictResult<F>
   ```
-- `realClock` — Production clock — wraps `Date.now()` and `globalThis.setTimeout`.
+- `realClock` — Production clock: `Date.now()` and the host `setTimeout`, through the
   ```ts
   function realClock(): SignalClock
   ```
@@ -196,7 +184,7 @@
   ```ts
   function replayUnder(options: ReplayUnderOptions<F>): PredicateBacktestReport
   ```
-- `req` — Create a typed requirement factory for a given requirement type string.
+- `req` — A requirement builder for one type: `req("LOAD")({ id: 1 })`.
   ```ts
   function req(type: T): <P extends Record<string, unknown>>(props: P) => Requirement & { type: T; } & P
   ```
@@ -208,11 +196,11 @@
   ```ts
   function resumeTimer(state: TimerFactState, nowMs: number): TimerFactState
   ```
-- `shallowEqual` — Shallow equality comparison for objects.
+- `shallowEqual` — True when `a` and `b` have the same own keys and each value is `===`.
   ```ts
   function shallowEqual(a: T, b: T): boolean
   ```
-- `signSnapshot` — Sign a distributable snapshot using HMAC-SHA256.
+- `signSnapshot` — Signs the snapshot with HMAC-SHA256 (Web Crypto) and returns it with
   ```ts
   function signSnapshot(snapshot: DistributableSnapshotLike<T>, secret: string | Uint8Array): Promise<SignedSnapshot<T>>
   ```
@@ -247,23 +235,19 @@
   function validatePredicate(spec: unknown, path = ""): void
   ```
 - `validatePredicateAgainstSchema` — Cross-check an LLM-emitted (or otherwise externally-sourced) predicate
-- `validateSnapshot` — Validate a distributable snapshot and return its data.
+- `validateSnapshot` — Checks that `snapshot` is an object with `data` and a numeric `createdAt`,
   ```ts
   function validateSnapshot(snapshot: DistributableSnapshotLike<T>, now: number = Date.now()): T
   ```
-- `verifySnapshotSignature` — Verify the signature of a signed snapshot.
-- `virtualClock` — Virtual clock — advances only when `advanceBy(ms)` is called. All
+- `verifySnapshotSignature` — True when the signature matches (compared in constant time) and the
+- `virtualClock` — Virtual clock: advances only when `advanceBy(ms)` is called, firing every
   ```ts
   function virtualClock(initialMs = 0): SignalClock
   ```
 
 ### Classes
 
-- `DirectiveError` — Extended Error class with source tracking, recovery metadata, and
-  ```ts
-  class DirectiveError
-  ```
-- `RequirementSet` — A deduplicated collection of {@link RequirementWithId} entries keyed by
+- `RequirementSet` — A set of requirements keyed by id. When two share an id, the first one added is kept.
   ```ts
   class RequirementSet
   ```
@@ -278,11 +262,15 @@
   ```ts
   export interface BatchConfig {
   ```
+- `BatchOff` — A resolver's batching turned off: `{ enabled: false }`.
+  ```ts
+  export interface BatchOff extends Partial<BatchConfig> {
+  ```
 - `ChainableSchemaType` — Chainable schema type with all common methods
   ```ts
   export interface ChainableSchemaType<T> extends ExtendedSchemaType<T> {
   ```
-- `ChainableStringType` — The chainable types the builders return.
+- `ChainableStringType` — The chainable types the schema builders (`t.string()`, `t.number()`, …) return.
   ```ts
   export interface ChainableStringType<T extends string>
   ```
@@ -304,11 +292,11 @@
   ```
 - `CreateSystemOptionsNamed` — Options for createSystem with object modules (namespaced mode).
   ```ts
-  export interface CreateSystemOptionsNamed<Modules extends ModulesMap> {
+  export interface CreateSystemOptionsNamed<Modules extends ModulesMap>
   ```
 - `CreateSystemOptionsSingle` — Options for createSystem with a single module (no namespacing).
   ```ts
-  export interface CreateSystemOptionsSingle<S extends ModuleSchema> {
+  export interface CreateSystemOptionsSingle<S extends ModuleSchema>
   ```
 - `CrossModuleResolverContext` — Resolver context for a module with `crossModuleDeps`. `facts` stays flat
   ```ts
@@ -370,6 +358,14 @@
   ```ts
   export interface FactTemplate {
   ```
+- `Feature` — A feature value: the slot it fills and the part that fills it.
+  ```ts
+  export interface Feature<K extends string = string, Api = unknown> {
+  ```
+- `FeatureMembers` — Each feature slot that adds system members, and those members.
+  ```ts
+  export interface FeatureMembers {
+  ```
 - `HistoryAPI` — History API for snapshot navigation, changesets, and export/import
   ```ts
   export interface HistoryAPI {
@@ -412,7 +408,11 @@
   ```
 - `NamespacedSystem` — System interface for namespaced modules.
   ```ts
-  export interface NamespacedSystem<Modules extends ModulesMap> {
+  export interface NamespacedSystem<
+  ```
+- `NotConfigured` — The text an unconfigured slot's member carries: the import to add.
+  ```ts
+  export interface NotConfigured<K extends string> {
   ```
 - `PatchSpec` — An event handler written as data: assigns facts from literals, payload
   ```ts
@@ -429,6 +429,18 @@
 - `PredicateBacktestReport` — The outcome of replaying a recorded history under two predicates — a
   ```ts
   export interface PredicateBacktestReport {
+  ```
+- `PredicateToMongoOptions` — Options for {@link predicateToMongo}.
+  ```ts
+  export interface PredicateToMongoOptions {
+  ```
+- `PredicateToPostgrestOptions` — Options for {@link predicateToPostgrest}.
+  ```ts
+  export interface PredicateToPostgrestOptions {
+  ```
+- `PredicateToSqlOptions` — Options for {@link predicateToSQL} and {@link predicateToWhere}.
+  ```ts
+  export interface PredicateToSqlOptions {
   ```
 - `ReplayDiffSample` — A frame where the original and proposed predicate disagree.
   ```ts
@@ -472,7 +484,7 @@
   ```
 - `SingleModuleSystem` — System interface for a single module (no namespace).
   ```ts
-  export interface SingleModuleSystem<S extends ModuleSchema> {
+  export interface SingleModuleSystem<
   ```
 - `Snapshot` — Snapshot for time-travel
   ```ts
@@ -486,7 +498,7 @@
   ```ts
   export interface SnapshotDiffEntry {
   ```
-- `SourcePublish` — Type-wrapped as an interface (rather than a bare function type) so
+- `SourcePublish` — The `publish` function a source's `attach` receives:
   ```ts
   export interface SourcePublish {
   ```
@@ -521,6 +533,10 @@
 
 ### Types
 
+- `BatchOption` — A resolver's `batch:` option. Pass `batch(config)` from
+  ```ts
+  export type BatchOption = BatchFeature | BatchOff | undefined;
+  ```
 - `Branded` — Branded type - adds a unique brand to a base type
   ```ts
   export type Branded<T, B extends string> = T & { readonly [Brand]: B };
@@ -532,6 +548,10 @@
 - `ConstraintStatus` — Status of a single constraint across the two snapshots.
   ```ts
   export type ConstraintStatus = "added" | "removed" | "changed" | "unchanged";
+  ```
+- `ContradictionType` — How a candidate constraint conflicts with an existing one: `"direct"` (the
+  ```ts
+  export type ContradictionType = "direct" | "subset" | "overlap";
   ```
 - `CrossModuleDeps` — Map of namespace to schema for cross-module dependencies.
   ```ts
@@ -549,6 +569,14 @@
   ```ts
   export type DynamicDefinitionKind = Extract<
   ```
+- `DynamicMember` — The six methods on each kind's control (`system.constraints`, `resolvers`,
+  ```ts
+  export type DynamicMember =
+  ```
+- `DynamicSlot` — A kind's control (`system.constraints`, `resolvers`, `effects`, `derive`)
+  ```ts
+  export type DynamicSlot<F extends string, T> = "dynamic" extends F
+  ```
 - `FactPredicate` — A declarative boolean spec over a fact namespace `F`. The data form of a
   ```ts
   export type FactPredicate<F> =
@@ -557,9 +585,13 @@
   ```ts
   export type Facts<S extends Schema = Schema> = InferSchema<S> & {
   ```
-- `HistoryOption` — History option: boolean shorthand or full config (presence implies enabled)
+- `FeatureName` — A feature slot's name.
   ```ts
-  export type HistoryOption = boolean | HistoryConfig;
+  export type FeatureName = keyof FeatureMembers;
+  ```
+- `HistoryOption` — createSystem's `history:` option: `history(config)` from
+  ```ts
+  export type HistoryOption = Feature<"history"> | false | null;
   ```
 - `InferDerivations` — Infer derivation values from a module schema.
   ```ts
@@ -592,6 +624,14 @@
 - `KeySelector` — *Note: despite the "Selector" name, this does not select from facts — it
   ```ts
   export type KeySelector<R> = readonly (keyof R & string)[];
+  ```
+- `Missing` — The type of a system member whose optional part was not passed to
+  ```ts
+  export type Missing<K extends string> = (<R = never>(
+  ```
+- `MissingMethod` — {@link Missing}, under the name the six dynamic methods use.
+  ```ts
+  export type MissingMethod<K extends string> = Missing<K>;
   ```
 - `ModulesMap` — Map of module name to module definition (object form).
   ```ts
@@ -661,17 +701,21 @@
   ```ts
   export type SourceDropReason =
   ```
-- `SourceGateFacts` — Read-only fact snapshot handed to a gated source's `key` / `active`
+- `SourceGateFacts` — Read-only facts handed to a gated source's `key` / `active` gate. A gate
   ```ts
   export type SourceGateFacts = Readonly<Record<string, unknown>>;
   ```
-- `SourceReportError` — Source-side runtime-error reporter. Optional second argument to
+- `SourceReportError` — Source-side runtime-error reporter, the optional second argument to
   ```ts
   export type SourceReportError = (error: Error) => void;
   ```
 - `SourcesDef` — Map of source definitions, keyed by source name. A name must be unique
   ```ts
   export type SourcesDef<F = SourceGateFacts> = Record<string, SourceDef<F>>;
+  ```
+- `SourcesOption` — A module's `sources:` option: wrap each entry in `source(def)` from
+  ```ts
+  export type SourcesOption<F = SourceGateFacts> = Record<
   ```
 - `SourceUnsubscribe` — Cleanup function returned by a source's `attach`.
   ```ts
@@ -689,9 +733,9 @@
   ```ts
   export type SystemMode = "single" | "namespaced";
   ```
-- `TraceOption` — Trace option: boolean shorthand or full config (presence implies enabled)
+- `TraceOption` — createSystem's `trace:` option: `trace(config)` from
   ```ts
-  export type TraceOption = boolean | TraceConfig;
+  export type TraceOption = Feature<"trace"> | false | null;
   ```
 - `VerifyResult` — Verify result — chain valid OR a break with full context for tamper visualization.
   ```ts
@@ -700,9 +744,21 @@
 
 ### Constants
 
-- `Backoff` — Backoff strategy constants for retry policies.
+- `Backoff` — Backoff strategy constants for a resolver's `retry` policy.
   ```ts
   export const Backoff = {
+  ```
+- `FEATURE` — The key a feature value carries its slot name under.
+  ```ts
+  export const FEATURE: unique symbol = Symbol.for("directive.feature") as never;
+  ```
+- `generateRequirementId` — Another name for {@link requirementId}.
+  ```ts
+  export const generateRequirementId = requirementId;
+  ```
+- `hasFeature` — True when `system` was built with `feature` (the factory, a value it made,
+  ```ts
+  export const hasFeature = <Sys, Name extends string>(
   ```
 - `MAX_REPLAY_FRAMES` — Upper bound on the number of frames a single {@link replayUnder} call will
   ```ts
@@ -734,11 +790,8 @@ from the previous release. Descriptions arrive with the next one.
 - `CheckAgainstResult`
 - `ConstraintDiff`
 - `Contradiction`
-- `ContradictionType`
 - `DiffRulesOptions`
-- `PredicateToMongoOptions`
-- `PredicateToPostgrestOptions`
-- `PredicateToSqlOptions`
+- `DirectiveError`
 - `PredicateToSqlResult`
 - `PredictMissingChange`
 - `PredictResult`
@@ -753,6 +806,8 @@ from the previous release. Descriptions arrive with the next one.
 - `SweepUnderOptions`
 - `System`
 - `TimerFactOpts`
+- `createModule`
+- `createModuleFactory`
 - `doctor`
 
 ## @directive-run/ai

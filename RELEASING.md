@@ -62,8 +62,10 @@ is unused and a follow-up removes it.
   ```bash
   npm i -g @directive-run/toolkit@latest   # needs npm access to the private package
   pnpm --filter @directive-run/core build
-  extract-api-docs --packages packages/core,packages/ai --out ../directive-docs/docs/generated
-  pnpm --filter @directive-run/knowledge generate
+  pnpm --filter @directive-run/ai build   # the skeleton lists ai's built exports too
+  # @directive-run/core lives in packages/core-next; packages/core is the 1.x copy
+  extract-api-docs --packages "$(node .github/scripts/release-publish.mjs core-dir),packages/ai" --out ../directive-docs/docs/generated
+  REQUIRE_API_REFERENCE=1 pnpm --filter @directive-run/knowledge generate
   pnpm --filter @directive-run/claude-plugin build   # the skills embed the skeleton
   ```
 
@@ -100,11 +102,22 @@ Once the 2.0 split is on `main`, the Version Packages pull request shows
 2.0.0. Merging it alone publishes nothing: the Release run stops with "Major
 publish needs the owner's go". To publish:
 
+0. First make the Release run work again (see "The release needs the
+   toolkit" above). Until `NPM_TOKEN` can read `@directive-run/toolkit`, the
+   Release run on the merge fails before the changesets step, so the Version
+   Packages pull request stays at the old 1.36.1 and never shows 2.0.0. The
+   first green Release run after the fix is the rehearsal: it is the first
+   time the API extraction, skeleton check, `check:packages` and
+   `smoke:install` run on the 2.0 tree. Do not go on until it is green and
+   the pull request's body shows `@directive-run/core@2.0.0`.
 1. Set the repository variable `ALLOW_MAJOR_PUBLISH` to `2`, either at
    <https://github.com/directive-run/directive/settings/variables/actions>
    (New repository variable, Name `ALLOW_MAJOR_PUBLISH`, Value `2`) or with
    `gh variable set ALLOW_MAJOR_PUBLISH --body 2 -R directive-run/directive`.
-2. Merge the Version Packages pull request. If it was merged before step 1,
+2. Start CI on the Version Packages pull request and wait until all six
+   required checks pass (see "Checks on the Version Packages pull request"
+   below). `main` will not let it merge before that.
+3. Merge the Version Packages pull request. If it was merged before step 1,
    re-run the failed Release run from the Actions tab instead.
 
 Afterwards:
@@ -114,6 +127,48 @@ Afterwards:
 - Delete the variable:
   `gh variable delete ALLOW_MAJOR_PUBLISH -R directive-run/directive`. It
   only ever allows the major it names, but a leftover go is easy to forget.
+- Merge the 2.0 docs (directive-docs pull request "Docs for Directive 2.0")
+  only after `latest` shows 2.0.0, so the site never documents a version
+  people cannot install.
+
+## Rolling back 2.0.0 (owner)
+
+npm does not let a release be taken back cleanly: unpublishing is limited to
+the first 72 hours, and a version number can never be reused. So a rollback
+points `latest` back at 1.x and marks 2.0.0 as deprecated; the fix ships
+forward as 2.0.1. Nothing here deletes anything.
+
+1. Point `latest` back at the last 1.x of every package the release moved.
+   These were `latest` just before 2.0.0 (recorded 2026-12-21; if a 1.x
+   patch shipped since, use the `v1-latest` tag's version for the fixed
+   group instead of 1.36.0):
+
+   ```bash
+   for p in core react vue svelte solid lit ai cli knowledge claude-plugin; do
+     npm dist-tag add "@directive-run/$p@1.36.0" latest
+   done
+   npm dist-tag add @directive-run/el@1.1.4 latest
+   npm dist-tag add @directive-run/query@1.3.1 latest
+   npm dist-tag add @directive-run/sources@0.3.3 latest
+   npm dist-tag add @directive-run/timeline@0.4.1 latest
+   npm dist-tag add @directive-run/mutator@0.4.2 latest
+   npm dist-tag add @directive-run/optimistic@0.2.3 latest
+   npm dist-tag add @directive-run/mcp@0.6.30 latest
+   npm dist-tag add @directive-run/sandbox@0.4.29 latest
+   ```
+
+   npm asks for a one-time code on each command when the account has
+   two-factor authentication on (add `--otp <code>`).
+2. Deprecate the bad versions, so installs warn and point at the way back:
+   `npm deprecate @directive-run/core@2.0.0 "Pinned back to 1.36.0 while 2.0.1 is prepared. See https://github.com/directive-run/directive/issues"`
+   (repeat for each package and version the release published).
+3. If the 2.0 docs are live, revert their merge in directive-docs; the site
+   redeploys from `main`.
+4. Fix forward on `main` with a patch changeset. When 2.0.1 is published,
+   `latest` moves to it, and step 2's deprecation stays on 2.0.0 only.
+
+People who already installed 2.0.0 keep it until they reinstall; the
+deprecation message is how they learn to move.
 
 ## The release/1.x branch
 
@@ -179,17 +234,17 @@ them).
 ```bash
 OUT=$(mktemp -d)/tarballs
 V=2.0.0-beta.0   # names the tarballs; nothing is published
-pnpm --filter @directive-run/core-next pack:alpha --version $V --out "$OUT"
-pnpm --filter @directive-run/core-next pack:cli --version $V --out "$OUT"
-pnpm --filter @directive-run/core-next smoke:alpha "$OUT/directive-run-core-$V.tgz" --version $V
-pnpm --filter @directive-run/core-next smoke:cli "$OUT/directive-run-cli-$V.tgz" --version $V
-pnpm --filter @directive-run/core-next consumer:alpha "$OUT/directive-run-core-$V.tgz" --version $V
+pnpm --filter @directive-run/core pack:alpha --version $V --out "$OUT"
+pnpm --filter @directive-run/core pack:cli --version $V --out "$OUT"
+pnpm --filter @directive-run/core smoke:alpha "$OUT/directive-run-core-$V.tgz" --version $V
+pnpm --filter @directive-run/core smoke:cli "$OUT/directive-run-cli-$V.tgz" --version $V
+pnpm --filter @directive-run/core consumer:alpha "$OUT/directive-run-core-$V.tgz" --version $V
 ```
 
 What each proves (exit 0 on each):
 
-- **pack:alpha** writes `directive-run-core-$V.tgz`, a renamed copy of
-  core-next (`@directive-run/core`, not private).
+- **pack:alpha** writes `directive-run-core-$V.tgz`, a copy of
+  `packages/core-next` as `@directive-run/core` (not private).
 - **pack:cli** writes `directive-run-cli-$V.tgz` with `directive migrate 2`,
   its `workspace:` dependencies replaced by versions that are on npm.
 - **smoke:alpha** npm-installs the tarball in an empty directory, loads every
@@ -217,15 +272,34 @@ change in the same pull request.
 checks that `fetch-api-reference.sh` would select it from a 2.x release tag.
 The GitHub prerelease step that used to follow it is retired.
 
-## Follow-up
+## Checks on the Version Packages pull request
 
-The Version Packages PR is opened with `GITHUB_TOKEN`, so CI does not run on
-it. Using a GitHub App token for that step needs a credential and is not part
-of this change.
+The Version Packages pull request is pushed by the release bot with
+`GITHUB_TOKEN`. `main` requires six checks (build-and-test, conformance,
+oracle-guard, package-checks, examples, e2e) with `enforce_admins` on, so it
+cannot merge until all six pass on its head. How each one gets there
+(checked 2026-12-12 on #380 and on #175, the last Version Packages pull
+request merged):
 
-Because of that, main requires its checks with `enforce_admins` on, and the
-Version Packages PR has none. To merge it, a human closes and reopens the PR
-(or pushes an empty commit to its branch), which triggers CI. As a second
-guard, `release.yml` re-runs build, typecheck, tests and the package checks
-(`check:packages`, `smoke:install`) before the publish step, so a publish
-refuses if any of them fail.
+- **oracle-guard** needs nothing. release.yml's `guard-release-pr` job
+  dispatches it on each new head (#380's head shows it passing).
+- **The other five** come from ci.yml, and the bot's push does not start
+  them. It creates a CI run for the new head that stops at "action required"
+  and runs no job: on #380's head `5bec9ca6` that is
+  <https://github.com/directive-run/directive/actions/runs/44667040434>. The
+  owner starts it: open the waiting CI run (the pull request's Checks tab, or
+  <https://github.com/directive-run/directive/actions/workflows/ci.yml?query=branch%3Achangeset-release%2Fmain>)
+  and approve or re-run it. On #175 the CI run on the merged head is attempt
+  2, started by the owner, and all six passed.
+- If no CI run is waiting for the head, close and reopen the pull request
+  (the owner did this on #175 too). ci.yml runs on the `reopened` event.
+
+Each Release run on `main` rewrites the pull request, so check that the
+six passes are on its current head before merging.
+
+As a second guard, `release.yml` re-runs build, typecheck, tests and the
+package checks (`check:packages`, `smoke:install`) before the publish step,
+so a publish refuses if any of them fail.
+
+Follow-up: a GitHub App token for the Version step would start CI by itself.
+It needs a credential the owner creates, so it is not part of this change.

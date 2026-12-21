@@ -48,6 +48,23 @@ breakdown that only a data predicate makes available.
 It also dumps `system.inspect().constraints[].whenSpec` to show the
 predicate object surfacing through the public inspection API.
 
+In 2.0, data forms, `system.observe()` and `system.inspect()` are optional
+parts. The script passes all three to `createSystem`:
+
+```ts
+import { createSystem } from "@directive-run/core";
+import { inspect } from "@directive-run/core/inspect";
+import { observe } from "@directive-run/core/observe";
+import { predicates } from "@directive-run/core/predicates";
+
+const system = createSystem({
+  module: trafficLight,
+  predicates: predicates(),
+  inspect: inspect(),
+  observe: observe(),
+});
+```
+
 ## Read next
 
 - [`docs/concepts/data-triggers.md`](../../docs/concepts/data-triggers.md) – concept page
