@@ -7,8 +7,9 @@ of a system are now imports you pass to `createSystem`, so an app only carries
 the code it uses. The smallest real app measured is about a third smaller than
 on 1.x (the exact figure is in the migration guide).
 
-Breaking changes are listed one by one in the migration guide,
-`MIGRATION.md` in the directive repository. The codemod makes most of them for you:
+Breaking changes are listed one by one in the migration guide:
+https://github.com/directive-run/directive/blob/main/packages/core-next/MIGRATION.md
+The codemod makes most of them for you:
 
 ```sh
 npx @directive-run/cli migrate 2

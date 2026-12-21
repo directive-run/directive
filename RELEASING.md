@@ -127,6 +127,48 @@ Afterwards:
 - Delete the variable:
   `gh variable delete ALLOW_MAJOR_PUBLISH -R directive-run/directive`. It
   only ever allows the major it names, but a leftover go is easy to forget.
+- Merge the 2.0 docs (directive-docs pull request "Docs for Directive 2.0")
+  only after `latest` shows 2.0.0, so the site never documents a version
+  people cannot install.
+
+## Rolling back 2.0.0 (owner)
+
+npm does not let a release be taken back cleanly: unpublishing is limited to
+the first 72 hours, and a version number can never be reused. So a rollback
+points `latest` back at 1.x and marks 2.0.0 as deprecated; the fix ships
+forward as 2.0.1. Nothing here deletes anything.
+
+1. Point `latest` back at the last 1.x of every package the release moved.
+   These were `latest` just before 2.0.0 (recorded 2026-12-21; if a 1.x
+   patch shipped since, use the `v1-latest` tag's version for the fixed
+   group instead of 1.36.0):
+
+   ```bash
+   for p in core react vue svelte solid lit ai cli knowledge claude-plugin; do
+     npm dist-tag add "@directive-run/$p@1.36.0" latest
+   done
+   npm dist-tag add @directive-run/el@1.1.4 latest
+   npm dist-tag add @directive-run/query@1.3.1 latest
+   npm dist-tag add @directive-run/sources@0.3.3 latest
+   npm dist-tag add @directive-run/timeline@0.4.1 latest
+   npm dist-tag add @directive-run/mutator@0.4.2 latest
+   npm dist-tag add @directive-run/optimistic@0.2.3 latest
+   npm dist-tag add @directive-run/mcp@0.6.30 latest
+   npm dist-tag add @directive-run/sandbox@0.4.29 latest
+   ```
+
+   npm asks for a one-time code on each command when the account has
+   two-factor authentication on (add `--otp <code>`).
+2. Deprecate the bad versions, so installs warn and point at the way back:
+   `npm deprecate @directive-run/core@2.0.0 "Pinned back to 1.36.0 while 2.0.1 is prepared. See https://github.com/directive-run/directive/issues"`
+   (repeat for each package and version the release published).
+3. If the 2.0 docs are live, revert their merge in directive-docs; the site
+   redeploys from `main`.
+4. Fix forward on `main` with a patch changeset. When 2.0.1 is published,
+   `latest` moves to it, and step 2's deprecation stays on 2.0.0 only.
+
+People who already installed 2.0.0 keep it until they reinstall; the
+deprecation message is how they learn to move.
 
 ## The release/1.x branch
 
