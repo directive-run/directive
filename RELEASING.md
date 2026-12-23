@@ -118,6 +118,28 @@ Order: ship 2.0.0 with the token path first, then do the steps below, then
 merge the trusted-publishing pull request. The first publish after the merge
 is the test.
 
+pnpm compatibility, verified from source: `changeset publish` runs
+`pnpm publish` in a pnpm workspace (`@changesets/cli` 2.31.1, `getPublishTool`),
+and pnpm 9.15.0 packs the package and then runs `npm publish <tarball>` with the
+npm on `PATH` (`runNpm(opts.npmPath, ["publish", ...])` in pnpm 9.15.0's
+`dist/pnpm.cjs`). So the npm 11 that the workflow installs is what signs in
+with the job's identity token, and pnpm itself never needs to support it.
+
+Fallbacks if a trusted publish fails:
+
+- Before the token cut-off: revert the trusted-publishing merge. The token
+  path comes back unchanged, and the Release run can be re-run.
+- After the cut-off: the owner publishes from a clean checkout of the release
+  commit with npm and a 2FA code. Changesets has already bumped the versions
+  on `main`:
+
+  ```bash
+  git checkout <release commit> && pnpm install --frozen-lockfile && pnpm -r --filter './packages/*' build
+  cd packages/<dir> && npm publish --access public --otp <code>   # once per unpublished package
+  ```
+
+  Then run `npm view <name> version` for each package to check it arrived.
+
 ### 1. Add a trusted publisher to every package (owner)
 
 Signed in at npmjs.com as an owner of `@directive-run`, open each URL below.
