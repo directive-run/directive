@@ -95,8 +95,10 @@ jobs:
       # --silent=passed-only, as in ci.yml: the suite's development warnings
       # flood stderr and vitest's main thread has missed a worker call
       # ("Timeout calling onTaskUpdate") after every test passed, which failed
-      # this step twice on the 2.0.0 publish (run 52891074257, 533/533 files).
-      - run: pnpm test -- --run --silent=passed-only
+      # this step three times on the 2.0.0 publish (run 52891074257, 533/533
+      # files each time). --maxWorkers=2 leaves the 4-core runner's main thread,
+      # which serves every worker's module loading, room to answer in time.
+      - run: pnpm test -- --run --silent=passed-only --maxWorkers=2
 
       # Re-verify before publishing. The Version Packages PR is opened with
       # GITHUB_TOKEN, so CI may not have run on it. Build and tests ran above;
