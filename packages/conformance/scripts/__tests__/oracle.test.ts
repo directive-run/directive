@@ -1933,27 +1933,19 @@ globalThis.fetch = async (url) => {
       );
     });
 
-    it("commits only the 2.0.0 release split, with the owner's approval", () => {
+    it("commits an empty list now that every B6 step has landed", () => {
       const parsed = JSON.parse(committed) as {
         $comment: string;
-        steps: { pr: number; head: string; approved: string }[];
+        steps: unknown[];
       };
-      expect(parsed.steps.map((s) => [s.pr, s.head])).toEqual([
-        [495, "release/2.0"],
-      ]);
-      expect(parsed.steps[0]?.approved).toMatch(
-        /^Jason, 2026-12-30: "I ratify R4 at 35\.2%\. Approve the swap entry\./,
-      );
-      expect(
-        guard({ number: 495, head: "release/2.0", steps: committed }),
-      ).toBe("");
+      expect(parsed.steps).toEqual([]);
       expect(parsed.$comment).toMatch(/"Build the exception \(Recommended\)"/);
       expect(parsed.$comment).toMatch(
         /Entries are removed once their step lands/,
       );
     });
 
-    it("gives no exception to the landed B6 steps", () => {
+    it("gives no exception to anyone with an empty list", () => {
       for (const steps of [committed, list()]) {
         for (const [number, head] of [
           [461, "b6/seam-inspect-distributable"],
