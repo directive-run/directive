@@ -1,5 +1,16 @@
 # @directive-run/mutator changelog
 
+## 1.0.0
+
+### Major Changes
+
+- [#495](https://github.com/directive-run/directive/pull/495) [`8df35ee`](https://github.com/directive-run/directive/commit/8df35eea55b1b85534b753151cd230cc7f00962e) Thanks [@jasoncomes](https://github.com/jasoncomes)! - `@directive-run/mutator` now runs on Directive 2.0 and needs `@directive-run/core`
+  2.0 (peer range `^2.0.0`). Upgrade both together.
+
+  What you change: nothing in your mutator code. The fragments you spread into a
+  module (`eventHandlers`, `constraints`, `resolvers`) use a function `when` and
+  no resolver batching, so the system they run on needs no extra part.
+
 ## 0.4.2
 
 ### Patch Changes

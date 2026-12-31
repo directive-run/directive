@@ -1,5 +1,14 @@
 # @directive-run/el
 
+## 2.0.0
+
+### Major Changes
+
+- [#495](https://github.com/directive-run/directive/pull/495) [`6a54981`](https://github.com/directive-run/directive/commit/6a549819bd41f5a0131ca5dc4bba9cf8943e4bb8) Thanks [@jasoncomes](https://github.com/jasoncomes)! - For Directive 2.0. `@directive-run/el` now needs `@directive-run/core` 2.0
+  (peer range `^2.0.0`). Its own API is unchanged: `bind` and the element
+  helpers take the same arguments as before. If you are staying on core 1.x,
+  stay on el 1.x.
+
 ## 1.1.4
 
 ### Patch Changes
