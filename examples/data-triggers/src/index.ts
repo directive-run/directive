@@ -22,6 +22,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { inspect } from "@directive-run/core/inspect";
+import { observe } from "@directive-run/core/observe";
+import { predicates } from "@directive-run/core/predicates";
 
 // ----------------------------------------------------------------------------
 // Module
@@ -107,7 +110,12 @@ const trafficLight = createModule("traffic", {
 // System + observer
 // ----------------------------------------------------------------------------
 
-const system = createSystem({ module: trafficLight });
+const system = createSystem({
+  module: trafficLight,
+  predicates: predicates(),
+  inspect: inspect(),
+  observe: observe(),
+});
 
 system.observe((event) => {
   if (event.type === "constraint.evaluate" && event.whenExplain) {

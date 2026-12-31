@@ -52,6 +52,39 @@ describe("runInSandbox", () => {
     expect(result.logs.some((l) => l.includes("[settled]"))).toBe(true);
   });
 
+  it("runs a 2.0 snippet that imports optional parts from core subpaths", async () => {
+    const runner = [
+      'import { createSystem } from "@directive-run/core";',
+      'import { history } from "@directive-run/core/history";',
+      'import { observe } from "@directive-run/core/observe";',
+      'import { counter } from "./counter.js";',
+      "",
+      "const system = createSystem({",
+      "  module: counter,",
+      "  history: history(),",
+      "  observe: observe(),",
+      "});",
+      "let seen = 0;",
+      "system.observe(() => { seen += 1; });",
+      "system.start();",
+      "system.events.bump({});",
+      "await system.settle();",
+      'console.log("[parts] snapshots=", system.history.snapshots.length > 0, "observed=", seen > 0);',
+      "",
+    ].join("\n");
+    const result = await runInSandbox({
+      files: [
+        { path: "src/counter.ts", source: COUNTER_MODULE },
+        { path: "src/main.ts", source: runner },
+      ],
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.facts.count).toBe(1);
+    expect(result.logs).toContain(
+      "[log] [parts] snapshots= true observed= true",
+    );
+  });
+
   it("captures system.facts even when the runner throws mid-execution", async () => {
     const throwingRunner = COUNTER_RUNNER.replace(
       "system.events.bump({});\nsystem.events.bump({});",

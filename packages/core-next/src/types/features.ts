@@ -29,7 +29,11 @@ export interface FeatureMembers {
   dynamic: DynamicMember;
 }
 
-/** The six dynamic-definition members of each kind's control (F9). */
+/**
+ * The six methods on each kind's control (`system.constraints`, `resolvers`,
+ * `effects`, `derive`) that add, replace and remove definitions at runtime.
+ * They need `dynamic()` from "@directive-run/core/dynamic".
+ */
 export type DynamicMember =
   | "register"
   | "assign"
@@ -50,20 +54,23 @@ export interface NotConfigured<K extends string> {
   readonly "Directive: feature not configured": ImportText<K>;
 }
 
+// How it works (RFC §2.3): its `this` is the import text, which no object
+// and no `void` is, so every call (as a method, destructured, with arguments
+// or without) is a compile error whose message names the import. TypeScript
+// checks `this` before arity and arguments, and the rest parameter takes any
+// arguments, so the error is that one. Still assignable to the configured
+// member's type: a target with no `this` does not check it, `unknown` takes
+// any argument, and `R` becomes the target's return type. `R` (never by
+// default) and not a plain `never`: TypeScript reads a call statement to a
+// function declared to return `never` from the system's declared type and
+// treats the code after it as unreachable, which would undo `hasFeature`'s
+// narrowing at the first `system.history.goBack();` after the probe.
 /**
- * An unconfigured slot's member (RFC §2.3). Its `this` is the import text,
- * which no object and no `void` is, so every call (as a method, destructured,
- * with arguments or without) is a compile error whose message names the
- * import: "The 'this' context of type '…' is not assignable to method's
- * 'this' of type '"pass inspect() from …"'". TypeScript checks `this` before
- * arity and arguments, and the rest parameter takes any arguments, so the
- * error is that one. Still assignable to the configured member's type: a
- * target with no `this` does not check it, `unknown` takes any argument, and
- * `R` becomes the target's return type. `R` (never by default) and not a
- * plain `never`: TypeScript reads a call statement to a function declared to
- * return `never` from the system's declared type and treats the code after it
- * as unreachable, which would undo `hasFeature`'s narrowing at the first
- * `system.history.goBack();` after the probe.
+ * The type of a system member whose optional part was not passed to
+ * `createSystem`. Calling it is a compile error, and the message names the
+ * import to add, for example `pass inspect() from "@directive-run/core/inspect"
+ * to createSystem`. After `hasFeature(system, name)` returns true, the member
+ * has its real type.
  */
 export type Missing<K extends string> = (<R = never>(
   this: ImportText<K>,
@@ -71,7 +78,7 @@ export type Missing<K extends string> = (<R = never>(
 ) => R) &
   NotConfigured<K>;
 
-/** The six dynamic members' name for {@link Missing} (B6-8). */
+/** {@link Missing}, under the name the six dynamic methods use. */
 export type MissingMethod<K extends string> = Missing<K>;
 
 /**
@@ -96,7 +103,7 @@ export type Slot<F extends string, K extends FeatureName, T> = K extends F
 /**
  * A kind's control (`system.constraints`, `resolvers`, `effects`, `derive`)
  * on a system with slots `F`: `T` when `dynamic` is in `F`, else `T` with
- * its six dynamic members typed `MissingMethod<"dynamic">` (F9), so it stays
+ * its six dynamic members typed `MissingMethod<"dynamic">`, so it stays
  * assignable to `T`.
  */
 export type DynamicSlot<F extends string, T> = "dynamic" extends F

@@ -9,12 +9,14 @@
  */
 
 import { createModule, createSystem, t } from "@directive-run/core";
+import { meta as metaFeature } from "@directive-run/core/meta";
 import { describe, expect, it, vi } from "vitest";
 import { createFactPIIGuardrail } from "../fact-pii.js";
 
 describe("a metadata lookup that answers with nothing", () => {
   it("does not latch the screen open either", () => {
     const system = createSystem({
+      meta: metaFeature(),
       module: createModule("customer", {
         schema: { facts: { ssn: t.string().meta({ tags: ["pii"] }) } },
         init: (facts) => {
@@ -64,6 +66,7 @@ describe("a fault while rebuilding the screened set", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const system = createSystem({
+      meta: metaFeature(),
       module: createModule("customer", {
         schema: { facts: { ssn: t.string().meta({ tags: ["pii"] }) } },
         init: (facts) => {

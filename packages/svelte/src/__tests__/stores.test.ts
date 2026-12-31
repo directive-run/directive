@@ -1,5 +1,7 @@
 import { createModule, createSystem, t } from "@directive-run/core";
 import { createRequirementStatusPlugin } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
+import { inspect } from "@directive-run/core/inspect";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -137,7 +139,7 @@ function createTestSystem() {
     },
   });
 
-  const system = createSystem({ module: mod });
+  const system = createSystem({ module: mod, inspect: inspect() });
   system.start();
 
   return system;
@@ -1131,7 +1133,7 @@ describe("useHistory", () => {
     });
     const system = createSystem({
       module: mod,
-      history: { maxSnapshots: 50 },
+      history: history({ maxSnapshots: 50 }),
     });
     system.start();
 
@@ -1165,7 +1167,7 @@ describe("useHistory", () => {
     });
     const system = createSystem({
       module: mod,
-      history: { maxSnapshots: 50 },
+      history: history({ maxSnapshots: 50 }),
     });
     system.start();
 

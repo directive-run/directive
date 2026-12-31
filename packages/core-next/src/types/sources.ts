@@ -164,12 +164,12 @@ export type SourceDropReason =
  *   engine guards against post-destroy dispatch so stale source callbacks
  *   cannot mutate a torn-down store.
  */
+// An interface rather than a bare function type so additive minors can attach
+// optional methods (`error`, `complete`; RFC 0008 Observer-protocol posture)
+// without a major bump.
 /**
- * Type-wrapped as an interface (rather than a bare function type) so
- * additive minors can attach optional methods (`error`, `complete` —
- * see RFC 0008 Observer-protocol posture) without a major bump. The
- * call signature is unchanged: existing `publish('EVENT', payload)`
- * call sites keep working.
+ * The `publish` function a source's `attach` receives:
+ * `publish("EVENT", payload)` sends an event to the module.
  */
 export interface SourcePublish {
   (event: string, payload?: unknown): void;
@@ -209,8 +209,8 @@ export interface SourcePublish {
  *   once — you'll get 2× messages with silent duplicates. Pick one.
  */
 /**
- * Source-side runtime-error reporter. Optional second argument to
- * `attach` per RFC 0008. Authors call this when the underlying stream
+ * Source-side runtime-error reporter, the optional second argument to
+ * `attach`. Call it when the underlying stream
  * errors mid-flight (WebSocket disconnect, Supabase channel goes
  * stale, polling fetch throws) instead of publishing magic event names
  * like `STREAM_ERROR`. The manager forwards the error through the same
@@ -218,15 +218,17 @@ export interface SourcePublish {
  *
  * @example
  * ```ts
+ * import { source } from "@directive-run/core/source";
+ *
  * sources: {
- *   ws: {
+ *   ws: source({
  *     attach: (publish, reportError) => {
  *       const sock = new WebSocket(url);
  *       sock.addEventListener('error', () => reportError(new Error('WS error')));
  *       sock.addEventListener('message', (e) => publish('MSG', JSON.parse(e.data)));
  *       return () => sock.close();
  *     },
- *   },
+ *   }),
  * }
  * ```
  */
@@ -247,12 +249,10 @@ export interface SourceAttachContext {
 }
 
 /**
- * Read-only fact snapshot handed to a gated source's `key` / `active`
- * gate (RFC 0010). A gate is a PURE fact read: it may inspect facts to
- * decide whether — and under what identity — the source should be
- * subscribed, but it MUST NOT write facts (the gate is a fact-only
- * derivation; writing would break the determinism invariant that lets
- * replay re-derive the key without re-attaching the transport).
+ * Read-only facts handed to a gated source's `key` / `active` gate. A gate
+ * only reads facts: it decides whether, and under what identity, the source
+ * should be subscribed. It must not write facts, so that replay can work out
+ * the key again from facts without re-attaching the source.
  *
  * In a namespaced system the gate sees its own module's facts by their bare
  * names (`facts.gameId`), or `facts.self.*` / `facts.{dep}.*` when the module
@@ -443,9 +443,10 @@ export interface SourceDef<F = SourceGateFacts> {
 export type SourcesDef<F = SourceGateFacts> = Record<string, SourceDef<F>>;
 
 /**
- * A module's `sources:` (B6-6, F11): each entry is `source(def)` from
- * "@directive-run/core/source". A plain definition (1.35's `{ attach }`) is
- * a type error, as it throws featureMissing("source") at registration.
+ * A module's `sources:` option: wrap each entry in `source(def)` from
+ * "@directive-run/core/source". A plain `{ attach }` definition is a type
+ * error, because it throws `E_FEATURE_MISSING` when the module is
+ * registered.
  */
 export type SourcesOption<F = SourceGateFacts> = Record<
   string,

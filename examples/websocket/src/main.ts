@@ -8,6 +8,7 @@
 
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import {
   getActiveSocket,
@@ -21,7 +22,7 @@ import {
 
 const system = createSystem({
   module: websocketModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "websocket" })],
 });
 system.start();

@@ -145,11 +145,11 @@ resolvers: {
   fetchUsers: {
     requirement: "FETCH_USER",
 
-    batch: {
-      enabled: true,
+    // 2.0: wrap with batch() from "@directive-run/core/batch"
+    batch: batch({
       windowMs: 50,   // Collect requirements for 50ms
       maxSize: 20,    // Flush immediately at 20 items
-    },
+    }),
 
     // resolveBatch receives all collected requirements
     resolveBatch: async (reqs, context) => {
@@ -172,12 +172,11 @@ resolvers: {
   fetchUsers: {
     requirement: "FETCH_USER",
 
-    batch: {
-      enabled: true,
+    batch: batch({
       windowMs: 50,
       maxSize: 20,
       timeoutMs: 10000, // Per-batch timeout
-    },
+    }),
 
     // Return results array matching input order
     resolveBatchWithResults: async (reqs, context) => {
@@ -285,6 +284,8 @@ const unsub = system.onSettledChange(() => {
 ```
 
 ## Inspecting Resolver Status
+
+Needs `inspect: inspect()` from `@directive-run/core/inspect` on `createSystem`.
 
 ```typescript
 const inspection = system.inspect();

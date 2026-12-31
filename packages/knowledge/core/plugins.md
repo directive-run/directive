@@ -20,6 +20,7 @@ What do you want?
 
 ```typescript
 import { createSystem } from "@directive-run/core";
+import { inspect } from "@directive-run/core/inspect";
 import {
   devtoolsPlugin,
   loggingPlugin,
@@ -28,6 +29,7 @@ import {
 
 const system = createSystem({
   module: myModule,
+  inspect: inspect(), // devtoolsPlugin's inspection panel reads it
   plugins: [
     devtoolsPlugin(),
     loggingPlugin({ level: "debug" }),
@@ -89,6 +91,16 @@ devtoolsPlugin({
 ```
 
 Only enable in development. The plugin is a no-op if the DevTools extension is not installed.
+
+In Directive 2.0 the inspection panel needs `inspect: inspect()` from `@directive-run/core/inspect` on `createSystem`. Without it, development logs "inspect not configured" once and the section stays empty. Definition meta shows only with `meta: meta()` from `@directive-run/core/meta`.
+
+Other built-in plugins need parts too. A plugin whose part is missing logs `[Directive] Plugin error:` at start and does nothing after that; the system keeps running.
+
+| Plugin | Pass to `createSystem` |
+|---|---|
+| `clobberLoopPlugin()` | `inspect: inspect()` and `meta: meta()` |
+| `clobberAlertPlugin()` | `meta: meta()` |
+| `createAuditLedger()` | `observe: observe()`, `inspect: inspect()`, and `meta: meta()` unless `capturePII: true` |
 
 ## persistencePlugin
 

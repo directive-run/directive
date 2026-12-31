@@ -5,12 +5,13 @@ public 1.35 API only, one Node process per engine and workload. Report-only: it
 never fails on a ratio. Ratio = v2 / v1, so below 1.00 means core-next is faster.
 
 ```
-pnpm --filter @directive-run/core-next bench:system [--rounds 10] [--first v1|v2] [--stat cpuMedian]
-pnpm --filter @directive-run/core-next bench:system --no-env-swap     # unbundled-Node case
+pnpm --filter @directive-run/core bench:system [--rounds 10] [--first v1|v2] [--stat cpuMedian]
+pnpm --filter @directive-run/core bench:system --no-env-swap     # unbundled-Node case
 ```
 
-`bench:system` builds **both** engines first (`@directive-run/core`, then
-`@directive-run/core-next`). Running `node bench/system/run.mjs` directly uses
+`bench:system` builds **both** engines first (`@directive-run/core-v1`, the 1.x
+copy in `packages/core`, then `@directive-run/core`, the 2.0 engine in
+`packages/core-next`). Running `node bench/system/run.mjs` directly uses
 whatever is already in the two `dist` folders, so only do that when you know both
 are current.
 

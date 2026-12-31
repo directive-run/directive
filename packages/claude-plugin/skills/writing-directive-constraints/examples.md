@@ -690,7 +690,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { batch } from "@directive-run/core/batch";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -894,10 +896,10 @@ const batchModule = createModule("batch-loader", {
   resolvers: {
     loadUser: {
       requirement: "LOAD_USER",
-      batch: {
+      batch: batch({
         enabled: true,
         windowMs: 50,
-      },
+      }),
       resolveBatchWithResults: async (requirements, context) => {
         const ids = requirements.map((r) => r.userId);
         addTimeline(
@@ -971,7 +973,7 @@ const batchModule = createModule("batch-loader", {
 
 export const system = createSystem({
   module: batchModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "batch-resolver" })],
 });
 ```
@@ -1004,6 +1006,7 @@ import {
   devtoolsPlugin,
   performancePlugin,
 } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -1325,7 +1328,7 @@ let currentStrategy: RecoveryStrategy = "retry-later";
 
 export const system = createSystem({
   module: dashboardModule,
-  trace: true,
+  trace: trace(),
   plugins: [perf, devtoolsPlugin({ name: "error-boundaries" })],
   errorBoundary: {
     onResolverError: (_error, resolver) => {

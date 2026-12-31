@@ -10,7 +10,7 @@
 //   `history: history({ ... })` imported from "@directive-run/core/history",
 //   and a second `migrate 2 --check` exits 0 ("no changes needed").
 //
-// Usage: pnpm --filter @directive-run/core-next smoke:cli <tarball> [--version <v>] [--keep]
+// Usage: pnpm --filter @directive-run/core smoke:cli <tarball> [--version <v>] [--keep]
 //   --version   the version the tarball must hold (default 2.0.0-beta.0)
 import { spawnSync } from "node:child_process";
 import {

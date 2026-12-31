@@ -23,6 +23,10 @@ import {
   predicateToSQL,
   predict,
 } from "@directive-run/core";
+import { inspect as inspectFeature } from "@directive-run/core/inspect";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
+import { predicates } from "@directive-run/core/predicates";
 
 import { mockPredicateRunner } from "./mock-runner.js";
 import { checkoutModule } from "./module.js";
@@ -35,6 +39,10 @@ const ledger = createAuditLedger({ capturePII: false });
 const system = createSystem({
   module: checkoutModule,
   plugins: [ledger.plugin],
+  predicates: predicates(),
+  inspect: inspectFeature(),
+  observe: observe(),
+  meta: meta(),
 });
 system.start();
 
@@ -55,6 +63,12 @@ function escapeHtml(s: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+// A fact's first write has no prior value, and JSON.stringify(undefined)
+// returns undefined rather than a string.
+function showValue(v: unknown, space?: number): string {
+  return v === undefined ? "(unset)" : JSON.stringify(v, null, space);
 }
 
 function fmtTs(ms: number): string {
@@ -141,7 +155,7 @@ async function onEmit(): Promise<void> {
     _lastEmittedPredicate = predicate as FactPredicate<Record<string, unknown>>;
     out.innerHTML = `
       <div class="label">Emitted predicate (validated):</div>
-      <pre class="json">${escapeHtml(JSON.stringify(predicate, null, 2))}</pre>
+      <pre class="json">${escapeHtml(showValue(predicate, 2))}</pre>
       <div id="doctor-verdict"></div>
       <div id="predict-verdict"></div>
       <div id="sql-output"></div>
@@ -215,7 +229,7 @@ function renderSQL(candidate: FactPredicate<Record<string, unknown>>): void {
     out.innerHTML = `
       <div class="label">predicateToSQL (server-ready, parameterized):</div>
       <pre class="json">${escapeHtml(sql.sql)}
-params: ${escapeHtml(JSON.stringify(sql.params))}</pre>
+params: ${escapeHtml(showValue(sql.params))}</pre>
     `;
   } catch (err) {
     out.innerHTML = `<div class="error">SQL codegen error: ${escapeHtml((err as Error).message)}</div>`;
@@ -249,8 +263,8 @@ function renderExplain(): void {
         .map(
           (c) =>
             `<li class="${c.pass ? "ok" : "fail"}">
-              ${c.pass ? "✓" : "✗"} ${escapeHtml(c.path)} ${escapeHtml(c.op)} ${escapeHtml(JSON.stringify(c.expected))}
-              ${c.pass ? "" : ` <span class="muted">(actual: ${escapeHtml(JSON.stringify(c.actual))})</span>`}
+              ${c.pass ? "✓" : "✗"} ${escapeHtml(c.path)} ${escapeHtml(c.op)} ${escapeHtml(showValue(c.expected))}
+              ${c.pass ? "" : ` <span class="muted">(actual: ${escapeHtml(showValue(c.actual))})</span>`}
             </li>`,
         )
         .join("")}
@@ -291,7 +305,7 @@ function renderLedgerEntry(e: AuditEntry): string {
         <span class="ts">${ts}</span>
         <span class="seq">#${e.seq}</span>
         <span class="kind">fact</span>
-        <span>${escapeHtml(e.key)}: ${escapeHtml(JSON.stringify(e.prior))} → ${escapeHtml(JSON.stringify(e.next))}${e.origin === "authored" ? "" : ` <em>(${escapeHtml(e.origin)})</em>`}</span>
+        <span>${escapeHtml(e.key)}: ${escapeHtml(showValue(e.prior))} → ${escapeHtml(showValue(e.next))}${e.origin === "authored" ? "" : ` <em>(${escapeHtml(e.origin)})</em>`}</span>
       </div>`;
     case "resolver.complete":
       return `<div class="entry">

@@ -8,6 +8,7 @@
 
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import { authFlowModule, authFlowSchema } from "./auth-flow.js";
 
@@ -17,7 +18,7 @@ import { authFlowModule, authFlowSchema } from "./auth-flow.js";
 
 const system = createSystem({
   module: authFlowModule,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "auth-flow" })],
 });
 system.start();

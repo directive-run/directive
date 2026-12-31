@@ -86,7 +86,7 @@ export function requirementId(
   return `${type}:${stableStringify(rest)}`;
 }
 
-/** 1.35's public name for {@link requirementId}. */
+/** Another name for {@link requirementId}. */
 export const generateRequirementId = requirementId;
 
 /** A requirement builder for one type: `req("LOAD")({ id: 1 })`. */
@@ -103,7 +103,10 @@ export function isRequirementType<T extends string>(
   return req.type === type;
 }
 
-/** A resolver `requirement` predicate for one type (1.35's two overloads). */
+/**
+ * Makes a resolver `requirement` predicate that matches requirements of one
+ * `type` and narrows them to that type.
+ */
 export function forType<R extends Requirement>(
   type: R["type"],
 ): (req: Requirement) => req is R;
@@ -116,7 +119,7 @@ export function forType<T extends string>(
   return (req): req is Requirement & { type: T } => req.type === type;
 }
 
-/** 1.35's RequirementSet: requirements by id, the first added wins. */
+/** A set of requirements keyed by id. When two share an id, the first one added is kept. */
 export class RequirementSet {
   private map_ = new Map<string, RequirementWithId>();
 

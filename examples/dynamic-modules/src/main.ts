@@ -8,6 +8,7 @@
 
 import { createSystem } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { el } from "@directive-run/el";
 import {
   type EventLogEntry,
@@ -21,7 +22,7 @@ import {
 
 let system = createSystem({
   modules: { dashboard: dashboardModule },
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "dynamic-modules" })],
 });
 system.start();
@@ -436,7 +437,7 @@ function resetDemo(): void {
 
   system = createSystem({
     modules: { dashboard: dashboardModule },
-    trace: true,
+    trace: trace(),
     plugins: [devtoolsPlugin({ name: "dynamic-modules" })],
   });
   system.start();

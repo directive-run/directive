@@ -118,10 +118,12 @@ function evictIfOverCap(): void {
  * @example
  * ```ts
  * import { createSystem } from '@directive-run/core';
+ * import { observe } from '@directive-run/core/observe';
  * import { recordTimeline, formatTimeline } from '@directive-run/timeline';
  *
  * it('completes the load chain', async () => {
- *   const sys = createSystem({ module: createMyModule() });
+ *   // The system needs observe(): recording subscribes via system.observe().
+ *   const sys = createSystem({ module: createMyModule(), observe: observe() });
  *   recordTimeline(sys, { id: 'load-chain' });
  *   sys.start();
  *   sys.events.LOAD();
