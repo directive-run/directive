@@ -61,8 +61,10 @@ jobs:
       # --silent=passed-only keeps console output for failing tests only. The
       # suite's development warnings flood stderr, and vitest's main thread
       # has repeatedly missed a worker call ("Timeout calling onTaskUpdate")
-      # after every test passed (#486, #491, main at d0ef0f2a).
-      - run: pnpm test -- --run --silent=passed-only
+      # after every test passed (#486, #491, main at d0ef0f2a). It still hit
+      # with the flag alone (#500); --maxWorkers=2 leaves the 4-core runner's
+      # main thread, which serves every worker's module loading, room to answer.
+      - run: pnpm test -- --run --silent=passed-only --maxWorkers=2
 
       - run: pnpm lint
 
