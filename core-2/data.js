@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798684650839,
+  "lastUpdate": 1798686336692,
   "repoUrl": "https://github.com/directive-run/directive",
   "entries": {
     "@directive-run/core 2.0": [
@@ -144,6 +144,150 @@ window.BENCHMARK_DATA = {
             "value": 14812.64,
             "unit": "ns/op",
             "extra": "samples: 33755, rme: ±0.97%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jasonwcomes@gmail.com",
+            "name": "Jason Comes",
+            "username": "jasoncomes"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c23d5fa7bbb3ad5b2707fcd246faded25f8a2f17",
+          "message": "Merge pull request #380 from directive-run/changeset-release/main\n\nVersion Packages",
+          "timestamp": "2026-12-30T20:04:39-07:00",
+          "tree_id": "c8b8cec8080b5dcd796831ef81baecadbb035b04",
+          "url": "https://github.com/directive-run/directive/commit/c23d5fa7bbb3ad5b2707fcd246faded25f8a2f17"
+        },
+        "date": 1798686335724,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "graph.bench.ts > deep > core-next",
+            "value": 2736.78,
+            "unit": "ns/op",
+            "extra": "samples: 182697, rme: ±0.11%"
+          },
+          {
+            "name": "graph.bench.ts > deep > alien-signals",
+            "value": 1873.58,
+            "unit": "ns/op",
+            "extra": "samples: 266870, rme: ±0.09%"
+          },
+          {
+            "name": "graph.bench.ts > broad > core-next",
+            "value": 8360.57,
+            "unit": "ns/op",
+            "extra": "samples: 59805, rme: ±0.29%"
+          },
+          {
+            "name": "graph.bench.ts > broad > alien-signals",
+            "value": 10236.23,
+            "unit": "ns/op",
+            "extra": "samples: 48847, rme: ±0.21%"
+          },
+          {
+            "name": "graph.bench.ts > diamond > core-next",
+            "value": 753,
+            "unit": "ns/op",
+            "extra": "samples: 664010, rme: ±1.79%"
+          },
+          {
+            "name": "graph.bench.ts > diamond > alien-signals",
+            "value": 517.83,
+            "unit": "ns/op",
+            "extra": "samples: 965567, rme: ±0.11%"
+          },
+          {
+            "name": "graph.bench.ts > triangle > core-next",
+            "value": 868.44,
+            "unit": "ns/op",
+            "extra": "samples: 575746, rme: ±0.09%"
+          },
+          {
+            "name": "graph.bench.ts > triangle > alien-signals",
+            "value": 797.54,
+            "unit": "ns/op",
+            "extra": "samples: 626927, rme: ±0.09%"
+          },
+          {
+            "name": "graph.bench.ts > mux > core-next",
+            "value": 9235.91,
+            "unit": "ns/op",
+            "extra": "samples: 54137, rme: ±0.26%"
+          },
+          {
+            "name": "graph.bench.ts > mux > alien-signals",
+            "value": 8767.22,
+            "unit": "ns/op",
+            "extra": "samples: 57031, rme: ±0.22%"
+          },
+          {
+            "name": "graph.bench.ts > repeatedObservers > core-next",
+            "value": 548.23,
+            "unit": "ns/op",
+            "extra": "samples: 912020, rme: ±0.09%"
+          },
+          {
+            "name": "graph.bench.ts > repeatedObservers > alien-signals",
+            "value": 631.17,
+            "unit": "ns/op",
+            "extra": "samples: 792185, rme: ±0.09%"
+          },
+          {
+            "name": "graph.bench.ts > unstable > core-next",
+            "value": 914.03,
+            "unit": "ns/op",
+            "extra": "samples: 547028, rme: ±0.10%"
+          },
+          {
+            "name": "graph.bench.ts > unstable > alien-signals",
+            "value": 1077.46,
+            "unit": "ns/op",
+            "extra": "samples: 464054, rme: ±3.50%"
+          },
+          {
+            "name": "graph.bench.ts > avoidable > core-next",
+            "value": 261.18,
+            "unit": "ns/op",
+            "extra": "samples: 1914404, rme: ±0.09%"
+          },
+          {
+            "name": "graph.bench.ts > avoidable > alien-signals",
+            "value": 294.11,
+            "unit": "ns/op",
+            "extra": "samples: 1700042, rme: ±0.09%"
+          },
+          {
+            "name": "graph.bench.ts > batchedWrites > core-next",
+            "value": 58414.79,
+            "unit": "ns/op",
+            "extra": "samples: 8560, rme: ±0.17%"
+          },
+          {
+            "name": "graph.bench.ts > batchedWrites > alien-signals",
+            "value": 69127.33,
+            "unit": "ns/op",
+            "extra": "samples: 7234, rme: ±0.25%"
+          },
+          {
+            "name": "graph.bench.ts > createAndDispose > core-next",
+            "value": 24189,
+            "unit": "ns/op",
+            "extra": "samples: 20671, rme: ±1.01%"
+          },
+          {
+            "name": "graph.bench.ts > createAndDispose > alien-signals",
+            "value": 17307.36,
+            "unit": "ns/op",
+            "extra": "samples: 28890, rme: ±0.87%"
           }
         ]
       }
