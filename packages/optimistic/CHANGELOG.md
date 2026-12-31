@@ -1,5 +1,15 @@
 # @directive-run/optimistic changelog
 
+## 1.0.0
+
+### Major Changes
+
+- [#495](https://github.com/directive-run/directive/pull/495) [`8df35ee`](https://github.com/directive-run/directive/commit/8df35eea55b1b85534b753151cd230cc7f00962e) Thanks [@jasoncomes](https://github.com/jasoncomes)! - `@directive-run/optimistic` now runs on Directive 2.0 and needs
+  `@directive-run/core` 2.0 (peer range `^2.0.0`). Upgrade both together.
+
+  What you change: nothing in your optimistic code. It needs no extra part on the
+  system it runs on.
+
 ## 0.2.3
 
 ### Patch Changes

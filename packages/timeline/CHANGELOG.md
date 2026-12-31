@@ -1,5 +1,23 @@
 # @directive-run/timeline changelog
 
+## 1.0.0
+
+### Major Changes
+
+- [#495](https://github.com/directive-run/directive/pull/495) [`8df35ee`](https://github.com/directive-run/directive/commit/8df35eea55b1b85534b753151cd230cc7f00962e) Thanks [@jasoncomes](https://github.com/jasoncomes)! - `@directive-run/timeline` now runs on Directive 2.0 and needs
+  `@directive-run/core` 2.0 (peer range `^2.0.0`).
+
+  What you change:
+
+  - `recordTimeline(system, ...)` and `withTimeline(id, system, ...)` record
+    through `system.observe()`, which 2.0 only has when you ask for it. Build that
+    system with `observe: observe()` (import `observe` from
+    `@directive-run/core/observe`). Without it the call throws an error with code
+    `E_FEATURE_MISSING` that names the import.
+
+  What stays the same: `replayTimeline` and `bisectTimeline` need no extra part
+  on the systems they replay into.
+
 ## 0.4.1
 
 ### Patch Changes

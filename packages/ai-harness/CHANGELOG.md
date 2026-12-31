@@ -1,5 +1,13 @@
 # @sizls/ai-harness
 
+## 0.1.25
+
+### Patch Changes
+
+- Updated dependencies [[`79dd91d`](https://github.com/directive-run/directive/commit/79dd91dde683b61523e459b463657cbbcab1a86d), [`a45f1a3`](https://github.com/directive-run/directive/commit/a45f1a3366fc53d8f35f6b01dd681ac4d5057434), [`ea25c6f`](https://github.com/directive-run/directive/commit/ea25c6ff9efd352efa874dd065edd38a634d7b05), [`5d1b93c`](https://github.com/directive-run/directive/commit/5d1b93c4e04e51c8a34f570886b6ec6691e425ee)]:
+  - @directive-run/ai@2.0.0
+  - @directive-run/core@2.0.0
+
 ## 0.1.24
 
 ### Patch Changes

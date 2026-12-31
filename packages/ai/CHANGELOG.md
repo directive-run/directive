@@ -1,5 +1,59 @@
 # @directive-run/ai
 
+## 2.0.0
+
+### Major Changes
+
+- [#495](https://github.com/directive-run/directive/pull/495) [`79dd91d`](https://github.com/directive-run/directive/commit/79dd91dde683b61523e459b463657cbbcab1a86d) Thanks [@jasoncomes](https://github.com/jasoncomes)! - `@directive-run/ai` now runs on Directive 2.0 and needs `@directive-run/core`
+  2.0 (peer range `^2.0.0`).
+
+  What you change, on a system you build yourself:
+
+  - `attachSourcesToOtel(system, ...)` reads source events through
+    `system.observe()`, which 2.0 only has when you ask for it. Build that system
+    with `observe: observe()` (import `observe` from
+    `@directive-run/core/observe`). Without it the call throws an error with code
+    `E_FEATURE_MISSING` that names the import.
+  - `createFactPIIGuardrail()` finds pii-tagged facts through the system's
+    `meta()` part. Build the system with `meta: meta()` (import `meta` from
+    `@directive-run/core/meta`). Without it the guardrail throws an error with
+    code `E_FEATURE_MISSING` that names `meta()` when the system starts. Before,
+    it let writes through unredacted with no error. Directive logs a plugin's
+    start-up error as `[Directive] Plugin error:` and keeps running, so watch the
+    console.
+    When you pass the guardrail in an orchestrator's `plugins`, the orchestrator
+    installs `meta()` in the system it builds, so you do not pass `meta()`.
+    The multi-agent orchestrator's facts carry no `pii` tag, so there the
+    guardrail screens nothing unless you list keys in `includeKeys`. An agent's
+    output is kept under `<agent>::__agent`. When the guardrail starts with no
+    tagged fact and no `includeKeys`, it logs one `this guardrail screens
+nothing` warning.
+  - The guardrail's `guardrail.blocked` events reach subscribers only through
+    `system.observe()`. To receive them, also pass `observe: observe()`. Without
+    it they are not delivered; your `onBlocked` callback still runs.
+
+  What stays the same: the orchestrator options. `debug: true` still records the
+  debug timeline and makes `checkpoint()` and `restore()` work, and they still
+  throw the same "requires history" error without it. `metaContext: true` still
+  adds your system's meta to the agent's instructions. The orchestrators add the
+  parts of the engine these options need, and only when you turn the option on.
+
+### Patch Changes
+
+- [#386](https://github.com/directive-run/directive/pull/386) [`ea25c6f`](https://github.com/directive-run/directive/commit/ea25c6ff9efd352efa874dd065edd38a634d7b05) Thanks [@jasoncomes](https://github.com/jasoncomes)! - Re-checks the Anthropic, OpenAI, Gemini, Workers AI and Ollama rate tables
+  against each provider's own pricing page on 2026-11-15 and moves the five
+  `*_PRICING_AS_OF` dates. No existing rate changed. The tables now also price the
+  current models they were missing: the Claude 5.x family, the GPT-6 family and
+  other OpenAI text models, the Gemini 4 and 3.8 models, and every row of the
+  Workers AI LLM table. The pinned digests move for the four tables that gained
+  rows; Ollama's is unchanged.
+
+- [#379](https://github.com/directive-run/directive/pull/379) [`5d1b93c`](https://github.com/directive-run/directive/commit/5d1b93c4e04e51c8a34f570886b6ec6691e425ee) Thanks [@jasoncomes](https://github.com/jasoncomes)! - Re-checks the Anthropic, OpenAI, Gemini and Ollama rate tables against each
+  provider's own pricing page on 2026-11-12 and moves the four `*_PRICING_AS_OF`
+  dates. No rate changed, so the pinned digests are unchanged. Rows the providers
+  no longer list (retired or routed to another model) are kept for reconciling
+  past spend and are marked in the source as not re-verified.
+
 ## 1.36.0
 
 ### Minor Changes

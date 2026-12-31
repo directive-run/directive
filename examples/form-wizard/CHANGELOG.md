@@ -1,5 +1,13 @@
 # @directive-run/example-form-wizard
 
+## 0.0.85
+
+### Patch Changes
+
+- Updated dependencies [[`a45f1a3`](https://github.com/directive-run/directive/commit/a45f1a3366fc53d8f35f6b01dd681ac4d5057434), [`6a54981`](https://github.com/directive-run/directive/commit/6a549819bd41f5a0131ca5dc4bba9cf8943e4bb8)]:
+  - @directive-run/core@2.0.0
+  - @directive-run/el@2.0.0
+
 ## 0.0.84
 
 ### Patch Changes
