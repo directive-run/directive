@@ -20,6 +20,12 @@ jobs:
       published: ${{ steps.changesets.outputs.published }}
       pullRequestNumber: ${{ steps.changesets.outputs.pullRequestNumber }}
     runs-on: ubuntu-latest
+    # npm's trusted publisher for every package names this workflow file and
+    # this environment. The environment's deployment branches are limited to
+    # main and release/1.x, so a copy of release.yml pushed to any other branch
+    # cannot obtain a publish credential. (Owner step: RELEASING.md,
+    # "Trusted Publishing".)
+    environment: npm-publish
     env:
       # The knowledge build fails without api-reference.json instead of keeping
       # the committed api-skeleton.md, which is what it does in CI. This job
@@ -39,6 +45,15 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
           registry-url: "https://registry.npmjs.org"
+
+      # Trusted Publishing needs npm 11.5.1 or newer, and Node 22's bundled npm
+      # is 10.x. pnpm 9 does not upload packages itself: `pnpm publish` runs
+      # `npm publish <tarball>` with the npm on PATH, so this is the npm that
+      # publishes. Pinned; release-publish.mjs refuses anything older.
+      - name: npm that can publish by OIDC
+        run: |
+          npm install -g npm@11.21.3
+          echo "npm $(npm --version) at $(command -v npm)"
 
       - run: pnpm install --frozen-lockfile
 
@@ -66,12 +81,12 @@ jobs:
       # directory and leaves packages/core as the private 1.x copy.
       - name: Generate api-reference.json from this tree
         run: |
-          # @directive-run/toolkit is a restricted npm package: the read token
-          # (NPM_READ_TOKEN, or NPM_TOKEN until that exists) must be able to read
-          # it. When it cannot, npm answers 404, and every release from
-          # 2026-11-21 stopped here, before any publish. Say what to fix.
+          # @directive-run/toolkit is a restricted npm package: NPM_READ_TOKEN, a
+          # read-only token used in this step and nowhere else, must be able to
+          # read it. When it cannot, npm answers 404, and every release
+          # from 2026-11-21 stopped here, before any publish. Say what to fix.
           if ! npm i -g @directive-run/toolkit@latest; then
-            echo "::error title=Cannot install @directive-run/toolkit::The read token (NPM_READ_TOKEN, or NPM_TOKEN while that is unset) cannot read the restricted package @directive-run/toolkit (npm answers 404). Nothing was published. The owner must give that token read access to it: see RELEASING.md, 'Trusted publishing (from January 2027)'."
+            echo "::error title=Cannot install @directive-run/toolkit::NPM_READ_TOKEN cannot read the restricted package @directive-run/toolkit (npm answers 404). Nothing was published. The owner must give NPM_READ_TOKEN read access to it: see RELEASING.md, 'The release needs the toolkit'."
             exit 1
           fi
           pnpm --filter @directive-run/core build
@@ -81,10 +96,7 @@ jobs:
             --packages "${core_dir},packages/ai" \
             --out ../directive-docs/docs/generated
         env:
-          # Read-only: installs the restricted toolkit and nothing else. Falls
-          # back to NPM_TOKEN until the owner creates NPM_READ_TOKEN
-          # (RELEASING.md, "Trusted publishing").
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_READ_TOKEN || secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_READ_TOKEN }}
 
       - run: pnpm -r --filter './packages/*' build
 
@@ -139,22 +151,6 @@ jobs:
         id: latest_before
         run: echo "version=$(npm view @directive-run/core dist-tags.latest || true)" >> "$GITHUB_OUTPUT"
 
-      # Publishing authenticates with npm trusted publishing (OIDC, through
-      # `id-token: write` above), not a token. That needs npm >= 11.5.1, and
-      # Node 22's bundled npm is 10.x. `changeset publish` runs `pnpm publish`,
-      # which packs and hands the tarball to the `npm` on PATH; that npm does
-      # the OIDC exchange. Fails here, before publishing, if the upgrade did
-      # not take.
-      - name: npm new enough for trusted publishing
-        run: |
-          npm install -g npm@11
-          v=$(npm --version)
-          echo "npm ${v}"
-          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number);process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$v" || {
-            echo "::error title=npm too old for trusted publishing::npm ${v} is on PATH; trusted publishing needs >= 11.5.1. Nothing was published."
-            exit 1
-          }
-
       - name: Create Release Pull Request or Publish
         id: changesets
         uses: changesets/action@6a0a831ff30acef54f2c6aa1cbbc1096b066edaf # v1.7.0
@@ -186,13 +182,11 @@ jobs:
           # deleted afterwards (RELEASING.md, "Shipping 2.0.0").
           ALLOW_MAJOR_PUBLISH: ${{ vars.ALLOW_MAJOR_PUBLISH }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # No NPM_TOKEN or NODE_AUTH_TOKEN here, on purpose. With NPM_TOKEN set,
-          # changesets/action writes it into ~/.npmrc; without it, it logs
-          # "using npm trusted publishing" and leaves npm config alone. npm
-          # then exchanges this job's OIDC token for a short-lived publish
-          # token, per package, against the trusted publisher configured on
-          # npmjs.com (RELEASING.md, "Trusted publishing"). Provenance is
-          # generated automatically for an OIDC publish from this public repo.
+          # No npm token here, on purpose: npm authenticates by OIDC (Trusted
+          # Publishing) and release-publish.mjs refuses to publish if NPM_TOKEN
+          # or a real NODE_AUTH_TOKEN is present, so a broken OIDC setup fails
+          # instead of falling back to a long-lived token. Provenance is
+          # generated automatically for a public repository and public packages.
 
       # Empirical post-publish verification — `pnpm changeset publish`
       # has been observed reporting success while individual scoped
@@ -243,7 +237,7 @@ jobs:
               # Says what it saw, not what it concludes. The previous wording
               # asserted "not propagation lag" on evidence that could not
               # support it, and was wrong the first time it fired.
-              echo "::error title=Publish verification failed::${name}@${version} still returned HTTP ${status} after 30 attempts over five minutes. Either it never reached the registry — check that the package has a trusted publisher for directive-run/directive release.yml on npmjs.com (RELEASING.md, 'Trusted publishing') — or propagation is slower than five minutes, which has not been observed. Check https://www.npmjs.com/package/${name} before assuming the release failed."
+              echo "::error title=Publish verification failed::${name}@${version} still returned HTTP ${status} after 30 attempts over five minutes. Either it never reached the registry — check that the package has a trusted publisher for directive-run/directive, release.yml, environment npm-publish on npmjs.com (RELEASING.md, 'Trusted publishing') — or propagation is slower than five minutes, which has not been observed. Check https://www.npmjs.com/package/${name} before assuming the release failed."
               fail=1
             else
               echo "Verify: $url — ok"
@@ -369,12 +363,12 @@ jobs:
       # core builds first.
       - name: Generate api-reference.json from this tree
         run: |
-          # @directive-run/toolkit is a restricted npm package: the read token
-          # (NPM_READ_TOKEN, or NPM_TOKEN until that exists) must be able to read
-          # it (npm answers 404 when it cannot). This job runs after
+          # @directive-run/toolkit is a restricted npm package: NPM_READ_TOKEN, a
+          # read-only token used in this step only, must be able to read it (npm
+          # answers 404 when it cannot). This job runs after
           # the publish, so a failure here leaves the release without its docs.
           if ! npm i -g @directive-run/toolkit@latest; then
-            echo "::error title=Cannot install @directive-run/toolkit::The read token (NPM_READ_TOKEN, or NPM_TOKEN while that is unset) cannot read the restricted package @directive-run/toolkit (npm answers 404). The packages are published, but the API reference and knowledge bundle were not attached to the release. The owner must give that token read access to it: see RELEASING.md, 'Trusted publishing (from January 2027)'."
+            echo "::error title=Cannot install @directive-run/toolkit::NPM_READ_TOKEN cannot read the restricted package @directive-run/toolkit (npm answers 404). The packages are published, but the API reference and knowledge bundle were not attached to the release. The owner must give NPM_READ_TOKEN read access to it: see RELEASING.md, 'The release needs the toolkit'."
             exit 1
           fi
           pnpm --filter @directive-run/core build
@@ -385,10 +379,7 @@ jobs:
             --out docs-artifacts
           cp docs-artifacts/api-reference.json ../directive-docs/docs/generated/api-reference.json
         env:
-          # Read-only: installs the restricted toolkit and nothing else. Falls
-          # back to NPM_TOKEN until the owner creates NPM_READ_TOKEN
-          # (RELEASING.md, "Trusted publishing").
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_READ_TOKEN || secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_READ_TOKEN }}
 
       - run: pnpm -r --filter './packages/*' build
 

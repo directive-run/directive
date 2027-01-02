@@ -46,7 +46,8 @@ const stub = (name, body) => {
 };
 stub(
   "npm",
-  `echo "npm $*" >> "$STUB_CALLS"
+  `if [ "$1" = "--version" ]; then echo "$STUB_NPM_VERSION"; exit 0; fi
+echo "npm $*" >> "$STUB_CALLS"
 [ "$STUB_NPM_FAIL" = 1 ] && exit 1
 echo "$STUB_NPM_LATEST"`,
 );
@@ -82,6 +83,9 @@ function run({
   pnpmExit,
   root,
   args = [],
+  npmVersion = "11.21.3",
+  oidc = true,
+  tokens = {},
 }) {
   const cwd = root ?? coreTree(core);
   const calls = join(cwd, "calls.log");
@@ -93,7 +97,13 @@ function run({
     STUB_NPM_LATEST: latest ?? "",
     STUB_NPM_FAIL: npmFail ? "1" : "0",
     STUB_PNPM_EXIT: String(pnpmExit ?? 0),
+    STUB_NPM_VERSION: npmVersion,
+    ...tokens,
   };
+  if (oidc) {
+    env.ACTIONS_ID_TOKEN_REQUEST_URL = "https://example.invalid/oidc";
+    env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = "stub";
+  }
   if (allow !== undefined) {
     env.ALLOW_MAJOR_PUBLISH = allow;
   }
@@ -360,5 +370,73 @@ describe("compare", () => {
       assert.ok(compare(ordered[i + 1], ordered[i]) > 0);
     }
     assert.equal(compare("1.36.0", "1.36.0"), 0);
+  });
+});
+
+describe("publish credentials (Trusted Publishing only)", () => {
+  const ok = { branch: "main", core: "1.36.1", latest: "1.36.0" };
+
+  it("npm 11.21.3, OIDC variables, no token: publishes", () => {
+    const r = run(ok);
+    assert.equal(r.status, 0, r.out);
+    assert.match(
+      r.out,
+      /::notice title=Publish credentials::npm 11\.21\.3, OIDC only/,
+    );
+    assert.equal(r.published.length, 1);
+  });
+
+  it("setup-node's placeholder NODE_AUTH_TOKEN is not a credential", () => {
+    const r = run({
+      ...ok,
+      tokens: { NODE_AUTH_TOKEN: "XXXXX-XXXXX-XXXXX-XXXXX" },
+    });
+    assert.equal(r.status, 0, r.out);
+    assert.equal(r.published.length, 1);
+  });
+
+  for (const npmVersion of ["10.9.2", "11.5.0", "", "garbage"]) {
+    it(`npm "${npmVersion}": refuses, publishes nothing`, () => {
+      const r = run({ ...ok, npmVersion });
+      assert.equal(r.status, 1);
+      assert.match(r.out, /::error title=npm cannot publish by OIDC::/);
+      assert.deepEqual(r.published, []);
+    });
+  }
+
+  it("npm exactly 11.5.1: publishes", () => {
+    const r = run({ ...ok, npmVersion: "11.5.1" });
+    assert.equal(r.status, 0, r.out);
+  });
+
+  it("no OIDC variables (id-token: write missing): refuses, publishes nothing", () => {
+    const r = run({ ...ok, oidc: false });
+    assert.equal(r.status, 1);
+    assert.match(r.out, /::error title=No OIDC token available::/);
+    assert.deepEqual(r.published, []);
+  });
+
+  for (const tokens of [
+    { NPM_TOKEN: "npm_stub" },
+    { NODE_AUTH_TOKEN: "npm_stub" },
+  ]) {
+    it(`${Object.keys(tokens)[0]} set: refuses, publishes nothing`, () => {
+      const r = run({ ...ok, tokens });
+      assert.equal(r.status, 1);
+      assert.match(r.out, /::error title=npm token in the publish step::/);
+      assert.doesNotMatch(r.out, /npm_stub/);
+      assert.deepEqual(r.published, []);
+    });
+  }
+
+  it("a refused publish decision is reported before credentials are checked", () => {
+    const r = run({
+      branch: "main",
+      core: "2.0.0",
+      latest: "1.36.0",
+      oidc: false,
+    });
+    assert.match(r.out, /::error title=Major publish needs the owner's go::/);
+    assert.doesNotMatch(r.out, /No OIDC token available/);
   });
 });

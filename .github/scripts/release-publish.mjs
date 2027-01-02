@@ -226,6 +226,59 @@ export function findCore(root) {
   return found[0];
 }
 
+// Trusted Publishing (OIDC): npm trusts this workflow and issues a credential
+// for one run, so the publish step carries no npm token at all. pnpm 9 hands
+// the upload to the `npm` on PATH (`npm publish <tarball>`), so that npm is
+// the one that must speak OIDC: 11.5.1 or newer (docs.npmjs.com/trusted-publishers).
+export const MIN_OIDC_NPM = "11.5.1";
+// actions/setup-node exports this placeholder when registry-url is set. It is
+// not a credential; anything else in NODE_AUTH_TOKEN or NPM_TOKEN is.
+export const SETUP_NODE_PLACEHOLDER = "XXXXX-XXXXX-XXXXX-XXXXX";
+
+/**
+ * Refuse to publish unless the upload can only authenticate by OIDC: an
+ * OIDC-capable npm, GitHub's OIDC request variables present (`id-token:
+ * write`), and no npm token in the environment for npm to fall back to. A
+ * refusal publishes nothing, so a broken OIDC setup fails closed instead of
+ * quietly using a long-lived token.
+ */
+export function publishAuth({ env, npmVersion }) {
+  const v = parse(npmVersion);
+  if (!v || compare(npmVersion, MIN_OIDC_NPM) < 0) {
+    return fail(
+      "npm cannot publish by OIDC",
+      `npm on PATH is "${String(npmVersion ?? "").trim()}"; Trusted Publishing needs ${MIN_OIDC_NPM} or newer. Nothing was published.`,
+    );
+  }
+  if (
+    !env.ACTIONS_ID_TOKEN_REQUEST_URL ||
+    !env.ACTIONS_ID_TOKEN_REQUEST_TOKEN
+  ) {
+    return fail(
+      "No OIDC token available",
+      "GitHub's OIDC request variables are missing: the job needs `permissions: id-token: write` on a GitHub-hosted runner. Nothing was published.",
+    );
+  }
+  for (const name of ["NPM_TOKEN", "NODE_AUTH_TOKEN"]) {
+    const value = env[name];
+    if (
+      value &&
+      !(name === "NODE_AUTH_TOKEN" && value === SETUP_NODE_PLACEHOLDER)
+    ) {
+      return fail(
+        "npm token in the publish step",
+        `${name} is set. Publishing uses Trusted Publishing only; remove the token from the publish step so npm cannot fall back to it. Nothing was published.`,
+      );
+    }
+  }
+  return { ok: true, note: `npm ${v.major}.${v.minor}.${v.patch}, OIDC only` };
+}
+
+function npmVersion() {
+  const r = spawnSync("npm", ["--version"], { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : "";
+}
+
 function npmLatest() {
   const r = spawnSync("npm", ["view", CORE, "dist-tags.latest"], {
     encoding: "utf8",
@@ -279,6 +332,12 @@ function main(argv) {
     return 1;
   }
   console.log(`::notice title=Publish decision::${decision.note}`);
+  const auth = publishAuth({ env: process.env, npmVersion: npmVersion() });
+  if (!auth.ok) {
+    console.log(`::error title=${auth.title}::${auth.error}`);
+    return 1;
+  }
+  console.log(`::notice title=Publish credentials::${auth.note}`);
   // Inherited stdio: changesets/action reads the "New tag:" lines from this
   // process's output to know what was published.
   const r = spawnSync("pnpm", decision.args, { stdio: "inherit" });

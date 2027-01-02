@@ -110,15 +110,31 @@ that date a token-based Release run cannot publish.
 release.yml therefore publishes with npm trusted publishing: the job's
 GitHub OIDC token (`id-token: write`) is exchanged for a short-lived publish
 token per package, and npm attaches provenance automatically. The publish
-step carries no `NPM_TOKEN` or `NODE_AUTH_TOKEN`; a step before it upgrades
-npm to 11.x (trusted publishing needs npm >= 11.5.1, and Node 22 ships
-npm 10). Tokens remain only for reading the restricted
-`@directive-run/toolkit` (`NPM_READ_TOKEN`, falling back to `NPM_TOKEN` until
-it exists). Trusted publishing never grants read access.
+step carries no `NPM_TOKEN` or `NODE_AUTH_TOKEN`; a step before it installs
+npm 11.21.3 (trusted publishing needs npm >= 11.5.1, and Node 22 ships
+npm 10). The publishing job runs in the GitHub environment `npm-publish`,
+whose deployment branches are `main` and `release/1.x`, and every npm entry
+names that environment, so a copy of release.yml on another branch cannot
+get a publish credential.
 
-Order: ship 2.0.0 with the token path first, then do the steps below, then
-merge the trusted-publishing pull request. The first publish after the merge
-is the test.
+It fails closed. `release-publish.mjs` checks, after the publish decision
+and before anything is uploaded, and refuses with a named error otherwise:
+the npm on PATH is 11.5.1 or newer; GitHub's OIDC request variables are
+present; and neither `NPM_TOKEN` nor a real `NODE_AUTH_TOKEN` is in the
+environment (setup-node's `XXXXX-...` placeholder is not a credential). npm
+therefore has no token to fall back to.
+
+A token remains only for reading the restricted `@directive-run/toolkit`:
+`NPM_READ_TOKEN`, read-only, used in the two toolkit-install steps and
+nowhere else. There is no fallback to `NPM_TOKEN`: until `NPM_READ_TOKEN`
+exists the toolkit step fails, before any publish. Trusted publishing never
+grants read access.
+
+Order (Product PROD-003 and PROD-004, 2027-01-01): trusted publishing is a
+prerequisite of the 2.0.0 release, not a step after it. Do steps 0 to 2
+below, then merge this pull request; the 2.0.0 publish is the first trusted
+publish. Add the npm entries shortly before the merge: an entry unused for
+2 days may expire.
 
 pnpm compatibility, verified from source: `changeset publish` runs
 `pnpm publish` in a pnpm workspace (`@changesets/cli` 2.31.1, `getPublishTool`),
@@ -129,8 +145,10 @@ with the job's identity token, and pnpm itself never needs to support it.
 
 Fallbacks if a trusted publish fails:
 
-- Before the token cut-off: revert the trusted-publishing merge. The token
-  path comes back unchanged, and the Release run can be re-run.
+- Nothing falls back by itself. Reverting the trusted-publishing merge
+  restores the token path, but that token cannot publish without a 2FA code
+  (run 52908543129 failed with EOTP), so a revert is only useful with a new
+  owner decision about credentials.
 - After the cut-off: the owner publishes from a clean checkout of the release
   commit with npm and a 2FA code. Changesets has already bumped the versions
   on `main`:
@@ -142,6 +160,14 @@ Fallbacks if a trusted publish fails:
 
   Then run `npm view <name> version` for each package to check it arrived.
 
+### 0. The `npm-publish` environment (owner)
+
+At <https://github.com/directive-run/directive/settings/environments/new>:
+Name `npm-publish`, Configure environment. Under "Deployment branches and
+tags" choose "Selected branches and tags" and add the rules `main` and
+`release/1.x`. No required reviewers, no secrets (the publish needs none).
+Save protection rules.
+
 ### 1. Add a trusted publisher to every package (owner)
 
 Signed in at npmjs.com as an owner of `@directive-run`, open each URL below.
@@ -152,10 +178,11 @@ Under "Trusted Publisher", choose GitHub Actions and enter:
 | Organization or user | `directive-run` |
 | Repository           | `directive`     |
 | Workflow filename    | `release.yml`   |
-| Environment name     | leave empty     |
+| Environment name     | `npm-publish`   |
 
-Then save. The 20 public packages (`packages/*/package.json` without
-`"private": true`; all already exist on npm):
+Then save. The 18 packages this release publishes (all already exist on
+npm). `lint` and `scaffold` are public too but unchanged in 2.0.0 (0.1.5 and
+0.2.4 are already on npm), so they get an entry when they next change:
 
 - <https://www.npmjs.com/package/@directive-run/ai/access>
 - <https://www.npmjs.com/package/@directive-run/claude-plugin/access>
@@ -163,7 +190,6 @@ Then save. The 20 public packages (`packages/*/package.json` without
 - <https://www.npmjs.com/package/@directive-run/core/access>
 - <https://www.npmjs.com/package/@directive-run/el/access>
 - <https://www.npmjs.com/package/@directive-run/knowledge/access>
-- <https://www.npmjs.com/package/@directive-run/lint/access>
 - <https://www.npmjs.com/package/@directive-run/lit/access>
 - <https://www.npmjs.com/package/@directive-run/mcp/access>
 - <https://www.npmjs.com/package/@directive-run/mutator/access>
@@ -171,7 +197,6 @@ Then save. The 20 public packages (`packages/*/package.json` without
 - <https://www.npmjs.com/package/@directive-run/query/access>
 - <https://www.npmjs.com/package/@directive-run/react/access>
 - <https://www.npmjs.com/package/@directive-run/sandbox/access>
-- <https://www.npmjs.com/package/@directive-run/scaffold/access>
 - <https://www.npmjs.com/package/@directive-run/solid/access>
 - <https://www.npmjs.com/package/@directive-run/sources/access>
 - <https://www.npmjs.com/package/@directive-run/svelte/access>
@@ -196,14 +221,14 @@ Notes:
 - `repository.url` in each package.json already names
   `github.com/directive-run/directive`, which npm requires.
 
-Bulk alternative, one command for all 20 (needs npm >= 11.15.0 on your
+Bulk alternative, one command for all 18 (needs npm >= 11.15.0 on your
 machine, 2FA on your npm account, and a session not using a 2FA-bypass
 token). Approve 2FA on the first call; npm's site then offers to skip 2FA for
 five minutes, which covers the rest:
 
 ```bash
-for p in ai claude-plugin cli core el knowledge lint lit mcp mutator optimistic query react sandbox scaffold solid sources svelte timeline vue; do
-  npm trust github "@directive-run/$p" --file release.yml --repo directive-run/directive --allow-publish --yes
+for p in ai claude-plugin cli core el knowledge lit mcp mutator optimistic query react sandbox solid sources svelte timeline vue; do
+  npm trust github "@directive-run/$p" --file release.yml --repo directive-run/directive --env npm-publish --allow-publish --yes
   sleep 2
 done
 ```
@@ -217,19 +242,22 @@ done
    publish). Pick the longest expiry allowed and note the date.
 2. Save it as the secret `NPM_READ_TOKEN` at
    <https://github.com/directive-run/directive/settings/secrets/actions/new>.
-   Both toolkit-install steps read it in place of `NPM_TOKEN` from then on.
+   Both toolkit-install steps read it, and nothing else does.
 
 ### 3. After the first trusted publish succeeds
 
 1. Check the Release run is green and that a published version's page on
    npmjs.com shows a provenance badge.
-2. Delete `NPM_TOKEN` at
+2. For each package, at its `/access` page above, set Publishing access to
+   "Require two-factor authentication and disallow tokens". The trusted
+   publisher keeps working; tokens can no longer publish.
+3. Delete `NPM_TOKEN` at
    <https://github.com/directive-run/directive/settings/secrets/actions>, and
    revoke it at <https://www.npmjs.com/settings/~/tokens>.
 
 `release/1.x` keeps its own copy of release.yml. Cherry-pick this change onto
 it before its next publish after the cut-off, or 1.x patches cannot publish.
-Its runs use the same filename, `release.yml`, so the entries above cover
+Its runs use the same filename and environment, so the entries above cover
 them.
 
 ## Shipping 2.0.0 (owner)
