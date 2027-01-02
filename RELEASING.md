@@ -121,7 +121,8 @@ It fails closed. `release-publish.mjs` checks, after the publish decision
 and before anything is uploaded, and refuses with a named error otherwise:
 the npm on PATH is 11.5.1 or newer; GitHub's OIDC request variables are
 present; and neither `NPM_TOKEN` nor a real `NODE_AUTH_TOKEN` is in the
-environment (setup-node's `XXXXX-...` placeholder is not a credential). npm
+environment (setup-node's `XXXXX-...` placeholder, which older setup-node
+versions export, is not a credential). npm
 therefore has no token to fall back to.
 
 A token remains only for reading the restricted `@directive-run/toolkit`:
@@ -165,7 +166,10 @@ Fallbacks if a trusted publish fails:
 At <https://github.com/directive-run/directive/settings/environments/new>:
 Name `npm-publish`, Configure environment. Under "Deployment branches and
 tags" choose "Selected branches and tags" and add the rules `main` and
-`release/1.x`. No required reviewers, no secrets (the publish needs none).
+`release/1.x` (a Release run on the unused `next` branch then stops before
+publishing, which is intended). Do this before merging: if the pull request
+merges first, GitHub creates the environment on the first run with no branch
+rule, and nothing reports that. No required reviewers, no secrets (the publish needs none).
 Save protection rules.
 
 ### 1. Add a trusted publisher to every package (owner)
@@ -179,8 +183,11 @@ Under "Trusted Publisher", choose GitHub Actions and enter:
 | Repository           | `directive`     |
 | Workflow filename    | `release.yml`   |
 | Environment name     | `npm-publish`   |
+| Allowed actions      | allow direct publish (`npm publish`), not only staged publish |
 
-Then save. The 18 packages this release publishes (all already exist on
+The pipeline runs a direct `npm publish <tarball>`, so an entry that allows
+only staged publishing refuses every package, and an entry cannot be edited
+afterwards. Then save. The 18 packages this release publishes (all already exist on
 npm). `lint` and `scaffold` are public too but unchanged in 2.0.0 (0.1.5 and
 0.2.4 are already on npm), so they get an entry when they next change:
 
@@ -215,8 +222,8 @@ Notes:
 - Every field must match exactly, or the publish fails with E404 even though
   the package exists. The workflow filename is the name only, not the path.
 - An entry cannot be edited: delete it and add it again.
-- Reported, not yet seen here: a new entry that is not used by a successful
-  publish within 2 days expires. If a package's page shows its entry as
+- npm documents that a new entry must complete its first successful publish
+  within 2 days, or it becomes unusable; a failed run does not stop the clock. If a package's page shows its entry as
   expired, delete and re-add it before that package's next release.
 - `repository.url` in each package.json already names
   `github.com/directive-run/directive`, which npm requires.
