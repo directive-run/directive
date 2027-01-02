@@ -1,4 +1,5 @@
 import { createModule, createSystem, t } from "@directive-run/core";
+import { observe } from "@directive-run/core/observe";
 import { flushAsync } from "@directive-run/core/testing";
 // @vitest-environment node
 import { afterEach, describe, expect, it } from "vitest";
@@ -73,6 +74,7 @@ describe("@directive-run/timeline", () => {
 
   it("records system.observe events into a timeline", async () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     recordTimeline(sys, { id: "rec-basic" });
@@ -98,6 +100,7 @@ describe("@directive-run/timeline", () => {
 
   it("captures fact.change with prev/next values", async () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 42 }),
     });
     recordTimeline(sys, { id: "fact-prev-next" });
@@ -130,6 +133,7 @@ describe("@directive-run/timeline", () => {
 
   it("formatTimeline renders a multi-line trace", async () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 1 }),
     });
     const t1 = recordTimeline(sys, { id: "fmt" });
@@ -152,6 +156,7 @@ describe("@directive-run/timeline", () => {
 
   it("formatTimeline truncates long timelines via maxFrames", async () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 0 }),
     });
     const t1 = recordTimeline(sys, { id: "trunc" });
@@ -171,6 +176,7 @@ describe("@directive-run/timeline", () => {
 
   it("formatTimeline supports include filter", async () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 0 }),
     });
     const t1 = recordTimeline(sys, { id: "filter" });
@@ -192,6 +198,7 @@ describe("@directive-run/timeline", () => {
 
   it("recording is idempotent — same id replaces previous", async () => {
     const sys1 = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 1 }),
     });
     recordTimeline(sys1, { id: "dup" });
@@ -201,6 +208,7 @@ describe("@directive-run/timeline", () => {
     sys1.destroy();
 
     const sys2 = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 99 }),
     });
     recordTimeline(sys2, { id: "dup" }); // overwrites
@@ -221,6 +229,7 @@ describe("@directive-run/timeline", () => {
 
   it("clearTimeline drops a timeline + halts further recording", async () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 0 }),
     });
     recordTimeline(sys, { id: "to-clear" });
@@ -235,6 +244,7 @@ describe("@directive-run/timeline", () => {
 
   it("withTimeline auto-stops on resolve and on throw", async () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 5 }),
     });
 
@@ -246,6 +256,7 @@ describe("@directive-run/timeline", () => {
     expect(getTimeline("with-ok")?.frames.length).toBeGreaterThan(0);
 
     const sys2 = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 0 }),
     });
     await expect(
@@ -271,6 +282,7 @@ describe("@directive-run/timeline", () => {
       const systems: { destroy: () => void }[] = [];
       for (let i = 0; i < 5; i++) {
         const sys = createSystem({
+          observe: observe(),
           module: buildCounter({ loadInitial: async () => i }),
         });
         sys.start();
@@ -298,6 +310,7 @@ describe("@directive-run/timeline", () => {
 
   it("serialize/deserialize round-trips via JSON", () => {
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "serialize-rt" });

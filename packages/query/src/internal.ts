@@ -5,6 +5,8 @@
  * @module
  */
 
+import { source } from "@directive-run/core/source";
+
 /** Prefix for all internal query fact keys. Reserved — user facts must not start with `_q_`. */
 export const PREFIX = "_q_";
 
@@ -34,6 +36,25 @@ export interface QuerySource {
     reportError: (error: unknown) => void,
     ctx?: { readonly key: string },
   ) => () => void;
+}
+
+/**
+ * RFC Q11 (A): the package wraps its own source definitions. Every entry of a
+ * `sources:` map a query builds goes through `source()` from
+ * `@directive-run/core/source`, so a module built from it registers on 2.0
+ * without the caller importing anything. `source()` is idempotent and keeps
+ * the definition's own members, so an entry that is already wrapped (by the
+ * caller, or by a fragment passed through `withQueries`) comes back as is.
+ */
+export function wrapSources(
+  defs: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(defs)) {
+    out[key] = source(defs[key] as Parameters<typeof source>[0]);
+  }
+
+  return out;
 }
 
 /** An event handler as a query fragment builds it. */

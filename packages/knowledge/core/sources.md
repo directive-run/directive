@@ -4,6 +4,8 @@
 
 Sources sit on the same lifecycle plane as effects but mount once per system instance instead of on every fact change. `attach(publish)` runs at `system.start()`; the returned unsubscribe runs at `system.stop()`.
 
+In Directive 2.0 each `sources:` entry is wrapped in `source()`, imported from `@directive-run/core/source` (singular): `heartbeat: source({ attach })`. An unwrapped entry throws at `createSystem` or `registerModule`, naming the module and key. Definitions from `@directive-run/query` and `@directive-run/sources` come wrapped already. The snippets below leave out the import line.
+
 ## When to use `source` vs `effect`
 
 | Use a **source** when... | Use an **effect** when... |
@@ -72,6 +74,7 @@ A `source` does not have this shape at all — it mounts once at `system.start()
 
 ```typescript
 import { createModule, t } from '@directive-run/core';
+import { source } from '@directive-run/core/source';
 
 const counter = createModule('counter', {
   schema: {
@@ -83,7 +86,7 @@ const counter = createModule('counter', {
     TICK: (f, payload) => { f.count = f.count + payload.delta; },
   },
   sources: {
-    heartbeat: {
+    heartbeat: source({
       attach: (publish) => {
         // Subscribe to the external source. The `publish` callback dispatches
         // into the system's event queue (same path as system.events.X()).
@@ -91,7 +94,7 @@ const counter = createModule('counter', {
         // ALWAYS return a cleanup function. The engine calls it at system.stop().
         return () => clearInterval(id);
       },
-    },
+    }),
   },
 });
 ```
@@ -100,6 +103,7 @@ const counter = createModule('counter', {
 
 ```typescript
 import { createModule, t } from '@directive-run/core';
+import { source } from '@directive-run/core/source';
 import { createClient } from '@supabase/supabase-js';
 
 interface GameUpdateModuleDeps {
@@ -123,12 +127,12 @@ export function createGameUpdateModule(deps: GameUpdateModuleDeps) {
       // apps/web supplies the Supabase channel via deps. The module
       // declaration stays pure — the source just calls deps and threads
       // the publish callback through.
-      gameUpdates: {
+      gameUpdates: source({
         attach: (publish) =>
           deps.subscribeToGameUpdates((snapshot) =>
             publish('REALTIME_UPDATE', { snapshot }),
           ),
-      },
+      }),
     },
   });
 }
@@ -152,7 +156,7 @@ const module = createGameUpdateModule({
 
 ```typescript
 sources: {
-  online: {
+  online: source({
     attach: (publish) => {
       const onOnline = () => publish('CONNECTIVITY_CHANGED', { online: true });
       const onOffline = () => publish('CONNECTIVITY_CHANGED', { online: false });
@@ -164,7 +168,7 @@ sources: {
         window.removeEventListener('offline', onOffline);
       };
     },
-  },
+  }),
 }
 ```
 
@@ -196,13 +200,13 @@ function createPublisher(publish: SourcePublish) {
 }
 
 sources: {
-  ticker: {
+  ticker: source({
     attach: (publish) => {
       const p = createPublisher(publish);
       const id = setInterval(() => p.TICK(1), 1000); // ← typed
       return () => clearInterval(id);
     },
-  },
+  }),
 }
 ```
 
@@ -210,7 +214,7 @@ The wrapper is purely a DX convention; the runtime path is unchanged. Recommende
 
 ## Observation
 
-Source lifecycle is fully observable. Subscribe via `system.observe()`:
+Source lifecycle is fully observable. Subscribe via `system.observe()`, which needs `observe: observe()` from `@directive-run/core/observe` on `createSystem`:
 
 ```typescript
 const unsub = system.observe((event) => {
@@ -228,7 +232,7 @@ const unsub = system.observe((event) => {
 
 `event.id` is the source's id in the system – prefixed in a namespaced system (`loop::boot`). `event.localId` is the id the module declared (`boot`); use it with `moduleId` for labels. Building `${event.moduleId}::${event.id}` yourself prints `loop::loop::boot`.
 
-`system.inspect().sources` lists the declared sources (`id`, `moduleId`, `localId`, counters such as `publishCount` / `dropCount` / `lastDropReason`) + `system.inspect().attachedSourceCount` reports how many are currently bound.
+`system.inspect().sources` (needs `inspect: inspect()`) lists the declared sources (`id`, `moduleId`, `localId`, counters such as `publishCount` / `dropCount` / `lastDropReason`) + `system.inspect().attachedSourceCount` reports how many are currently bound.
 
 ### Pipe `source.*` to OpenTelemetry
 
@@ -255,7 +259,7 @@ attribute mid-flight failures correctly.
 
 ```typescript
 sources: {
-  socket: {
+  socket: source({
     attach: (publish, reportError) => {
       const sock = new WebSocket(url);
       sock.addEventListener("message", (e) =>
@@ -266,7 +270,7 @@ sources: {
       );
       return () => sock.close();
     },
-  },
+  }),
 }
 ```
 
@@ -287,13 +291,13 @@ dispatches.
 
 ```typescript
 sources: {
-  ticker: {
+  ticker: source({
     attach: (publish) => {
       const id = setInterval(() => publish("TICK", { v: liveValue() }), 4);
       return () => clearInterval(id);
     },
     coalesce: "lastWriteWins",  // 250 publishes/sec → 1 dispatch/microtask
-  },
+  }),
 }
 ```
 
@@ -323,7 +327,7 @@ identity, the transport is subscribed.
 
 ```typescript
 sources: {
-  gameChannel: {
+  gameChannel: source({
     key: (facts) => (facts.gameId ? `game:${facts.gameId}` : null),
     gateLingerMs: 2000, // survive a 2s gameId flap without thrashing the socket
     attach: (publish, _reportError, ctx) => {
@@ -333,7 +337,7 @@ sources: {
         .subscribe();
       return () => channel.unsubscribe();
     },
-  },
+  }),
 }
 ```
 
@@ -400,7 +404,7 @@ sibling closures share the channel handle:
 let channel: RealtimeChannel | null = null;
 
 sources: {
-  channel: {
+  channel: source({
     attach: (publish) => {
       channel = supabase.channel("game");
       channel.on("postgres_changes", { event: "UPDATE" }, (p) =>
@@ -422,7 +426,7 @@ sources: {
       // bounds the pre-hibernation work to a deadline.
       if (channel) await supabase.removeChannel(channel);
     },
-  },
+  }),
 }
 ```
 
@@ -461,7 +465,7 @@ per-tick fact mutations cheap:
 
 ```typescript
 sources: {
-  status: {
+  status: source({
     attach: (publish, reportError) => {
       const controller = new AbortController();
       const tick = async () => {
@@ -486,7 +490,7 @@ sources: {
       };
     },
     coalesce: "lastWriteWins", // only the most recent tick survives a flush
-  },
+  }),
 },
 ```
 
@@ -506,9 +510,9 @@ A Supabase realtime channel both INGESTS messages AND can SEND them back. The sp
 ```typescript
 // INGESTING — use a source. Mount once at system.start().
 sources: {
-  inbound: {
+  inbound: source({
     attach: (publish) => channel.on('postgres_changes', ..., (p) => publish('UPDATE', p)).subscribe(),
-  },
+  }),
 },
 // SENDING — use a resolver. Fires on a constraint trigger.
 resolvers: {
@@ -525,7 +529,7 @@ A source for the channel + an effect keyed on `isReconnecting` for refresh logic
 
 ```typescript
 sources: {
-  channel: { attach: (publish) => connect(publish) },
+  channel: source({ attach: (publish) => connect(publish) }),
 },
 effects: {
   refreshOnReconnect: {
@@ -541,7 +545,7 @@ Don't subscribe to the same channel inside BOTH an effect and a source. The effe
 
 ```typescript
 // ❌ WRONG
-sources: { channel: { attach: (p) => connect(p) } },
+sources: { channel: source({ attach: (p) => connect(p) }) },
 effects: {
   reconnect: {
     deps: ['userId'],
@@ -550,7 +554,7 @@ effects: {
 },
 
 // ✓ RIGHT — single source, key the resubscribe by re-registering the module
-sources: { channel: { attach: (p) => connect(p) } },
+sources: { channel: source({ attach: (p) => connect(p) }) },
 // to change the channel, use system.registerModule() with a fresh module
 // whose source attaches with new parameters.
 ```
@@ -561,25 +565,25 @@ sources: { channel: { attach: (p) => connect(p) } },
 // ❌ WRONG — attach is sync. A returned Promise is discarded; the engine
 // has no cleanup function and any await result is unreachable.
 sources: {
-  bad: {
+  bad: source({
     attach: async (publish) => {
       const token = await getAuthToken();
       const ch = subscribe(token, publish);
       return () => ch.unsubscribe(); // ← never registered as cleanup
     },
-  },
+  }),
 },
 
 // ✓ RIGHT — do async work inside the subscription's own internals.
 sources: {
-  good: {
+  good: source({
     attach: (publish) => {
       const ch = subscribe(publish); // sync subscribe stub
       // The subscribe impl can await internally and start publishing once ready.
       // The cleanup function is registered immediately.
       return () => ch.unsubscribe();
     },
-  },
+  }),
 },
 ```
 
@@ -588,29 +592,29 @@ sources: {
 ```typescript
 // ❌ WRONG — returns undefined. The engine logs an error + skips the source.
 sources: {
-  bad: {
+  bad: source({
     attach: (publish) => {
       setInterval(() => publish('TICK'), 1000);
       // ← missing return!
     },
-  },
+  }),
 },
 
 // ✓ RIGHT — always return a function, even if there's nothing to clean up.
 sources: {
-  good: {
+  good: source({
     attach: (publish) => {
       const id = setInterval(() => publish('TICK'), 1000);
       return () => clearInterval(id);
     },
-  },
+  }),
   // Or if the source genuinely has no teardown:
-  fireAndForget: {
+  fireAndForget: source({
     attach: (publish) => {
       publish('READY');
       return () => undefined;
     },
-  },
+  }),
 }
 ```
 

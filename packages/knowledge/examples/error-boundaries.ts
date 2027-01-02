@@ -23,6 +23,7 @@ import {
   devtoolsPlugin,
   performancePlugin,
 } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -344,7 +345,7 @@ let currentStrategy: RecoveryStrategy = "retry-later";
 
 export const system = createSystem({
   module: dashboardModule,
-  trace: true,
+  trace: trace(),
   plugins: [perf, devtoolsPlugin({ name: "error-boundaries" })],
   errorBoundary: {
     onResolverError: (_error, resolver) => {

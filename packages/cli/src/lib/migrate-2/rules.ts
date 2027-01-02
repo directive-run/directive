@@ -81,17 +81,55 @@ export const WORKER = {
 };
 
 /**
- * F14: adapter calls whose option objects take `history` / `trace`. They
- * also build systems: features their system needs go into the options
- * object that holds `module`/`modules`, or a TODO when there is none.
+ * F14: adapter calls that forward an options argument into createSystem,
+ * so the option rules (F1, F3, F4) apply to it. They also build systems:
+ * features their system needs go into the options object that holds
+ * `module`/`modules`, or a TODO when there is none.
+ *
+ * Derived from the adapters' source; `migrate-2-adapter-options.test.ts`
+ * fails when an adapter export forwards options into createSystem and is
+ * not listed here, or when an entry names no such export. `args` are the
+ * options arguments (`new` calls too); `orModule` are those that may hold
+ * a module instead (`useDirectiveRef(counter)`), so an unreadable value
+ * there is not flagged. An unreadable value at any other options argument
+ * gets the same TODO as unreadable createSystem options.
+ * - react: useDirective, useDirectiveRef, useHydratedSystem (options or
+ *   module first, config second)
+ * - vue, svelte, solid: useDirective, useHydratedSystem (config second)
+ * - react, vue, svelte, solid: useQuerySystem (config first; it reaches
+ *   createSystem through @directive-run/query's createQuerySystem)
+ * - lit: SystemController (options or module second), ModuleController
+ *   and createModuleController (config third)
  */
 export const ADAPTER_MODULE = /^@directive-run\/(react|vue|svelte|solid|lit)$/;
-export const ADAPTER_FACTORIES: readonly string[] = [
-  "useDirective",
-  "useDirectiveRef",
-  "useHydratedSystem",
-  "useQuerySystem",
-  "SystemController",
+export type AdapterName = "react" | "vue" | "svelte" | "solid" | "lit";
+export const ADAPTER_FACTORIES: ReadonlyArray<{
+  adapter: AdapterName;
+  callee: string;
+  args: readonly number[];
+  orModule?: readonly number[];
+}> = [
+  ...["useDirective", "useDirectiveRef", "useHydratedSystem"].map((callee) => ({
+    adapter: "react" as const,
+    callee,
+    args: [0, 1],
+    orModule: [0],
+  })),
+  ...(["vue", "svelte", "solid"] as const).flatMap((adapter) =>
+    ["useDirective", "useHydratedSystem"].map((callee) => ({
+      adapter,
+      callee,
+      args: [1],
+    })),
+  ),
+  ...(["react", "vue", "svelte", "solid"] as const).map((adapter) => ({
+    adapter,
+    callee: "useQuerySystem",
+    args: [0],
+  })),
+  { adapter: "lit", callee: "SystemController", args: [1], orModule: [1] },
+  { adapter: "lit", callee: "ModuleController", args: [2] },
+  { adapter: "lit", callee: "createModuleController", args: [2] },
 ];
 
 /** F1, F4 (and F14 at adapter calls): option keys whose value becomes a feature. */
@@ -170,11 +208,34 @@ export const READ_RULES: ReadonlyArray<{
 ];
 
 /**
+ * F5: every adapter export that reads `system.inspect()` when called,
+ * directly or through a helper (`computeInspectState`). Derived from the
+ * adapters' source; `migrate-2-inspect-readers.test.ts` fails when an
+ * adapter gains one that is not listed here. `arg` is the system argument.
+ * - react, vue, svelte, solid: useInspect, useConstraintStatus
+ * - svelte: createInspectStore
+ * - lit: InspectController, ConstraintStatusController (`new`), and their
+ *   factories createInspect, createConstraintStatus (host first)
+ */
+export const INSPECT_READERS: ReadonlyArray<{ callee: string; arg?: number }> =
+  [
+    { callee: "useInspect" },
+    { callee: "useConstraintStatus" },
+    { callee: "createInspectStore" },
+    { callee: "InspectController", arg: 1 },
+    { callee: "ConstraintStatusController", arg: 1 },
+    { callee: "createInspect", arg: 1 },
+    { callee: "createConstraintStatus", arg: 1 },
+  ];
+
+/**
  * Rule 6 (F17–F20) and F21: calls that need features on the system they
  * attach to. `plugin` calls are traced to the `createSystem` whose
  * `plugins:` reaches them; `system-arg` calls take the system as argument 0.
  * `unless` drops features when the call's options object sets `key: true`
- * literally (the audit ledger needs meta only to redact PII).
+ * literally (the audit ledger needs meta only to redact PII). `arg` is the
+ * index of the system argument when it is not 0 (Lit controllers and their
+ * factories take the host first); a `system-arg` rule matches `new` too.
  */
 export const CONSUMER_RULES: ReadonlyArray<{
   row: string;
@@ -182,6 +243,7 @@ export const CONSUMER_RULES: ReadonlyArray<{
   kind: "plugin" | "system-arg";
   features: readonly FeatureName[];
   unless?: { key: string; features: readonly FeatureName[] };
+  arg?: number;
 }> = [
   {
     row: "F17",
@@ -239,12 +301,13 @@ export const CONSUMER_RULES: ReadonlyArray<{
     kind: "system-arg",
     features: ["dynamic"],
   },
-  {
+  ...INSPECT_READERS.map(({ callee, arg }) => ({
     row: "F5",
-    callee: "useInspect",
-    kind: "system-arg",
-    features: ["inspect"],
-  },
+    callee,
+    kind: "system-arg" as const,
+    features: ["inspect"] as FeatureName[],
+    ...(arg === undefined ? {} : { arg }),
+  })),
 ];
 
 /** Consumers must be imported from a Directive package. */

@@ -23,6 +23,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Constants
@@ -322,6 +323,6 @@ const contactForm = createModule("contact-form", {
 
 export const system = createSystem({
   module: contactForm,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "contact-form" })],
 });

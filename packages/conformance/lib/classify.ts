@@ -127,9 +127,18 @@ export function classify(repoRoot: string): Classification {
   ) as LayerRules;
   const problems: string[] = [];
 
+  // A test that imports core by its published name (`@directive-run/core`)
+  // means the 1.35 source beside it, exactly as the conformance tsconfig maps
+  // it (lib/check.ts rule 5). packages/core is no longer named that, so the
+  // name cannot resolve by self-reference; without these paths it would find
+  // nothing, and the test would lose its import marks.
+  const entries = coreEntries(repoRoot);
   const project = new Project({
     tsConfigFilePath: join(coreRoot, "tsconfig.json"),
     skipAddingFilesFromTsConfig: true,
+    compilerOptions: {
+      paths: Object.fromEntries(entries.map((e) => [e.specifier, [e.file]])),
+    },
   });
   project.addSourceFilesAtPaths(join(coreSrc, "**/*.ts"));
   const testPaths = coreTestFiles(repoRoot);
@@ -137,7 +146,6 @@ export function classify(repoRoot: string): Classification {
     project.addSourceFileAtPathIfExists(path);
   }
 
-  const entries = coreEntries(repoRoot);
   const entryFiles = new Map<string, string>();
   const publicDecls = new Map<Node, string>();
   for (const entry of entries) {

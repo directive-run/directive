@@ -324,13 +324,15 @@ describe("logPhase effect", () => {
 
 ## Testing Time-Travel
 
-Enable time-travel in the test system config. In most cases, prefer `assertFact` over snapshot testing.
+Enable time-travel in the test system config with `history()` from `@directive-run/core/history` (Directive 2.0; `history: true` throws). In most cases, prefer `assertFact` over snapshot testing.
 
 ```typescript
+import { history as historyFeature } from "@directive-run/core/history";
+
 describe("history", () => {
   it("can undo a fact change", () => {
     const system = createTestSystem(editorModule, {
-      history: { maxSnapshots: 20 },
+      history: historyFeature({ maxSnapshots: 20 }),
     });
 
     system.facts.text = "Hello";
@@ -345,7 +347,7 @@ describe("history", () => {
 
   it("can export and import history", () => {
     const system = createTestSystem(myModule, {
-      history: true,
+      history: historyFeature(),
     });
 
     system.facts.count = 1;

@@ -4,15 +4,15 @@
 // Generated the way release.yml's docs-artifacts job generates 1.x's: the
 // toolkit's `extract-api-docs` over the package's src/index.ts. The
 // extractor names each entry's module after the package directory's
-// package.json, which here is core-next's, so `@directive-run/core-next`
-// becomes `@directive-run/core`: 2.0 ships under that name. Only core:
-// @directive-run/ai has no 2.x yet.
+// package.json. Since the 2.0 name swap that is `@directive-run/core`, the
+// name 2.0 ships under; the directory is still packages/core-next. Only core:
+// the release job extracts @directive-run/ai alongside it.
 //
 // Then a self-check against .github/scripts/fetch-api-reference.sh through its
 // test hooks (no network): a 2.x tree must select an asset of this file's name
 // on the release's tag (`@directive-run/core@<version>`).
 //
-// Usage: pnpm --filter @directive-run/core-next api-reference:alpha --out <dir> [--version <v>]
+// Usage: pnpm --filter @directive-run/core api-reference:alpha --out <dir> [--version <v>]
 //   --version   the release it is for (default 2.0.0-alpha.0)
 //   The extractor is `extract-api-docs` on PATH (CI: `npm i -g
 //   @directive-run/toolkit@latest`), or the file named by $EXTRACT_API_DOCS.
@@ -31,6 +31,8 @@ import { fileURLToPath } from "node:url";
 import { option, releaseOf } from "./release.mjs";
 
 const ASSET = "api-reference.json";
+// The extractor names every entry after packages/core-next/package.json.
+const MODULE = "@directive-run/core";
 const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 
 const args = process.argv.slice(2);
@@ -68,26 +70,19 @@ try {
   if (
     !Array.isArray(entries) ||
     entries.length === 0 ||
-    modules.join() !== "@directive-run/core-next"
+    modules.join() !== MODULE
   ) {
     console.error(
       `unexpected extractor output: ${entries.length} entries, modules ${modules.join(", ")}`,
     );
     process.exit(1);
   }
-  const renamed = entries.map((entry) => ({
-    ...entry,
-    module: "@directive-run/core",
-  }));
   mkdirSync(outDir, { recursive: true });
   // As the extractor writes it: two-space JSON, no trailing newline.
-  writeFileSync(join(outDir, ASSET), JSON.stringify(renamed, null, 2));
+  writeFileSync(join(outDir, ASSET), JSON.stringify(entries, null, 2));
   writeFileSync(
     join(outDir, "api-reference.md"),
-    readFileSync(join(raw, "api-reference.md"), "utf8").replaceAll(
-      "@directive-run/core-next",
-      "@directive-run/core",
-    ),
+    readFileSync(join(raw, "api-reference.md"), "utf8"),
   );
 
   // fetch-api-reference.sh, as a 2.x build would run it, offered only the
@@ -120,12 +115,12 @@ try {
   }
 
   const kinds = {};
-  for (const entry of renamed) {
+  for (const entry of entries) {
     kinds[entry.kind] = (kinds[entry.kind] ?? 0) + 1;
   }
   console.log(
     [
-      `wrote ${join(outDir, ASSET)} (${statSync(join(outDir, ASSET)).size} B, ${renamed.length} entries, module @directive-run/core)`,
+      `wrote ${join(outDir, ASSET)} (${statSync(join(outDir, ASSET)).size} B, ${entries.length} entries, module @directive-run/core)`,
       `  kinds: ${JSON.stringify(kinds)}`,
       `  fetch-api-reference.sh on a ${release.version} tree selects it from release ${TAG}`,
     ].join("\n"),

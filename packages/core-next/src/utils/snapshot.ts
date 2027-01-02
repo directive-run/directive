@@ -39,7 +39,12 @@ export function isSnapshotExpired<T>(
   return snapshot.expiresAt !== undefined && now > snapshot.expiresAt;
 }
 
-/** Checks the shape and the expiry, and returns `data`; throws 1.35's messages. */
+/**
+ * Checks that `snapshot` is an object with `data` and a numeric `createdAt`,
+ * and that it has not expired at `now` (default: `Date.now()`). Returns
+ * `snapshot.data`. Throws an `Error` that names the problem when the shape is
+ * wrong or the snapshot has expired.
+ */
 export function validateSnapshot<T>(
   snapshot: DistributableSnapshotLike<T>,
   now: number = Date.now(),

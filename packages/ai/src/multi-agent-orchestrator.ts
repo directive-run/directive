@@ -29,13 +29,16 @@
  */
 
 import type { ModuleSchema, Requirement, System } from "@directive-run/core";
-import { createModule, createSystem, t } from "@directive-run/core";
+import { createModule, createSystem, hasFeature, t } from "@directive-run/core";
 import {
   createCallbackPlugin,
   getBridgeFact,
   requirementGuard,
   setBridgeFact,
 } from "@directive-run/core/adapter-utils";
+import { history as historyFeature } from "@directive-run/core/history";
+import { inspect as inspectFeature } from "@directive-run/core/inspect";
+import { meta as metaFeature } from "@directive-run/core/meta";
 import type {
   OrchestratorStreamChunk,
   OrchestratorStreamResult,
@@ -68,6 +71,7 @@ import {
   setConversation,
   setToolCalls,
 } from "./orchestrator-bridge.js";
+import { pluginPartsNeeded } from "./plugin-parts.js";
 import { ReflectionExhaustedError } from "./reflection.js";
 import type { ReflectionEvaluation } from "./reflection.js";
 import type {
@@ -520,14 +524,16 @@ export function createMultiAgentOrchestrator(
     timeline = createDebugTimeline({
       getSnapshotId: () => {
         try {
-          return (system as any).history?.currentIndex ?? null;
+          return system.history?.currentIndex ?? null;
         } catch {
           return null;
         }
       },
       goToSnapshot: (snapshotId: number) => {
         try {
-          (system as any).history?.goTo?.(snapshotId);
+          if (hasFeature(system, historyFeature)) {
+            system.history.goTo(snapshotId);
+          }
         } catch {
           // System may not support goTo
         }
@@ -757,7 +763,7 @@ export function createMultiAgentOrchestrator(
     // Create timeline plugin after system is available (uses lazy getSnapshotId)
     timelinePlugin = createDebugTimelinePlugin(timeline, () => {
       try {
-        return (system as any).history?.currentIndex ?? null;
+        return system.history?.currentIndex ?? null;
       } catch {
         return null;
       }
@@ -765,11 +771,19 @@ export function createMultiAgentOrchestrator(
     allPlugins.push(timelinePlugin);
   }
 
+  // The orchestrator installs only the parts its options use: history for
+  // `debug` (timeline snapshots, checkpoint/restore), inspect for
+  // `metaContext` (it reads `system.inspect()` before each run). Meta is
+  // installed when a plugin declares it needs it (the PII guardrail reads fact
+  // tags), since a caller has no other way to pass a part to this system.
+  const partsNeeded = pluginPartsNeeded(plugins);
   const system = createSystem({
     modules: modulesMap,
     plugins: allPlugins,
-    history: debug ? true : undefined,
-  } as any);
+    history: debug ? historyFeature() : undefined,
+    inspect: options.metaContext ? inspectFeature() : undefined,
+    meta: partsNeeded.has("meta") ? metaFeature() : undefined,
+  });
 
   system.start();
 
@@ -1983,7 +1997,7 @@ export function createMultiAgentOrchestrator(
       }
 
       // Inject system meta context if enabled
-      if (options.metaContext) {
+      if (options.metaContext && hasFeature(system, inspectFeature)) {
         const metaStr = formatSystemMeta(system.inspect());
         if (metaStr) {
           agent = {
@@ -6585,7 +6599,7 @@ export function createMultiAgentOrchestrator(
             : undefined,
       });
 
-      (system as any).registerModule(agentId, agentModule);
+      system.registerModule(agentId, agentModule);
 
       // Add to registry
       agents[agentId] = registration;
@@ -6970,7 +6984,7 @@ export function createMultiAgentOrchestrator(
           );
         }
       }
-      if (!(system as any).history?.export) {
+      if (!hasFeature(system, historyFeature)) {
         throw new Error(
           "[Directive MultiAgent] Checkpointing requires history. Set `debug: true` in orchestrator options.",
         );
@@ -6981,7 +6995,7 @@ export function createMultiAgentOrchestrator(
         id: createCheckpointId(),
         createdAt: new Date().toISOString(),
         label: opts?.label,
-        systemExport: (system as any).history.export(),
+        systemExport: system.history.export(),
         timelineExport: timeline?.export() ?? null,
         localState: {
           type: "multi",
@@ -7036,12 +7050,12 @@ export function createMultiAgentOrchestrator(
       }
 
       // Restore system state
-      if (!(system as any).history?.import) {
+      if (!hasFeature(system, historyFeature)) {
         throw new Error(
           "[Directive MultiAgent] Restoring a checkpoint requires history. Set `debug: true` in orchestrator options.",
         );
       }
-      (system as any).history.import(cp.systemExport);
+      system.history.import(cp.systemExport);
 
       // Restore timeline
       if (opts?.restoreTimeline !== false && cp.timelineExport && timeline) {

@@ -13,7 +13,9 @@
  */
 
 import { createSystem } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin, loggingPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { authModule } from "./modules/auth";
 import { dataModule } from "./modules/data";
 import { uiModule } from "./modules/ui";
@@ -30,8 +32,8 @@ export const system = createSystem({
     devtoolsPlugin({ name: "multi-module" }),
     loggingPlugin({ level: "info" }),
   ],
-  history: { maxSnapshots: 50 },
-  trace: true,
+  history: history({ maxSnapshots: 50 }),
+  trace: trace(),
 });
 
 // Type-safe access to facts through namespaces

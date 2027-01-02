@@ -1,5 +1,12 @@
 # @directive-run/example-data-triggers
 
+## 0.0.60
+
+### Patch Changes
+
+- Updated dependencies [[`a45f1a3`](https://github.com/directive-run/directive/commit/a45f1a3366fc53d8f35f6b01dd681ac4d5057434)]:
+  - @directive-run/core@2.0.0
+
 ## 0.0.59
 
 ### Patch Changes

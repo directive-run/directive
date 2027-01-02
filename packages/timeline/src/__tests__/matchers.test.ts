@@ -1,4 +1,5 @@
 import { createModule, createSystem, t } from "@directive-run/core";
+import { observe } from "@directive-run/core/observe";
 import { flushAsync } from "@directive-run/core/testing";
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
@@ -57,6 +58,7 @@ describe("matchers — toReachInMs", () => {
   it("passes when fact reaches the value within the budget", async () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "reach-pass" });
@@ -72,6 +74,7 @@ describe("matchers — toReachInMs", () => {
   it("fails when fact never reaches the expected value", () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "reach-never" });
@@ -87,6 +90,7 @@ describe("matchers — toReachInMs", () => {
   it("supports vitest .not for negation", async () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "reach-not" });
@@ -103,6 +107,7 @@ describe("matchers — toFireConstraint", () => {
   it("passes when constraint fired at least once", async () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "fire-pass" });
@@ -118,6 +123,7 @@ describe("matchers — toFireConstraint", () => {
   it("supports exact times option", async () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "fire-times" });
@@ -135,6 +141,7 @@ describe("matchers — toFireConstraint", () => {
   it("fails when constraint never fired", async () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "fire-miss" });
@@ -151,6 +158,7 @@ describe("matchers — toResolveWithinMs", () => {
   it("passes when resolver completed within budget", async () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "resolve-pass" });
@@ -167,6 +175,7 @@ describe("matchers — toResolveWithinMs", () => {
   it("fails when resolver never completed", async () => {
     clearAllTimelines();
     const sys = createSystem({
+      observe: observe(),
       module: buildCounter({ loadInitial: async () => 7 }),
     });
     const t1 = recordTimeline(sys, { id: "resolve-miss" });

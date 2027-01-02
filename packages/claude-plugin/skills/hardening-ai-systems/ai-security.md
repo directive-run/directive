@@ -393,6 +393,8 @@ is a fact-store-boundary guardrail that runs on every fact write:
 
 ```ts
 import { createSystem, createModule, t } from "@directive-run/core";
+import { meta } from "@directive-run/core/meta";
+import { observe } from "@directive-run/core/observe";
 import { createFactPIIGuardrail } from "@directive-run/ai/guardrails";
 
 const customer = createModule("customer", {
@@ -407,6 +409,8 @@ const customer = createModule("customer", {
 
 const system = createSystem({
   module: customer,
+  meta: meta(),                  // required: finds the pii tags
+  observe: observe(),            // delivers guardrail.blocked events
   plugins: [
     createFactPIIGuardrail({
       mode: "redact",            // 'redact' (safe default) | 'alert'
@@ -418,6 +422,15 @@ const system = createSystem({
   ],
 });
 ```
+
+**Parts the system needs (Directive 2.0):** the guardrail finds pii-tagged
+facts through `meta()`, so pass `meta: meta()` from `@directive-run/core/meta`.
+Without it the guardrail throws an error with code `E_FEATURE_MISSING` that
+names `meta()` when the system starts (Directive logs a plugin's start-up error
+as `[Directive] Plugin error:` and keeps running). Before, it let writes through
+unredacted with no error. Its `guardrail.blocked` events reach subscribers only
+through `system.observe()`, so pass `observe: observe()` from
+`@directive-run/core/observe` to receive them. `onBlocked` runs either way.
 
 The plugin scans every write to a `pii`-tagged fact (auto-discovered via
 `meta.carriesTag("fact", key, "pii")` per write, so a module registered later is covered) and either redacts the value (default —

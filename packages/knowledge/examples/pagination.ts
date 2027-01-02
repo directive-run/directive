@@ -23,6 +23,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin, loggingPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { type ListItem, fetchPage } from "./mock-api.js";
 
 // ============================================================================
@@ -259,6 +260,6 @@ export const listModule = createModule("list", {
 
 export const system = createSystem({
   modules: { filters: filtersModule, list: listModule },
-  trace: true,
+  trace: trace(),
   plugins: [loggingPlugin(), devtoolsPlugin({ name: "pagination" })],
 });

@@ -320,14 +320,17 @@ derive: {
 ## 18. Deep Import Paths
 
 ```typescript
-// WRONG – internal module paths are not public API
-import { createModule } from "@directive-run/core/module";
-import { createSystem } from "@directive-run/core/system";
+// WRONG – /internals holds the managers behind the public API, with no semver promise
+import { createFactsStore } from "@directive-run/core/internals";
 
-// CORRECT – import from package root
+// WRONG – optional parts are not exported from the package root
+import { createModule, createSystem, history } from "@directive-run/core";
+
+// CORRECT – the core API from the package root
 import { createModule, createSystem } from "@directive-run/core";
 
-// Exception: plugins have their own entry point
+// Optional parts and plugins have their own entry points
+import { history } from "@directive-run/core/history";
 import { loggingPlugin } from "@directive-run/core/plugins";
 ```
 
@@ -429,7 +432,7 @@ const gameModule = createModule('game', {
     events: { realtimeUpdate: { snapshot: t.object<GameSnapshot>() } },
   },
   sources: {
-    realtime: {
+    realtime: source({
       attach: (publish) => {
         const ch = supabase
           .channel(`game:${gameId}`)
@@ -438,7 +441,7 @@ const gameModule = createModule('game', {
           .subscribe();
         return () => { supabase.removeChannel(ch); };
       },
-    },
+    }),
   },
   on: { realtimeUpdate: (f, p) => { f.snapshot = p.snapshot; } },
 });

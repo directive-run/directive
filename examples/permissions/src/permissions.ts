@@ -17,6 +17,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import {
   type Article,
   deleteArticle as apiDeleteArticle,
@@ -318,6 +319,6 @@ export const system = createSystem({
     permissions: permissionsModule,
     content: contentModule,
   },
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "permissions" })],
 });

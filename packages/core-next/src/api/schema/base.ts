@@ -84,21 +84,18 @@ export interface ChainableSchemaType<T> extends ExtendedSchemaType<T> {
   meta(meta: DefinitionMeta): ChainableSchemaType<T>;
 }
 
-/**
- * The chainable types the builders return.
- *
- * Declared here at module scope rather than inside each builder, and that
- * placement is load-bearing. These types are recursive — `minLength` returns the
- * same chainable type — and a recursive type declared *inside* a function has no
- * name the declaration emitter can reference. The bundled `.d.ts` then emitted the
- * recursive position as `ChainableSchemaType<T> & any`, which is `any`, so a
- * consumer who tightened a fact with `t.number().min(0)` silently lost the fact's
- * type and the type of everything reading it. The source was correct throughout,
- * which is why no test running against `src/` could see it.
- *
- * Covered by `packages/core/__tests__/dist-types.test.ts`, which typechecks
- * against the built declarations the way a consumer does.
- */
+// Declared here at module scope rather than inside each builder, and that
+// placement is load-bearing. These types are recursive — `minLength` returns the
+// same chainable type — and a recursive type declared *inside* a function has no
+// name the declaration emitter can reference. The bundled `.d.ts` then emitted the
+// recursive position as `ChainableSchemaType<T> & any`, which is `any`, so a
+// consumer who tightened a fact with `t.number().min(0)` silently lost the fact's
+// type and the type of everything reading it. The source was correct throughout,
+// which is why no test running against `src/` could see it.
+//
+// Covered by `packages/core/__tests__/dist-types.test.ts`, which typechecks
+// against the built declarations the way a consumer does.
+/** The chainable types the schema builders (`t.string()`, `t.number()`, …) return. */
 export interface ChainableStringType<T extends string>
   extends ChainableSchemaType<T> {
   minLength(n: number): ChainableStringType<T>;

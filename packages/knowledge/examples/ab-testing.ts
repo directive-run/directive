@@ -16,6 +16,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -308,6 +309,6 @@ const abTesting = createModule("ab-testing", {
 
 export const system = createSystem({
   module: abTesting,
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "ab-testing" })],
 });

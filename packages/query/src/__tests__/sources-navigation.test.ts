@@ -1,6 +1,7 @@
 // @ts-nocheck – withQueries config typing, same as the sibling suites
 import { createModule, createSystem, t } from "@directive-run/core";
 import type { ModuleSchema } from "@directive-run/core";
+import { history as historyFeature } from "@directive-run/core/history";
 import { describe, expect, it } from "vitest";
 import { createQuery, createSubscription, withQueries } from "../index.js";
 
@@ -37,7 +38,10 @@ describe("query sources and history navigation", () => {
         },
       }),
     );
-    const system = createSystem({ module: mod, history: { maxSnapshots: 50 } });
+    const system = createSystem({
+      module: mod,
+      history: historyFeature({ maxSnapshots: 50 }),
+    });
     await system.start();
     await system.settle();
     system.facts.ticker = "B";
@@ -103,7 +107,7 @@ describe("query sources and history navigation", () => {
       );
       const system = createSystem({
         module: mod,
-        history: { maxSnapshots: 50 },
+        history: historyFeature({ maxSnapshots: 50 }),
       });
       await system.start();
       await system.settle();

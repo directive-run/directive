@@ -321,7 +321,7 @@ const system = createSystem({
   // initOrder: ["auth", "data", "cart"], // Explicit order
 
   plugins: [loggingPlugin()],
-  history: true,
+  history: history(), // import { history } from "@directive-run/core/history"
 });
 
 // Hydrate from async source (call before start)

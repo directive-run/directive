@@ -1,7 +1,7 @@
 /**
  * QUICK / DEV-ONLY. Both libraries share one vitest process, adapter closures and
  * a fixed order, which skews ratios by up to 0.3-0.4x. For any number you act on
- * (the 2.0 gate), use `pnpm --filter @directive-run/core-next bench:fair`.
+ * (the 2.0 gate), use `pnpm --filter @directive-run/core bench:fair`.
  *
  * The core-next graph against alien-signals, on js-reactivity-benchmark-style
  * workloads (the "kairo" set plus create/dispose and a batched write burst).
@@ -10,7 +10,7 @@
  * js-reactivity-benchmark does it; the adapter call costs the same for each.
  * Every graph is built once in setup; each bench iteration is one update.
  *
- * Run: `pnpm --filter @directive-run/core-next bench`. Ratios:
+ * Run: `pnpm --filter @directive-run/core bench`. Ratios:
  * `node packages/core-next/scripts/bench-ratio.mjs <vitest --outputJson file>`.
  */
 import * as alien from "alien-signals";

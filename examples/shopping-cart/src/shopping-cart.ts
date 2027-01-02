@@ -16,7 +16,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { processCheckout, validateCoupon } from "./mock-api.js";
 
 // ============================================================================
@@ -410,6 +412,6 @@ export const system = createSystem({
     auth: authModule,
   },
   plugins: [devtoolsPlugin({ name: "shopping-cart", panel: true })],
-  history: { maxSnapshots: 50 },
-  trace: true,
+  history: history({ maxSnapshots: 50 }),
+  trace: trace(),
 });

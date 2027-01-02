@@ -20,6 +20,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 import { type Product, allProducts, filterProducts } from "./mock-products.js";
 
 // ============================================================================
@@ -328,6 +329,6 @@ export const system = createSystem({
     url: urlModule,
     products: productsModule,
   },
-  trace: true,
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "url-sync" })],
 });

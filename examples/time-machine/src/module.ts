@@ -11,7 +11,9 @@ import {
   createSystem,
   t,
 } from "@directive-run/core";
+import { history } from "@directive-run/core/history";
 import { devtoolsPlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -138,7 +140,7 @@ const canvasModule = createModule("canvas", {
 
 export const system = createSystem({
   module: canvasModule,
-  history: { maxSnapshots: 200 },
-  trace: true,
+  history: history({ maxSnapshots: 200 }),
+  trace: trace(),
   plugins: [devtoolsPlugin({ name: "time-machine" })],
 });

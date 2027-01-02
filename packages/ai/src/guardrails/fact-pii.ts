@@ -100,7 +100,9 @@
  * ```
  */
 
+import { hasFeature } from "@directive-run/core";
 import type { Plugin, System } from "@directive-run/core";
+import { declarePluginParts } from "../plugin-parts.js";
 
 // ============================================================================
 // Sync PII patterns
@@ -506,6 +508,12 @@ function salvageForScan(
  * Screening is not decided by where this sits in the plugin list: facts that
  * arrive through `initialFacts` or hydration are swept once at start.
  *
+ * The system must be built with `meta: meta()` (from
+ * `@directive-run/core/meta`), which holds the tags. Without it `onInit`
+ * throws `E_FEATURE_MISSING`, and every write is screened rather than none.
+ * The plugin declares that it needs meta(), so the agent and multi-agent
+ * orchestrators install meta() themselves when given it.
+ *
  * @returns a `Plugin` instance ready to add to `SystemConfig.plugins`.
  */
 export function createFactPIIGuardrail(
@@ -553,6 +561,24 @@ export function createFactPIIGuardrail(
   let unsubscribeMeta: (() => void) | null = null;
 
   /**
+   * The system's meta part, or `undefined` when there is none to ask.
+   *
+   * In 2.0 a system built without `meta()` has a `meta` getter that throws.
+   * Every hook here used to read it unguarded, so each one threw, the engine
+   * logged and swallowed the error, and the write went through unredacted:
+   * the guardrail failed open. Asking `hasFeature` first turns "no meta part"
+   * into the "could not tell" answer, which screens. `onInit` has already
+   * thrown E_FEATURE_MISSING by then; this keeps the screen closed after it.
+   */
+  function tagLookup(): MetaCapableSystem["meta"] | undefined {
+    if (systemRef === null || !hasFeature(systemRef, "meta")) {
+      return undefined;
+    }
+
+    return (systemRef as unknown as MetaCapableSystem).meta;
+  }
+
+  /**
    * Should a write to this key be screened?
    *
    * There is no cache. There used to be: the pii-tagged key set was built once
@@ -578,8 +604,7 @@ export function createFactPIIGuardrail(
       return true;
     }
 
-    const meta = (systemRef as unknown as MetaCapableSystem | null)?.meta;
-    const answer = meta?.carriesTag?.("fact", key, "pii");
+    const answer = tagLookup()?.carriesTag?.("fact", key, "pii");
 
     if (answer === undefined) {
       if (!warnedUnanswerable.has(key)) {
@@ -597,6 +622,44 @@ export function createFactPIIGuardrail(
   }
 
   const warnedUnanswerable = new Set<string>();
+  let warnedCoversNothing = false;
+
+  /**
+   * Say so, once, when the guardrail starts with nothing to screen.
+   *
+   * Adding the guardrail to a system whose facts carry no `pii` tag, with no
+   * `includeKeys`, gives a guardrail that never redacts and never reports:
+   * the same silence as a clean stream of writes. The coverage event shows it,
+   * but only on a system built with `observe()`, and an orchestrator's caller
+   * cannot pass one. The multi-agent orchestrator's facts carry no tags, so
+   * there this is the default case, and agent output is kept as written.
+   *
+   * Not said when the tags cannot be read: `onInit` has already thrown
+   * E_FEATURE_MISSING, and every write is screened.
+   */
+  function warnIfCoversNothing(): void {
+    if (warnedCoversNothing || screenedKeys.size > 0) {
+      return;
+    }
+    const meta = tagLookup();
+    if (typeof meta?.carriesTag !== "function") {
+      return;
+    }
+    const facts = factsSurface();
+    for (const key of facts ? factKeys(facts) : []) {
+      if (excludedSet.has(key)) {
+        continue;
+      }
+      // `undefined` (cannot tell) is screened, so it counts as covered here.
+      if (meta.carriesTag("fact", key, "pii") !== false) {
+        return;
+      }
+    }
+    warnedCoversNothing = true;
+    console.warn(
+      '[Directive] fact-pii: no fact carries the "pii" tag and includeKeys is empty, so this guardrail screens nothing. Tag the facts that hold personal data with "pii", or list their keys in includeKeys. In a multi-agent orchestrator, an agent\'s output is kept under "<agent>::__agent".',
+    );
+  }
 
   /**
    * Say what is being covered, so that covering nothing is distinguishable
@@ -618,13 +681,14 @@ export function createFactPIIGuardrail(
       return;
     }
 
-    const meta = (systemRef as unknown as MetaCapableSystem | null)?.meta;
+    const meta = tagLookup();
     const covered: string[] = [];
     let unanswerable = 0;
 
-    for (const key of Object.keys(
-      (systemRef as unknown as { facts?: object } | null)?.facts ?? {},
-    )) {
+    // By the names the hooks see: on a namespaced system the facts surface's
+    // own keys are module names, which no fact carries a tag under.
+    const facts = factsSurface();
+    for (const key of facts ? factKeys(facts) : []) {
       if (excludedSet.has(key)) {
         continue;
       }
@@ -982,7 +1046,134 @@ export function createFactPIIGuardrail(
     return { matched: false };
   }
 
-  return {
+  /**
+   * The fact surface the hooks write back through, for both system shapes.
+   *
+   * A system built with `module:` has `system.facts.$store`, keyed by the
+   * names the hooks see. A system built with `modules: {...}` does not: once
+   * `createSystem` returns, `system.facts` holds one view per module and no
+   * `$store` of its own, while the hooks still see `ns::key`. The redact write
+   * used to test for `system.facts.$store` and skip when it was missing, so on
+   * every namespaced system the guardrail reported "redact" and left the raw
+   * value in the store, with no warning. Each module's view does carry
+   * `$store`, and it takes the module-qualified key.
+   */
+  const NS_SEPARATOR = "::";
+  type WritableStore = { set(key: string, value: unknown): void };
+  type FactsSurface = Record<string, unknown> & {
+    $store?: Partial<WritableStore>;
+  };
+
+  function factsSurface(): FactsSurface | undefined {
+    return (systemRef as unknown as { facts?: FactsSurface } | null)?.facts;
+  }
+
+  function isNamespaced(facts: FactsSurface): boolean {
+    return typeof facts.$store?.set !== "function";
+  }
+
+  /** The module view a namespaced key lives in, or undefined. */
+  function moduleView(
+    facts: FactsSurface,
+    key: string,
+  ): { view: FactsSurface; bare: string } | undefined {
+    const at = key.indexOf(NS_SEPARATOR);
+    if (at <= 0) {
+      return undefined;
+    }
+    const view = facts[key.slice(0, at)];
+    if (view === null || typeof view !== "object") {
+      return undefined;
+    }
+
+    return {
+      view: view as FactsSurface,
+      bare: key.slice(at + NS_SEPARATOR.length),
+    };
+  }
+
+  /** Every fact key, by the name the hooks see (`ns::key` when namespaced). */
+  function factKeys(facts: FactsSurface): string[] {
+    if (!isNamespaced(facts)) {
+      return Object.keys(facts);
+    }
+    const keys: string[] = [];
+    for (const ns of Object.keys(facts)) {
+      const view = facts[ns];
+      if (view === null || typeof view !== "object") {
+        continue;
+      }
+      for (const bare of Object.keys(view)) {
+        keys.push(ns + NS_SEPARATOR + bare);
+      }
+    }
+
+    return keys;
+  }
+
+  function readFact(facts: FactsSurface, key: string): unknown {
+    if (!isNamespaced(facts)) {
+      return facts[key];
+    }
+    const found = moduleView(facts, key);
+
+    return found ? found.view[found.bare] : undefined;
+  }
+
+  function storeFor(key: string): WritableStore | undefined {
+    const facts = factsSurface();
+    if (!facts) {
+      return undefined;
+    }
+    if (!isNamespaced(facts)) {
+      return facts.$store as WritableStore;
+    }
+    const store = moduleView(facts, key)?.view.$store;
+
+    return typeof store?.set === "function"
+      ? (store as WritableStore)
+      : undefined;
+  }
+
+  /**
+   * Write the redacted value back. A write that cannot land is logged, never
+   * skipped in silence: `onBlocked` has already said "redact", and a raw value
+   * left behind with no trace is the fail-open this guardrail exists to stop.
+   */
+  function writeRedacted(
+    key: string,
+    redacted: unknown,
+    phase: "onStart" | "onFactSet" | "onFactsBatch",
+  ): void {
+    const store = storeFor(key);
+    if (!store) {
+      console.warn("[Directive] guardrail redact write failed", {
+        plugin: "fact-pii-guardrail",
+        key,
+        phase,
+        error: new Error("no fact store to write the redacted value to"),
+      });
+
+      return;
+    }
+    try {
+      store.set(key, redacted);
+    } catch (error) {
+      // Store rejected (e.g. unknown key, mid-destroy). `onBlocked`
+      // already fired so the consumer knows redaction WAS detected,
+      // but the follow-up write didn't land — the raw value remains
+      // in store. Log structured so log scrapers can flag a guardrail
+      // that thinks it succeeded but didn't.
+      console.warn("[Directive] guardrail redact write failed", {
+        plugin: "fact-pii-guardrail",
+        key,
+        phase,
+        error,
+      });
+    }
+  }
+
+  const plugin: Plugin = {
     name: "fact-pii-guardrail",
 
     onInit(system) {
@@ -996,6 +1187,24 @@ export function createFactPIIGuardrail(
       // `onStart` is what actually covers those facts; this is only the
       // reference.
       systemRef ??= system;
+
+      // Tags are how this finds pii facts, and 2.0 keeps them in the meta part,
+      // which a system has only when built with `meta: meta()`. Say so here, at
+      // bind, rather than on the first write. The engine logs an `onInit` error
+      // and goes on, so the reference above is kept: without tags every write
+      // is screened (see `tagLookup`), and the guardrail fails closed.
+      if (!hasFeature(system, "meta")) {
+        throw Object.assign(
+          new Error(
+            '[Directive] createFactPIIGuardrail needs a system built with meta(): pass `meta: meta()` from "@directive-run/core/meta" to createSystem.',
+          ),
+          {
+            code: "E_FEATURE_MISSING",
+            feature: "meta",
+            by: "createFactPIIGuardrail",
+          },
+        );
+      }
     },
 
     /**
@@ -1020,17 +1229,17 @@ export function createFactPIIGuardrail(
       // report.
       unsubscribeMeta?.();
       unsubscribeMeta = null;
-      const meta = (systemRef as unknown as MetaCapableSystem | null)?.meta;
+      const meta = tagLookup();
       if (meta?.subscribe) {
         unsubscribeMeta = meta.subscribe(["pii"], () => {
           reportCoverage("tags-changed");
         });
       }
       reportCoverage("start");
+      warnIfCoversNothing();
 
-      const facts = (systemRef as unknown as MetaCapableSystem | null)?.facts;
-      const store = facts?.$store;
-      if (!store?.set) {
+      const facts = factsSurface();
+      if (!facts) {
         return;
       }
 
@@ -1040,12 +1249,15 @@ export function createFactPIIGuardrail(
       // the coverage report and the subscription behind it, so one such value
       // silently ended the sweep AND left the guardrail with no coverage
       // channel for the life of the process.
-      for (const key of Object.keys(system.facts as object)) {
+      //
+      // Keys are the names the hooks see, so a namespaced system is swept by
+      // `ns::key` rather than by module name.
+      for (const key of factKeys(facts)) {
         try {
           if (!shouldScreen(key)) {
             continue;
           }
-          const value = (system.facts as Record<string, unknown>)[key];
+          const value = readFact(facts, key);
           const result = inspect(value);
           if (!result.matched || result.redacted === value) {
             continue;
@@ -1054,7 +1266,7 @@ export function createFactPIIGuardrail(
           if (mode === "alert") {
             continue;
           }
-          store.set(key, result.redacted);
+          writeRedacted(key, result.redacted, "onStart");
         } catch (error) {
           console.warn(
             "[Directive] fact-pii: could not sweep a fact at startup; it is left as written",
@@ -1120,24 +1332,7 @@ export function createFactPIIGuardrail(
       // reconcile / agent read. Subscribers that snapshot the raw value
       // during the same microtask see it; the LLM call after the next
       // settle does not.
-      const facts = (systemRef as unknown as MetaCapableSystem | null)?.facts;
-      if (facts?.$store?.set) {
-        try {
-          facts.$store.set(key, result.redacted);
-        } catch (error) {
-          // Store rejected (e.g. unknown key, mid-destroy). `onBlocked`
-          // already fired so the consumer knows redaction WAS detected,
-          // but the follow-up write didn't land — the raw value remains
-          // in store. Log structured so log scrapers can flag a guardrail
-          // that thinks it succeeded but didn't.
-          console.warn("[Directive] guardrail redact write failed", {
-            plugin: "fact-pii-guardrail",
-            key,
-            phase: "onFactSet",
-            error,
-          });
-        }
-      }
+      writeRedacted(key, result.redacted, "onFactSet");
     },
 
     onFactsBatch(changes) {
@@ -1187,24 +1382,10 @@ export function createFactPIIGuardrail(
         // Follow-up store write so the next read of `system.facts.<key>`
         // returns the redacted value too. Required because the batch
         // already committed the raw value at this point.
-        const facts = (systemRef as unknown as MetaCapableSystem | null)?.facts;
-        if (facts?.$store?.set) {
-          try {
-            facts.$store.set(change.key, result.redacted);
-          } catch (error) {
-            // Same posture as `onFactSet` redact-write failure: detected
-            // and onBlocked fired, follow-up write didn't land. Log so a
-            // misbehaving store (mid-destroy, unknown key) is visible to
-            // log scrapers rather than silently leaving raw PII in place.
-            console.warn("[Directive] guardrail redact write failed", {
-              plugin: "fact-pii-guardrail",
-              key: change.key,
-              phase: "onFactsBatch",
-              error,
-            });
-          }
-        }
+        writeRedacted(change.key, result.redacted, "onFactsBatch");
       }
     },
   };
+
+  return declarePluginParts(plugin, ["meta"]);
 }

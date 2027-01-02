@@ -22,6 +22,7 @@ import {
   t,
 } from "@directive-run/core";
 import { devtoolsPlugin, persistencePlugin } from "@directive-run/core/plugins";
+import { trace } from "@directive-run/core/trace";
 
 // ============================================================================
 // Types
@@ -311,7 +312,7 @@ export const system = createSystem({
     wizard: wizardModule,
     validation: validationModule,
   },
-  trace: true,
+  trace: trace(),
   plugins: [
     devtoolsPlugin({ name: "form-wizard" }),
     persistencePlugin({

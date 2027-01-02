@@ -6,8 +6,32 @@
  * and admin panel.
  */
 
-import { el } from "@directive-run/el";
+import { type ElChild, type ElProps, el as baseEl } from "@directive-run/el";
 import { system } from "./permissions.js";
+
+// `dataset` is a read-only property, so it cannot be assigned along with the
+// other props. Copy its entries onto the element's own dataset instead.
+function el<K extends keyof HTMLElementTagNameMap>(
+  type: K,
+  propsOrChild?: ElChild | (ElProps<K> & { dataset?: Record<string, string> }),
+  ...children: ElChild[]
+): HTMLElementTagNameMap[K] {
+  if (
+    propsOrChild &&
+    typeof propsOrChild === "object" &&
+    !(propsOrChild instanceof Node) &&
+    !Array.isArray(propsOrChild) &&
+    "dataset" in propsOrChild
+  ) {
+    const { dataset, ...rest } = propsOrChild;
+    const node = baseEl(type, rest as ElProps<K>, ...children);
+    Object.assign(node.dataset, dataset);
+
+    return node;
+  }
+
+  return baseEl(type, propsOrChild, ...children);
+}
 
 // ============================================================================
 // Start System

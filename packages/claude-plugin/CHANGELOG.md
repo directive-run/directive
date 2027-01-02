@@ -1,5 +1,7 @@
 # @directive-run/claude-plugin
 
+## 2.0.0
+
 ## 1.36.0
 
 ### Patch Changes
